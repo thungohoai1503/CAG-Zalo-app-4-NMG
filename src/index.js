@@ -4,6 +4,7 @@ import { Store } from "./store.js";
 import { createCore } from "./core.js";
 import { createAI } from "./ai.js";
 import { createChatLog } from "./chatlog.js";
+import { createInvites, startInviteServer } from "./invite.js";
 import { createSimAdapter, startSimServer } from "./sim.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,7 +18,10 @@ const adapters = {};
 // nhật ký trò chuyện cho đội trưởng xem lại (LS, LSDOI), mỗi ngày một file, giữ CHATLOG_DAYS ngày
 const chatlog = createChatLog({ dir: path.join(root, env.DATA_DIR || "data", "chatlog"), retentionDays: Number(env.CHATLOG_DAYS || 90) });
 chatlog.prune();
-const core = createCore({ store, ai, adapters, chatlog, adminCode: env.ADMIN_CODE || "" });
+// link mời + mã QR từng đội: lượt quét ghi vào data/invites.jsonl
+const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store });
+const publicUrl = (env.PUBLIC_URL || "").trim();
+const core = createCore({ store, ai, adapters, chatlog, invites, publicUrl, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -27,7 +31,11 @@ const bank = {
   senders: (env.BANK_SENDERS || "").split(",").map((s) => s.trim()).filter(Boolean),
   allowSim: env.ZALO_ENABLED !== "1",
 };
-startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank });
+const publicPort = Number(env.PUBLIC_PORT || 3301);
+startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort } });
+// cổng công khai: chỉ trang mời + ảnh QR (đưa ra Internet bằng Cloudflare Tunnel). Không mở cổng PORT ra ngoài.
+startInviteServer({ invites, store, port: publicPort, publicUrl, botPhone: env.ZALO_BOT_PHONE || "" });
+if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của đội trưởng chưa có link mời.");
 if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin ngân hàng /api/bank đang tắt.");
 
 if (env.ZALO_ENABLED === "1") {

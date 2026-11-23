@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { createBooking, seedCart } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
 import { timeOf } from "./chatlog.js";
+import { VISIT_RE } from "./invite.js";
 
 export const normalize = (s) =>
   String(s || "")
@@ -52,6 +53,7 @@ const HELP = {
     "• CH: câu hỏi CTV đang chờ trả lời",
     "• TL <mã câu hỏi> <nội dung>: trả lời CTV (ví dụ: TL Q3 Căn này còn)",
     "• MA: xem mã đội để phát cho CTV",
+    "• QR: link mời + mã QR của đội · TKQR: thống kê lượt quét, số CTV đăng ký qua QR",
     "• BKDOI: booking của cả đội",
     "• LS <số CTV>: xem 20 tin gần nhất CTV nhắn với trợ lý",
     "• LSDOI: tóm tắt hôm nay cả đội hỏi trợ lý những gì",
@@ -72,10 +74,11 @@ const HELP = {
     "• BAN <mã booking>: chốt bán, ghi hoa hồng · TRAHH <mã booking>: đã chi hoa hồng",
     "• HUY <mã booking>: huỷ booking",
     "• LS <số>: lịch sử chat của một người · LSDOI <mã đội>: tóm tắt hôm nay của đội",
+    "• TKQR: thống kê link mời / QR của các đội",
   ].join("\n"),
 };
 
-export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, logger = console, now = () => Date.now() }) {
+export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, publicUrl = "", logger = console, now = () => Date.now() }) {
   const db = () => store.db;
   // nhật ký trò chuyện cho đội trưởng / admin xem (LS, LSDOI). Không có chatlog thì bỏ qua.
   const logChat = (key, dir, text, group) => chatlog?.add({ key, dir, text, group });
@@ -162,9 +165,11 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   async function cmdDK(ctx, args, raw) {
     if (ctx.member?.status === "active") return ctx.reply(`Anh/chị đã thuộc ${teamLabel(ctx.member.teamId)} rồi.`);
     if (ctx.member?.status === "pending") return ctx.reply("Đăng ký của anh/chị đang chờ đội trưởng duyệt.");
-    const team = store.teamByCode(args[0] || "");
+    const team = invites ? invites.findTeam(args[0]) : store.teamByCode(args[0] || "");
     if (!team) return ctx.reply("Không tìm thấy mã đội. Kiểm tra lại với đội trưởng.\nCú pháp: DK <mã đội> <họ tên> <số điện thoại>");
-    const rest = raw.split(/\s+/).slice(2).join(" ");
+    let rest = raw.split(/\s+/).slice(2).join(" ");
+    const visitId = (rest.match(VISIT_RE) || [])[0];
+    if (visitId) rest = rest.replace(VISIT_RE, " ");
     const phone = (rest.match(PHONE_RE) || [""])[0];
     const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim() || ctx.displayName;
     if (!name) return ctx.reply("Thiếu họ tên. Cú pháp: DK <mã đội> <họ tên> <số điện thoại>");
@@ -172,11 +177,13 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     if (m) Object.assign(m, { name, phone, role: "ctv", teamId: team.id, status: "pending" });
     else m = createMember({ channel: ctx.channel, userId: ctx.userId, name, phone, role: "ctv", teamId: team.id, status: "pending" });
     store.save();
+    const viaQr = visitId && invites ? invites.claim(visitId, m.key, team.id) : false;
+    const leader = store.member(team.leaderKey);
     await sendTo(
-      store.member(team.leaderKey),
-      `🆕 CTV mới đăng ký vào đội: ${name}${phone ? " – " + phone : ""} (#${m.no}).\nTrả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`
+      leader,
+      `🆕 CTV mới đăng ký vào đội${viaQr ? " (qua link mời / QR)" : ""}: ${name}${phone ? " – " + phone : ""} (#${m.no}).\nTrả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`
     );
-    return ctx.reply(`Đã gửi đăng ký vào "${team.name}". Vui lòng chờ đội trưởng duyệt.\nLưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.`);
+    return ctx.reply(`Đã gửi đăng ký vào "${team.name}"${leader ? ` (đội trưởng ${leader.name})` : ""}. Vui lòng chờ đội trưởng duyệt.${phone ? "" : "\nAnh/chị chưa ghi số điện thoại, đội trưởng có thể liên hệ lại qua Zalo."}\nLưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.`);
   }
 
   const teamLabel = (teamId) => {
@@ -231,7 +238,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
 
   async function cmdMA(ctx) {
     const team = myTeam(ctx);
-    return ctx.reply(`Mã đội "${team.name}": ${team.code}\nCTV đăng ký: DK ${team.code} <họ tên> <số điện thoại>`);
+    const l = inviteLinks(team);
+    return ctx.reply(`Mã đội "${team.name}": ${team.code}\nCTV đăng ký: DK ${team.code} <họ tên> <số điện thoại>${l ? `\nHoặc gửi link mời: ${l.page}` : ""}`);
   }
 
   // câu hỏi đang chờ mà người này có quyền trả lời
@@ -308,6 +316,43 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     await sendTo(store.member(team.leaderKey), `CTV ${label(m)} vừa được chuyển vào đội của anh/chị.`);
     if (old) await sendTo(store.member(old.leaderKey), `CTV ${label(m)} đã được chuyển sang đội "${team.name}".`);
     return ctx.reply(`Đã chuyển ${label(m)} sang "${team.name}".`);
+  }
+
+  // ---------- link mời / mã QR của đội (giống web app) ----------
+  const inviteLinks = (team) => {
+    const b = (publicUrl || "").replace(/\/+$/, "");
+    return b ? { page: `${b}/moi/${team.code}`, qr: `${b}/qr/${team.code}`, img: `${b}/moi/${team.code}/qr.gif` } : null;
+  };
+
+  async function cmdQR(ctx) {
+    const team = myTeam(ctx);
+    const l = inviteLinks(team);
+    if (!l) return ctx.reply(`Chưa cài địa chỉ công khai (PUBLIC_URL) nên chưa có link mời. Tạm thời CTV nhắn: DK ${team.code} <họ tên> <SĐT>`);
+    return ctx.reply(
+      `Link mời "${team.name}" (gửi cho CTV hoặc đăng lên nhóm):\n${l.page}\n\nMã QR để CTV quét, mở trên điện thoại hoặc in ra:\n${l.qr}\nẢnh QR để lưu và gửi: ${l.img}\n\nCTV quét xong, máy sẽ sao chép sẵn câu đăng ký và mở Zalo trợ lý. Xem lượt quét: TKQR`
+    );
+  }
+
+  function qrStatsText(team) {
+    const s = invites.stats(team.id);
+    const ctvs = db().members.filter((m) => m.teamId === team.id && m.role === "ctv");
+    const viaQr = ctvs.filter((m) => s.claimed.has(m.key));
+    const by = (st) => viaQr.filter((m) => m.status === st).length;
+    const lines = [
+      `${team.name} (${team.code}): ${s.opens} lượt mở link / quét QR từ ${s.devices} máy, hôm nay ${s.today}.`,
+      `Đăng ký qua QR: ${viaQr.length} (đã duyệt ${by("active")}, chờ duyệt ${by("pending")}, từ chối ${by("rejected")}). Gõ mã trực tiếp: ${ctvs.length - viaQr.length}.`,
+    ];
+    const recent = viaQr.sort((a, b) => s.claimed.get(b.key) - s.claimed.get(a.key)).slice(0, 5);
+    if (recent.length) lines.push("Gần nhất qua QR: " + recent.map((m) => `#${m.no} ${m.name}${m.status === "pending" ? " (chờ duyệt)" : ""}`).join(", "));
+    return lines.join("\n");
+  }
+
+  // đội trưởng: đội mình · admin: mọi đội
+  async function cmdTKQR(ctx) {
+    if (!invites) return ctx.reply("Chưa bật link mời / mã QR.");
+    const teams = ctx.member.role === "admin" ? db().teams : [myTeam(ctx)];
+    if (!teams.length) return ctx.reply("Chưa có đội nào.");
+    return ctx.reply("📈 Thống kê link mời / QR\n" + teams.map(qrStatsText).join("\n\n"));
   }
 
   // ---------- lịch sử trò chuyện ----------
@@ -449,6 +494,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       CHUYEN: [(a) => a.length === 2 && /^#?\d+$/.test(a[0]), (c, a) => cmdCHUYEN(c, a)],
       LS: [memberNo, (c, a) => cmdLS(c, a)],
       LSDOI: [(a) => a.length === 1, (c, a) => cmdLSDOI(c, a)],
+      TKQR: [none, (c) => cmdTKQR(c)],
     },
     leader: {
       DS: [none, (c) => cmdDS(c)],
@@ -461,6 +507,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       MA: [none, (c) => cmdMA(c)],
       LS: [memberNo, (c, a) => cmdLS(c, a)],
       LSDOI: [none, (c) => cmdLSDOI(c)],
+      QR: [none, (c) => cmdQR(c)],
+      TKQR: [none, (c) => cmdTKQR(c)],
     },
     ctv: {
       GAP: [hasText, (c, a, t) => cmdGAP(c, t)],
@@ -572,6 +620,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     store.reset();
     pending.clear();
     chatlog?.clear();
+    invites?.clear();
     const iso =(h) => new Date(now() + h * 3600 * 1000).toISOString();
     const add = (userId, name, role, teamId = null, phone = "", status = "active") =>
       createMember({ channel, userId, name, role, teamId, phone, status });

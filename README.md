@@ -29,8 +29,8 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 |---|---|
 | Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
-| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · các lệnh giỏ hàng như CTV |
-| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` |
+| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · các lệnh giỏ hàng như CTV |
+| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` |
 
 Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
 
@@ -57,6 +57,23 @@ Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự g
 - Đội trưởng chỉ xem được CTV trong đội mình. Admin xem được mọi người (`LS <số>`) và mọi đội (`LSDOI <mã đội>`).
 - CTV được báo khi đăng ký và trong phần trợ giúp rằng đội trưởng xem được nội dung trao đổi.
 - Nhật ký nằm trong `data/chatlog/`, mỗi ngày một file, tự xoá sau `CHATLOG_DAYS` ngày (mặc định 90). Đây là nhật ký riêng, không ảnh hưởng phần AI nhớ ngữ cảnh (12 tin gần nhất).
+
+## Link mời và mã QR của từng đội (giống web app)
+
+Mã QR của tài khoản Zalo cá nhân không mang được mã đội, nên mỗi đội có một trang mời riêng, giống `#/register/<mã đội>` của web app:
+
+1. Đội trưởng gõ `QR` để lấy link mời `/moi/<mã đội>` và trang mã QR `/qr/<mã đội>` (mở trên điện thoại cho CTV quét, hoặc in ra).
+2. CTV quét QR. Trang hiện "Bạn sắp vào **Đội X**, đội trưởng **Y**" và ghi 1 lượt mở theo đội, theo máy.
+3. CTV bấm nút: máy sao chép câu `DK D1-111 QR12345` rồi mở Zalo trợ lý. CTV dán vào, gõ thêm họ tên, SĐT rồi gửi.
+4. Mã lượt `QR12345` cho hệ thống biết CTV này đến từ lượt quét QR của đội nào. Đội trưởng nhận tin "CTV mới đăng ký vào đội (qua link mời / QR)".
+
+Đội trưởng gõ `TKQR` để xem số lượt quét, số máy, số CTV đăng ký qua QR (đã duyệt / chờ / từ chối) và số CTV gõ mã trực tiếp. Admin gõ `TKQR` để xem mọi đội. Như web app, `DK` chấp nhận cả **SĐT đội trưởng** thay cho mã đội, ví dụ `DK 0908000001 Nguyễn Văn An 0901234567`.
+
+**Đưa trang mời ra Internet.** CTV ở ngoài mạng Tailscale nên trang mời phải mở được công khai:
+- Trang mời chạy ở **cổng riêng** `PUBLIC_PORT` (mặc định 3301), chỉ có trang mời và ảnh QR. **Không** đưa cổng `PORT` (3300) ra ngoài: cổng đó có trang giả lập, gửi tin giả danh và toàn bộ dữ liệu.
+- Dùng Cloudflare Tunnel có tên miền riêng, ví dụ `moi.<tên miền công ty>` → `http://localhost:3301`. Bản dùng thử (`trycloudflare.com`) đổi địa chỉ mỗi lần chạy, QR đã in sẽ hỏng.
+- Điền `PUBLIC_URL` (địa chỉ trên) và `ZALO_BOT_PHONE` (số Zalo của trợ lý) trong `.env`, rồi khởi động lại.
+- Lượt quét lưu ở `data/invites.jsonl`.
 
 ## Tự xác nhận cọc từ điện thoại giữ tài khoản
 
@@ -121,6 +138,7 @@ Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` 
 - `src/ai.js`: Claude API, hoặc chế độ offline.
 - `src/sim.js` + `public/`: kênh giả lập.
 - `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
+- `src/invite.js`: link mời, mã QR, thống kê lượt quét (cổng công khai riêng).
 - `src/chatlog.js`: nhật ký trò chuyện cho `LS` / `LSDOI`.
 - `data/db.json`, `data/chatlog/`: dữ liệu (không đưa lên git).
 - `test/`: `npm test`.

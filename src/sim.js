@@ -24,7 +24,7 @@ export function createSimAdapter() {
   };
 }
 
-export function startSimServer({ core, store, sim, ai, port, bank = {} }) {
+export function startSimServer({ core, store, sim, ai, port, bank = {}, invite = {} }) {
   const app = express();
   app.use(express.json());
   app.use(express.text({ type: "text/*" }));
@@ -50,9 +50,10 @@ export function startSimServer({ core, store, sim, ai, port, bank = {} }) {
     res.json(out);
   });
 
-  app.get("/api/state", (_req, res) => {
+  app.get("/api/state", (req, res) => {
     const db = store.db;
     res.json({
+      inviteBase: invite.publicUrl || (invite.port ? `${req.protocol}://${req.hostname}:${invite.port}` : ""),
       aiMode: ai.mode,
       model: ai.model,
       teams: db.teams.map((t) => ({

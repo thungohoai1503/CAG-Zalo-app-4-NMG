@@ -9,6 +9,7 @@ import { Store } from "../src/store.js";
 import { createCore } from "../src/core.js";
 import { createAI } from "../src/ai.js";
 import { createChatLog } from "../src/chatlog.js";
+import { createInvites, startInviteServer } from "../src/invite.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -19,11 +20,12 @@ function setup(nowRef = { t: Date.now() }) {
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
   const chatlog = createChatLog({ dir: path.join(dir, "chatlog"), now: () => nowRef.t, logger: { error() {} } });
-  const core = createCore({ store, ai, adapters, chatlog, adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  const invites = createInvites({ file: path.join(dir, "invites.jsonl"), store, now: () => nowRef.t });
+  const core = createCore({ store, ai, adapters, chatlog, invites, publicUrl: "https://moi.test", adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
   const say = (userId, text, name) => core.handle({ channel: "t", userId, displayName: name || userId, text, reply: (t) => adapters.t.sendUser(userId, t) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
   const sayG = (userId, text) => core.handle({ channel: "t", userId, text, isGroup: true, reply: (t) => adapters.t.sendUser(userId, t) });
-  return { store, core, say, sayG, inbox, last, nowRef, chatlog, dir };
+  return { store, core, say, sayG, inbox, last, nowRef, chatlog, dir, invites };
 }
 
 test("đăng ký: admin -> đội trưởng -> CTV, đúng đội", async () => {
@@ -459,4 +461,96 @@ test("lịch sử chat: tự xoá nhật ký quá hạn, CTV được báo khi �
 
   await say("moi", "DK D1-111 Lê Văn Mới 0901999888");
   assert.match(last("moi"), /đội trưởng xem được/);
+});
+
+async function inviteServer(invites, store, opts = {}) {
+  const server = startInviteServer({ invites, store, port: 0, logger: { log() {} }, ...opts });
+  await new Promise((r) => server.once("listening", r));
+  return { server, base: `http://127.0.0.1:${server.address().port}` };
+}
+
+test("link mời: trang /moi ghi lượt quét theo máy, chỉ mở trang mời và ảnh QR", async () => {
+  const { store, core, invites } = setup();
+  core.seedDemo("t");
+  const { server, base } = await inviteServer(invites, store, { botPhone: "0909 123 456" });
+  try {
+    const r1 = await fetch(`${base}/moi/d1-111`);
+    assert.equal(r1.status, 200);
+    const html = await r1.text();
+    assert.match(html, /Đội Quận 7/);
+    assert.match(html, /Đội trưởng <b>Trần Thị Lan<\/b>/);
+    assert.match(html, /DK D1-111 QR\d{5}/);
+    assert.match(html, /https:\/\/zalo\.me\/0909123456/);
+    const cookie = r1.headers.get("set-cookie").split(";")[0];
+    await fetch(`${base}/moi/D1-111`, { headers: { cookie } }); // cùng máy mở lại
+    await fetch(`${base}/moi/0908000001`); // SĐT đội trưởng thay cho mã, máy khác
+    const s = invites.stats("T1");
+    assert.equal(s.opens, 3);
+    assert.equal(s.devices, 2);
+
+    const img = await fetch(`${base}/moi/D1-111/qr.gif`);
+    assert.equal(img.headers.get("content-type"), "image/gif");
+    assert.ok((await img.arrayBuffer()).byteLength > 100);
+    assert.match(await (await fetch(`${base}/qr/D1-111`)).text(), /qr\.gif/);
+    assert.equal(invites.stats("T1").opens, 3); // trang QR / ảnh không tính lượt
+
+    assert.equal((await fetch(`${base}/moi/D9-999`)).status, 404);
+    // cổng công khai không có API giả lập
+    for (const p of ["/api/state", "/api/log", "/", "/index.html"]) assert.equal((await fetch(base + p)).status, 404, p);
+    assert.equal((await fetch(`${base}/api/send`, { method: "POST" })).status, 404);
+  } finally {
+    server.close();
+  }
+});
+
+test("link mời: DK kèm mã lượt quét -> biết CTV đến từ QR đội nào; TKQR thống kê", async () => {
+  const { store, core, invites, say, last } = setup();
+  core.seedDemo("t");
+  const { server, base } = await inviteServer(invites, store);
+  try {
+    const html = await (await fetch(`${base}/moi/D1-111`)).text();
+    const msg = html.match(/DK D1-111 QR\d{5}/)[0];
+    await say("moi1", `${msg} Lê Văn Mới 0901999888`);
+    assert.match(last("moi1"), /Đã gửi đăng ký vào "Đội Quận 7" \(đội trưởng Trần Thị Lan\)/);
+    const m = store.member("t:moi1");
+    assert.equal(m.name, "Lê Văn Mới"); // mã lượt quét không lẫn vào họ tên
+    assert.equal(m.phone, "0901999888");
+    assert.match(last("dt1"), /qua link mời \/ QR\): Lê Văn Mới – 0901999888/);
+
+    // gõ mã trực tiếp (không qua QR), và đăng ký bằng SĐT đội trưởng
+    await say("moi2", "DK D1-111 Trần Gõ Mã");
+    assert.doesNotMatch(last("dt1"), /qua link mời/);
+    await say("moi3", "DK 0908000001 Phạm Theo Sđt 0901777666");
+    assert.equal(store.member("t:moi3").teamId, "T1");
+    assert.match(last("moi3"), /Đội Quận 7/);
+    // mã lượt quét giả / của đội khác thì không tính là qua QR
+    await say("moi4", "DK D2-222 QR12345 Ngô Giả Mạo");
+    assert.doesNotMatch(last("dt2"), /qua link mời/);
+
+    await say("dt1", `DUYET ${m.no}`);
+    await say("dt1", "TKQR");
+    const t = last("dt1");
+    assert.match(t, /Đội Quận 7 \(D1-111\): 1 lượt mở link \/ quét QR từ 1 máy, hôm nay 1/);
+    assert.match(t, /Đăng ký qua QR: 1 \(đã duyệt 1, chờ duyệt 0, từ chối 0\)/);
+    assert.match(t, new RegExp(`#${m.no} Lê Văn Mới`));
+    assert.doesNotMatch(t, /Thủ Đức/); // đội trưởng chỉ thấy đội mình
+
+    await say("admin", "TKQR");
+    assert.match(last("admin"), /Đội Quận 7[\s\S]*Đội Thủ Đức[\s\S]*Đội Gò Vấp/);
+  } finally {
+    server.close();
+  }
+});
+
+test("link mời: lệnh QR và MA trả link của đội", async () => {
+  const { core, say, last } = setup();
+  core.seedDemo("t");
+  await say("dt1", "QR");
+  assert.match(last("dt1"), /https:\/\/moi\.test\/moi\/D1-111/);
+  assert.match(last("dt1"), /https:\/\/moi\.test\/qr\/D1-111/);
+  await say("dt1", "MA");
+  assert.match(last("dt1"), /link mời: https:\/\/moi\.test\/moi\/D1-111/);
+  // CTV gõ QR thì không phải lệnh
+  await say("ctv1", "QR");
+  assert.doesNotMatch(last("ctv1"), /moi\.test/);
 });

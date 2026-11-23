@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "latest",
-    "express": "^4.21.2"
-  },
-  "optionalDependencies": {}
+    "express": "^4.21.2",
+    "qrcode-generator": "2.0.4"
+  }
 }

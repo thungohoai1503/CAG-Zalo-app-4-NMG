@@ -1,0 +1,195 @@
+// Link mời + mã QR của từng đội, giống web app booking (#/register/<mã đội>).
+//
+// QR của tài khoản Zalo cá nhân không mang được mã đội, nên QR của đội mở trang /moi/<mã> trên máy chủ:
+//  - ghi 1 lượt mở (theo đội, theo máy) như bảng ref_visits của web app
+//  - hiện "Bạn sắp vào Đội X – đội trưởng Y", sao chép sẵn câu "DK <mã> QR12345" rồi mở chat Zalo với trợ lý
+//  - mã lượt "QR12345" trong câu đăng ký cho biết CTV nào đến từ lượt quét nào (web app lưu ref_device)
+//
+// Trang chạy trên CỔNG RIÊNG (PUBLIC_PORT), chỉ có trang mời và ảnh QR. Không mở cổng giả lập (3300) ra Internet:
+// cổng đó có /api/send (giả danh bất kỳ ai) và /api/state (toàn bộ dữ liệu).
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import express from "express";
+import { dayOf } from "./chatlog.js";
+
+const qrcode = createRequire(import.meta.url)("qrcode-generator");
+export const VISIT_RE = /\bQR(\d{5})\b/i;
+const digits = (s) => String(s || "").replace(/\D/g, "").replace(/^84/, "0");
+
+export function createInvites({ file, store, now = () => Date.now(), logger = console }) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+
+  // theo mã đội, hoặc SĐT đội trưởng (giống findTeamByRef của web app)
+  function findTeam(ref) {
+    const r = String(ref || "").trim();
+    if (!r) return null;
+    const byCode = store.teamByCode(r);
+    if (byCode) return byCode;
+    const p = digits(r);
+    if (p.length < 9) return null;
+    return store.db.teams.find((t) => digits(store.member(t.leaderKey)?.phone) === p) || null;
+  }
+
+  function read() {
+    if (!fs.existsSync(file)) return [];
+    const out = [];
+    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+      if (!line) continue;
+      try {
+        out.push(JSON.parse(line));
+      } catch {
+        // bỏ dòng hỏng
+      }
+    }
+    return out;
+  }
+  const append = (e) => {
+    try {
+      fs.appendFileSync(file, JSON.stringify(e) + "\n");
+    } catch (err) {
+      logger.error("[invite] ghi lỗi:", err.message);
+    }
+  };
+
+  // một lượt mở link / quét QR -> trả mã lượt để gắn vào câu đăng ký
+  function visit(team, device) {
+    const id = `QR${crypto.randomInt(10000, 100000)}`;
+    append({ type: "visit", id, t: now(), teamId: team.id, device: String(device || "").slice(0, 64) });
+    return id;
+  }
+
+  // CTV gửi "DK ... QR12345": gắn lượt quét đó với người đăng ký
+  function claim(visitId, memberKey, teamId) {
+    const id = String(visitId || "").toUpperCase();
+    const v = read().filter((e) => e.type === "visit" && e.id === id && e.teamId === teamId).at(-1);
+    if (!v) return false;
+    append({ type: "claim", id, t: now(), teamId, memberKey });
+    return true;
+  }
+
+  function stats(teamId) {
+    const all = read().filter((e) => e.teamId === teamId);
+    const visits = all.filter((e) => e.type === "visit");
+    const today = dayOf(now());
+    const claimed = new Map(); // memberKey -> lúc nhận
+    for (const e of all) if (e.type === "claim" && !claimed.has(e.memberKey)) claimed.set(e.memberKey, e.t);
+    return {
+      opens: visits.length,
+      devices: new Set(visits.map((v) => v.device).filter(Boolean)).size,
+      today: visits.filter((v) => dayOf(v.t) === today).length,
+      claimed,
+    };
+  }
+
+  return { findTeam, visit, claim, stats, clear: () => fs.rmSync(file, { force: true }) };
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function qrGif(text) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const dataUrl = qr.createDataURL(8, 4);
+  return Buffer.from(dataUrl.split(",")[1], "base64");
+}
+
+const PAGE_CSS = `
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16181d;--muted:#5d6470;--line:#dfe3e8;--accent:#0068ff;--accent-ink:#fff;--soft:#eef4ff}
+@media (prefers-color-scheme:dark){:root{--bg:#111317;--card:#1b1e24;--ink:#eceef2;--muted:#a3a9b4;--line:#2e333b;--accent:#3d8bff;--soft:#1c2a40}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:24px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+h1{font-size:20px;margin:0 0 4px}p{margin:8px 0}.muted{color:var(--muted);font-size:14px}
+.team{background:var(--soft);border-radius:8px;padding:12px;margin:16px 0}
+.msg{font:600 18px/1.4 ui-monospace,Consolas,monospace;border:1px dashed var(--line);border-radius:8px;padding:12px;text-align:center;user-select:all;word-break:break-all}
+button,a.btn{display:block;width:100%;height:48px;margin-top:12px;border:0;border-radius:8px;font:600 16px system-ui,sans-serif;text-align:center;line-height:48px;text-decoration:none;cursor:pointer}
+.primary{background:var(--accent);color:var(--accent-ink)}.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)!important}
+ol{padding-left:20px;margin:12px 0}li{margin:4px 0}.ok{color:#1a8f4c;font-size:14px;min-height:20px;margin-top:8px}
+img.qr{display:block;width:100%;max-width:320px;margin:16px auto;image-rendering:pixelated;background:#fff;border-radius:8px}`;
+
+const page = (title, body) => `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><style>${PAGE_CSS}</style></head><body><main>${body}</main></body></html>`;
+
+export function startInviteServer({ invites, store, port, publicUrl = "", botPhone = "", logger = console }) {
+  const app = express();
+  app.set("trust proxy", true); // sau Cloudflare Tunnel: lấy đúng https + tên miền
+  app.disable("x-powered-by");
+  const base = (req) => (publicUrl || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+  const zaloLink = botPhone ? `https://zalo.me/${digits(botPhone)}` : "";
+  const leaderName = (team) => store.member(team.leaderKey)?.name || "";
+  const notFound = (res) =>
+    res.status(404).send(page("Không tìm thấy", `<div class="card"><h1>Không tìm thấy đội</h1><p class="muted">Link mời không đúng hoặc đội đã đổi mã. Liên hệ đội trưởng để lấy link mới.</p></div>`));
+
+  // trang CTV mở khi quét QR / bấm link mời
+  app.get("/moi/:code", (req, res) => {
+    const team = invites.findTeam(req.params.code);
+    if (!team) return notFound(res);
+    let dev = /(?:^|;\s*)dev=([a-f0-9]{16})/.exec(req.get("cookie") || "")?.[1];
+    if (!dev) {
+      dev = crypto.randomBytes(8).toString("hex");
+      res.cookie("dev", dev, { maxAge: 2 * 365 * 86400000, sameSite: "lax", httpOnly: true, secure: req.secure });
+    }
+    const vid = invites.visit(team, dev);
+    const msg = `DK ${team.code} ${vid}`;
+    const leader = leaderName(team);
+    res.set("Cache-Control", "no-store");
+    res.send(
+      page(
+        `Đăng ký CTV – ${team.name}`,
+        `<div class="card">
+  <h1>Đăng ký cộng tác viên</h1>
+  <div class="team">Bạn sắp vào <b>${esc(team.name)}</b>${leader ? `<br>Đội trưởng <b>${esc(leader)}</b>` : ""}</div>
+  <ol>
+    <li>Bấm nút bên dưới: máy sẽ sao chép sẵn câu đăng ký${zaloLink ? " và mở Zalo của trợ lý" : ""}.</li>
+    <li>Dán vào ô chat, gõ thêm <b>họ tên</b> và <b>số điện thoại</b>, rồi gửi.</li>
+  </ol>
+  <div class="msg" id="msg">${esc(msg)}</div>
+  ${zaloLink ? `<button class="primary" id="go">Sao chép &amp; mở Zalo</button><button class="ghost" id="copy">Chỉ sao chép</button>` : `<button class="primary" id="copy">Sao chép câu đăng ký</button><p class="muted">Gửi câu này cho tài khoản Zalo trợ lý của công ty.</p>`}
+  <div class="ok" id="ok" role="status"></div>
+  <p class="muted">Ví dụ: ${esc(msg)} Nguyễn Văn An 0901234567</p>
+</div>
+<script>
+const text = ${JSON.stringify(msg + " ")};
+async function copy(){
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t=document.createElement("textarea"); t.value=text; document.body.appendChild(t); t.select(); try{document.execCommand("copy")}catch{} t.remove(); }
+  document.getElementById("ok").textContent = "Đã sao chép. Dán vào ô chat Zalo rồi gõ thêm họ tên, SĐT.";
+}
+document.getElementById("copy")?.addEventListener("click", copy);
+document.getElementById("go")?.addEventListener("click", async () => { await copy(); location.href = ${JSON.stringify(zaloLink)}; });
+</script>`
+      )
+    );
+  });
+
+  // ảnh QR (GIF) của link mời, để đội trưởng lưu và gửi qua Zalo / in ra
+  app.get("/moi/:code/qr.gif", (req, res) => {
+    const team = invites.findTeam(req.params.code);
+    if (!team) return res.status(404).end();
+    res.type("gif").set("Cache-Control", "public, max-age=3600").send(qrGif(`${base(req)}/moi/${team.code}`));
+  });
+
+  // trang QR lớn cho đội trưởng đưa CTV quét / in ra (không tính lượt)
+  app.get("/qr/:code", (req, res) => {
+    const team = invites.findTeam(req.params.code);
+    if (!team) return notFound(res);
+    const leader = leaderName(team);
+    res.send(
+      page(
+        `QR mời – ${team.name}`,
+        `<div class="card" style="text-align:center">
+  <h1>${esc(team.name)}</h1>${leader ? `<p class="muted">Đội trưởng ${esc(leader)}</p>` : ""}
+  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký CTV ${esc(team.name)}">
+  <p>Quét mã bằng Zalo hoặc camera để đăng ký CTV</p>
+  <p class="muted">Hoặc nhắn trợ lý: DK ${esc(team.code)} &lt;họ tên&gt; &lt;SĐT&gt;</p>
+</div>`
+      )
+    );
+  });
+
+  app.use((_req, res) => res.status(404).send("Not found"));
+  return app.listen(port, () => logger.log(`[moi] Trang mời CTV (cổng công khai): http://localhost:${port}/qr/<mã đội>`));
+}

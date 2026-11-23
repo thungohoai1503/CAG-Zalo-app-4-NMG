@@ -167,7 +167,7 @@ function renderState(s) {
   mode.textContent = s.aiMode === "claude" ? `AI: Claude (${s.model})` : "AI: offline (chưa có API key)";
   mode.className = "pill" + (s.aiMode === "claude" ? "" : " off");
   let treeHtml = s.teams.map(t => `
-    <div class="team"><div class="tname">${esc(t.name)} <span class="code">${esc(t.code)}</span></div>
+    <div class="team"><div class="tname">${esc(t.name)} <span class="code">${esc(t.code)}</span>${s.inviteBase ? ` <a href="${esc(s.inviteBase)}/qr/${encodeURIComponent(t.code)}" target="_blank" rel="noopener">QR mời</a>` : ""}</div>
     <div>ĐT: ${who(t.leader)}</div>
     <ul>${t.members.map(m => `<li>${who(m)} #${m.no}${m.status !== "active" ? ` <i>(${m.status === "pending" ? "chờ duyệt" : "từ chối"})</i>` : ""}</li>`).join("") || "<li><i>chưa có CTV</i></li>"}</ul></div>`).join("") || "<i>Chưa có đội</i>";
   const admins = s.members.filter(m => m.role === "admin");
