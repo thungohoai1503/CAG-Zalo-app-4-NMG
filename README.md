@@ -29,8 +29,8 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 |---|---|
 | Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
-| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · các lệnh giỏ hàng như CTV |
-| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` |
+| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · các lệnh giỏ hàng như CTV |
+| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` |
 
 Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
 
@@ -47,6 +47,16 @@ CTV và đội trưởng không cần nhớ lệnh. Có thể nhắn "giữ căn
 - AI không làm các việc liên quan đến tiền: xác nhận cọc, chốt bán, chi hoa hồng vẫn do phòng kinh doanh làm.
 
 Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV cùng đội hỏi câu tương tự, AI trả lời luôn mà không phải hỏi lại đội trưởng.
+
+## Đội trưởng xem CTV đã hỏi gì
+
+Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự ghi lại cuộc trò chuyện:
+
+- `LS <số CTV>`: 20 tin gần nhất của một CTV, gồm tin CTV nhắn (👤), trợ lý trả lời (🤖) và thông báo hệ thống gửi cho CTV (🔔). Số CTV xem bằng `DS`.
+- `LSDOI`: tóm tắt hôm nay cả đội hỏi trợ lý những gì. Có Claude thì AI gom theo chủ đề và nêu câu chưa trả lời được; chế độ offline thì liệt kê các câu hỏi gần nhất.
+- Đội trưởng chỉ xem được CTV trong đội mình. Admin xem được mọi người (`LS <số>`) và mọi đội (`LSDOI <mã đội>`).
+- CTV được báo khi đăng ký và trong phần trợ giúp rằng đội trưởng xem được nội dung trao đổi.
+- Nhật ký nằm trong `data/chatlog/`, mỗi ngày một file, tự xoá sau `CHATLOG_DAYS` ngày (mặc định 90). Đây là nhật ký riêng, không ảnh hưởng phần AI nhớ ngữ cảnh (12 tin gần nhất).
 
 ## Tự xác nhận cọc từ điện thoại giữ tài khoản
 
@@ -111,5 +121,6 @@ Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` 
 - `src/ai.js`: Claude API, hoặc chế độ offline.
 - `src/sim.js` + `public/`: kênh giả lập.
 - `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
-- `data/db.json`: dữ liệu (không đưa lên git).
+- `src/chatlog.js`: nhật ký trò chuyện cho `LS` / `LSDOI`.
+- `data/db.json`, `data/chatlog/`: dữ liệu (không đưa lên git).
 - `test/`: `npm test`.

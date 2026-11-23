@@ -1,0 +1,89 @@
+// Nhật ký trò chuyện với trợ lý, để đội trưởng / admin xem lại CTV đã hỏi gì.
+// Tách riêng với store.history (chỉ 12 tin gần nhất cho AI nhớ ngữ cảnh) và với db.json
+// (ghi lại cả file mỗi lần lưu): mỗi ngày một file JSONL, chỉ ghi nối thêm, quá hạn thì xoá cả file.
+import fs from "node:fs";
+import path from "node:path";
+
+const TZ = "Asia/Ho_Chi_Minh";
+const MAX_TEXT = 1000;
+const FILE_RE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
+
+// ngày theo giờ Việt Nam, dạng 2026-11-23 (máy chủ đặt ở đâu cũng tính đúng "hôm nay")
+export const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: TZ });
+// dạng 23/11 15:58
+export const timeOf = (t) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(t))
+      .map((x) => [x.type, x.value])
+  );
+  return `${p.day}/${p.month} ${p.hour}:${p.minute}`;
+};
+
+export function createChatLog({ dir, now = () => Date.now(), retentionDays = 90, logger = console }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const fileOf = (day) => path.join(dir, `${day}.jsonl`);
+  const days = () =>
+    fs
+      .readdirSync(dir)
+      .map((f) => f.match(FILE_RE)?.[1])
+      .filter(Boolean)
+      .sort();
+
+  function read(day) {
+    const f = fileOf(day);
+    if (!fs.existsSync(f)) return [];
+    const out = [];
+    for (const line of fs.readFileSync(f, "utf8").split("\n")) {
+      if (!line) continue;
+      try {
+        out.push(JSON.parse(line));
+      } catch {
+        // dòng hỏng (máy tắt giữa chừng) thì bỏ qua
+      }
+    }
+    return out;
+  }
+
+  // dir: "in" = người đó nhắn cho trợ lý, "out" = trợ lý trả lời, "note" = hệ thống báo cho người đó
+  function add({ key, dir: d, text, group = false }) {
+    const t = now();
+    const x = String(text || "");
+    const e = { t, k: key, d, x: x.length > MAX_TEXT ? x.slice(0, MAX_TEXT) + "…" : x };
+    if (group) e.g = 1;
+    try {
+      fs.appendFileSync(fileOf(dayOf(t)), JSON.stringify(e) + "\n");
+    } catch (err) {
+      // ghi nhật ký lỗi không được làm hỏng việc trả lời
+      logger.error("[chatlog] ghi lỗi:", err.message);
+    }
+  }
+
+  // limit tin gần nhất của một người, cũ trước mới sau
+  function recent(key, limit = 20) {
+    const out = [];
+    for (const day of days().reverse()) {
+      const list = read(day).filter((e) => e.k === key);
+      out.unshift(...list.slice(-(limit - out.length)));
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  // tin của nhiều người trong một ngày (mặc định hôm nay)
+  function ofDay(keys, day = dayOf(now())) {
+    const set = new Set(keys);
+    return read(day).filter((e) => set.has(e.k));
+  }
+
+  function prune() {
+    const cutoff = dayOf(now() - retentionDays * 86400000);
+    for (const day of days()) if (day < cutoff) fs.rmSync(fileOf(day), { force: true });
+  }
+
+  function clear() {
+    for (const day of days()) fs.rmSync(fileOf(day), { force: true });
+  }
+
+  return { add, recent, ofDay, prune, clear, retentionDays };
+}

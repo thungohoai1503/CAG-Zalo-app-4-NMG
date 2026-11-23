@@ -200,5 +200,32 @@ export function createAI({ knowledgeDir, mode, model = "claude-opus-5-5", logger
     return answerOffline(input);
   }
 
-  return { answer, reload, mode: useClaude ? "claude" : "offline", model };
+  // Tóm tắt cho đội trưởng: hôm nay CTV trong đội hỏi trợ lý những gì (lệnh LSDOI).
+  // Offline thì trả "" để lõi tự liệt kê câu hỏi.
+  async function summarize({ teamName, transcript }) {
+    if (!useClaude) return "";
+    try {
+      const res = await client.beta.messages.create({
+        model,
+        max_tokens: 1500,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low" },
+        system:
+          "Bạn tóm tắt cho đội trưởng một đội cộng tác viên (CTV) bất động sản biết hôm nay CTV trong đội đã hỏi trợ lý AI những gì. " +
+          "Viết tiếng Việt, văn bản thuần (không markdown, không tiêu đề), tối đa 10 dòng gạch đầu dòng bắt đầu bằng \"- \". " +
+          "Gom theo chủ đề (giá, căn cụ thể, chính sách, thủ tục, giữ chỗ/cọc...), ghi tên CTV liên quan. " +
+          "Nêu rõ câu nào trợ lý chưa trả lời được hoặc đã chuyển cho đội trưởng, và việc đội trưởng nên làm (nếu có). " +
+          "Không chép số điện thoại khách. Chỉ dựa vào nhật ký được cung cấp.",
+        messages: [{ role: "user", content: `Đội: ${teamName}\n<nhat_ky>\n${transcript}\n</nhat_ky>` }],
+      });
+      if (res.stop_reason === "refusal") return "";
+      return res.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    } catch (e) {
+      logger.error("[ai] tóm tắt lỗi:", e.message);
+      return "";
+    }
+  }
+
+  return { answer, summarize, reload, mode: useClaude ? "claude" : "offline", model };
 }

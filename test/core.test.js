@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { Store } from "../src/store.js";
 import { createCore } from "../src/core.js";
 import { createAI } from "../src/ai.js";
+import { createChatLog } from "../src/chatlog.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -17,11 +18,12 @@ function setup(nowRef = { t: Date.now() }) {
   const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
-  const core = createCore({ store, ai, adapters, adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  const chatlog = createChatLog({ dir: path.join(dir, "chatlog"), now: () => nowRef.t, logger: { error() {} } });
+  const core = createCore({ store, ai, adapters, chatlog, adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
   const say = (userId, text, name) => core.handle({ channel: "t", userId, displayName: name || userId, text, reply: (t) => adapters.t.sendUser(userId, t) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
   const sayG = (userId, text) => core.handle({ channel: "t", userId, text, isGroup: true, reply: (t) => adapters.t.sendUser(userId, t) });
-  return { store, core, say, sayG, inbox, last, nowRef };
+  return { store, core, say, sayG, inbox, last, nowRef, chatlog, dir };
 }
 
 test("đăng ký: admin -> đội trưởng -> CTV, đúng đội", async () => {
@@ -359,4 +361,102 @@ Mã giao dịch: 8681D4fs-8DpR4gin1`;
   // chữ tiếng Việt dạng NFD (một số máy) vẫn đọc như nhau
   const again = await core.bankMessage({ text: text.normalize("NFD").replace("15:44", "15:45"), from: "BIDV" });
   assert.equal(again.tx.content, r.tx.content);
+});
+
+test("lịch sử chat: đội trưởng xem CTV trong đội (LS), không xem được đội khác", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1"); // đội 1
+  const dung = store.member("t:ctv2"); // đội 2
+  await say("ctv1", "Căn góc block B giá bao nhiêu vậy?");
+  await say("ctv1", "GIO B");
+  await say("ctv2", "Chính sách vay ngân hàng thế nào?");
+
+  await say("dt1", `LS ${an.no}`);
+  const ls = last("dt1");
+  assert.match(ls, /Lịch sử Nguyễn Văn An/);
+  assert.match(ls, /👤 Căn góc block B giá bao nhiêu vậy\?/);
+  assert.match(ls, /👤 GIO B/);
+  assert.match(ls, /🤖 /); // có cả câu trợ lý trả lời
+  assert.doesNotMatch(ls, /vay ngân hàng/);
+
+  await say("dt1", `LS ${dung.no}`);
+  assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
+  await say("dt1", `LS ${store.member("t:dt2").no}`); // đội trưởng không xem đội trưởng khác
+  assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
+
+  // admin xem được bất kỳ ai
+  await say("admin", `LS ${dung.no}`);
+  assert.match(last("admin"), /👤 Chính sách vay ngân hàng/);
+
+  // CTV gõ LS thì không phải lệnh, chuyển cho AI như câu thường
+  const before = store.db.history["t:ctv2"]?.length || 0;
+  await say("ctv2", `LS ${an.no}`);
+  assert.doesNotMatch(last("ctv2"), /Lịch sử/);
+  assert.ok((store.db.history["t:ctv2"]?.length || 0) > before);
+});
+
+test("lịch sử chat: ghi cả thông báo hệ thống và luồng xác nhận CÓ", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1");
+  await say("ctv1", "GAP khách hỏi có chiết khấu thêm không");
+  const qid = last("dt1").match(/Q\d+/)[0];
+  await say("dt1", `TL ${qid} Tối đa thêm 1% nếu khách cọc trong tuần`);
+  await say("ctv1", "giữ căn B06 cho khách Trần Quốc Bảo 0938555777");
+  assert.match(last("ctv1"), /trả lời CÓ/);
+  await say("ctv1", "có");
+
+  await say("dt1", `LS ${an.no}`);
+  const ls = last("dt1");
+  assert.match(ls, /👤 GAP khách hỏi có chiết khấu/);
+  assert.match(ls, /🔔 💬 Đội trưởng Trần Thị Lan trả lời/);
+  assert.match(ls, /🤖 Em xác nhận lại/);
+  assert.match(ls, /👤 có/);
+  assert.match(ls, /🤖 .*BK\d+/); // kết quả giữ chỗ sau khi trả lời CÓ
+});
+
+test("lịch sử chat: LSDOI tóm tắt hôm nay của đội, không lẫn đội khác và hôm qua", async () => {
+  const day = 86400000;
+  const nowRef = { t: Date.parse("2026-11-23T03:00:00Z") }; // 10:00 giờ VN
+  const { store, core, say, last } = setup(nowRef);
+  core.seedDemo("t");
+  await say("ctv1", "hôm qua hỏi giá block A");
+  nowRef.t += day;
+  await say("dt1", "LSDOI");
+  assert.match(last("dt1"), /Hôm nay chưa CTV nào/);
+
+  await say("ctv1", "Căn A05 hướng gì?");
+  await say("ctv4", "Phí quản lý bao nhiêu một tháng?");
+  await say("ctv2", "câu của đội khác");
+  await say("dt1", "LSDOI");
+  const s = last("dt1");
+  assert.match(s, /Hôm nay "Đội Quận 7": 2 CTV nhắn 2 tin/);
+  assert.match(s, /Nguyễn Văn An: Căn A05 hướng gì\?/); // AI offline: liệt kê câu hỏi
+  assert.match(s, /Võ Thị Bích: Phí quản lý/);
+  assert.doesNotMatch(s, /đội khác|hôm qua/);
+  assert.match(s, new RegExp(`#${store.member("t:ctv1").no} Nguyễn Văn An \\(1\\)`));
+
+  // admin xem theo mã đội
+  await say("admin", "LSDOI D2-222");
+  assert.match(last("admin"), /Hôm nay "Đội Thủ Đức": 1 CTV nhắn 1 tin/);
+});
+
+test("lịch sử chat: tự xoá nhật ký quá hạn, CTV được báo khi đăng ký", async () => {
+  const day = 86400000;
+  const nowRef = { t: Date.parse("2026-11-23T03:00:00Z") };
+  const { store, core, say, last, chatlog, dir } = setup(nowRef);
+  core.seedDemo("t");
+  await say("ctv1", "tin cũ");
+  nowRef.t += 91 * day;
+  await say("ctv1", "tin mới");
+  chatlog.prune();
+  const files = fs.readdirSync(path.join(dir, "chatlog"));
+  assert.equal(files.length, 1);
+  await say("dt1", `LS ${store.member("t:ctv1").no}`);
+  assert.doesNotMatch(last("dt1"), /tin cũ/);
+  assert.match(last("dt1"), /tin mới/);
+
+  await say("moi", "DK D1-111 Lê Văn Mới 0901999888");
+  assert.match(last("moi"), /đội trưởng xem được/);
 });

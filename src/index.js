@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Store } from "./store.js";
 import { createCore } from "./core.js";
 import { createAI } from "./ai.js";
+import { createChatLog } from "./chatlog.js";
 import { createSimAdapter, startSimServer } from "./sim.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,7 +14,10 @@ const aiMode = env.AI_MODE || (env.ANTHROPIC_API_KEY ? "claude" : "offline");
 const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: aiMode, model: env.CLAUDE_MODEL || "claude-opus-5-5" });
 
 const adapters = {};
-const core = createCore({ store, ai, adapters, adminCode: env.ADMIN_CODE || "" });
+// nhật ký trò chuyện cho đội trưởng xem lại (LS, LSDOI), mỗi ngày một file, giữ CHATLOG_DAYS ngày
+const chatlog = createChatLog({ dir: path.join(root, env.DATA_DIR || "data", "chatlog"), retentionDays: Number(env.CHATLOG_DAYS || 90) });
+chatlog.prune();
+const core = createCore({ store, ai, adapters, chatlog, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -31,6 +35,7 @@ if (env.ZALO_ENABLED === "1") {
   adapters.zalo = await startZaloPersonal({ core, root, env });
 }
 
+setInterval(() => chatlog.prune(), 6 * 3600 * 1000);
 setInterval(() => core.expireHolds().catch(console.error), 60000);
 setInterval(() => core.remindOpenQuestions(Number(env.REMIND_AFTER_MIN || 120) * 60000).catch(console.error), 10 * 60000);
 

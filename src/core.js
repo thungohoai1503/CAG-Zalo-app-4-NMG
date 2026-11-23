@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { createBooking, seedCart } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
+import { timeOf } from "./chatlog.js";
 
 export const normalize = (s) =>
   String(s || "")
@@ -40,6 +41,7 @@ const HELP = {
     "• BK: booking của mình · HH: hoa hồng của mình",
     "• GAP <nội dung>: gửi thẳng cho đội trưởng",
     "• TOI: xem thông tin của mình",
+    "Lưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.",
   ].join("\n"),
   leader: [
     "Lệnh đội trưởng:",
@@ -51,6 +53,8 @@ const HELP = {
     "• TL <mã câu hỏi> <nội dung>: trả lời CTV (ví dụ: TL Q3 Căn này còn)",
     "• MA: xem mã đội để phát cho CTV",
     "• BKDOI: booking của cả đội",
+    "• LS <số CTV>: xem 20 tin gần nhất CTV nhắn với trợ lý",
+    "• LSDOI: tóm tắt hôm nay cả đội hỏi trợ lý những gì",
     "• GIO, CAN, GIU, COC, HUY, BK, HH: như CTV",
     "Nhắn tự do thì AI trả lời như trợ lý.",
   ].join("\n"),
@@ -67,11 +71,14 @@ const HELP = {
     "• XNCOC <mã booking>: xác nhận đã nhận cọc",
     "• BAN <mã booking>: chốt bán, ghi hoa hồng · TRAHH <mã booking>: đã chi hoa hồng",
     "• HUY <mã booking>: huỷ booking",
+    "• LS <số>: lịch sử chat của một người · LSDOI <mã đội>: tóm tắt hôm nay của đội",
   ].join("\n"),
 };
 
-export function createCore({ store, ai, adapters = {}, adminCode, logger = console, now = () => Date.now() }) {
+export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, logger = console, now = () => Date.now() }) {
   const db = () => store.db;
+  // nhật ký trò chuyện cho đội trưởng / admin xem (LS, LSDOI). Không có chatlog thì bỏ qua.
+  const logChat = (key, dir, text, group) => chatlog?.add({ key, dir, text, group });
 
   const keyOf = (channel, userId) => `${channel}:${userId}`;
   const label = (m) => (m ? `${m.name} (#${m.no})` : "?");
@@ -82,6 +89,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
     if (!ad) return logger.warn(`[core] không có kênh ${member.channel} để gửi cho ${member.name}`);
     try {
       await ad.sendUser(member.userId, text);
+      logChat(member.key, "note", text);
     } catch (e) {
       logger.error(`[core] gửi cho ${member.name} lỗi:`, e.message);
     }
@@ -168,7 +176,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
       store.member(team.leaderKey),
       `🆕 CTV mới đăng ký vào đội: ${name}${phone ? " – " + phone : ""} (#${m.no}).\nTrả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`
     );
-    return ctx.reply(`Đã gửi đăng ký vào "${team.name}". Vui lòng chờ đội trưởng duyệt.`);
+    return ctx.reply(`Đã gửi đăng ký vào "${team.name}". Vui lòng chờ đội trưởng duyệt.\nLưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.`);
   }
 
   const teamLabel = (teamId) => {
@@ -302,6 +310,59 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
     return ctx.reply(`Đã chuyển ${label(m)} sang "${team.name}".`);
   }
 
+  // ---------- lịch sử trò chuyện ----------
+  const LS_LIMIT = 20;
+  const LS_MAX_CHARS = 3500; // tin Zalo quá dài dễ bị cắt / lỗi
+  const ICON = { in: "👤", out: "🤖", note: "🔔" };
+  const short = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s).replace(/\s+/g, " ");
+
+  // đội trưởng: CTV trong đội mình. Admin: bất kỳ ai (CTV, đội trưởng).
+  async function cmdLS(ctx, args) {
+    if (!chatlog) return ctx.reply("Chưa bật lưu lịch sử trò chuyện.");
+    const m = store.memberByNo((args[0] || "").replace("#", ""));
+    const isAdmin = ctx.member.role === "admin";
+    if (!m || (!isAdmin && (m.role !== "ctv" || m.teamId !== ctx.member.teamId))) {
+      return ctx.reply(isAdmin ? "Không tìm thấy người này." : "Không tìm thấy CTV này trong đội của anh/chị. Gõ DS để xem số CTV.");
+    }
+    const list = chatlog.recent(m.key, LS_LIMIT);
+    if (!list.length) return ctx.reply(`${label(m)} chưa nhắn gì cho trợ lý trong ${chatlog.retentionDays} ngày qua.`);
+    const lines = list.map((e) => `${timeOf(e.t)} ${ICON[e.d] || ""}${e.g ? " (nhóm)" : ""} ${short(e.x, 200)}`);
+    // quá dài thì bỏ bớt tin cũ
+    while (lines.length > 1 && lines.join("\n").length > LS_MAX_CHARS) lines.shift();
+    return ctx.reply(`Lịch sử ${label(m)} – ${lines.length} tin gần nhất (👤 CTV nhắn, 🤖 trợ lý trả lời, 🔔 thông báo):\n${lines.join("\n")}`);
+  }
+
+  // tóm tắt hôm nay cả đội nhắn gì với trợ lý. Đội trưởng: đội mình. Admin: LSDOI <mã đội>.
+  async function cmdLSDOI(ctx, args) {
+    if (!chatlog) return ctx.reply("Chưa bật lưu lịch sử trò chuyện.");
+    const team = ctx.member.role === "admin" ? store.teamByCode(args[0] || "") : myTeam(ctx);
+    if (!team) return ctx.reply("Cú pháp: LSDOI <mã đội>. Gõ DSDOI để xem mã đội.");
+    const ctvs = db().members.filter((m) => m.teamId === team.id && m.role === "ctv");
+    const byKey = new Map(ctvs.map((m) => [m.key, m]));
+    const entries = chatlog.ofDay([...byKey.keys()]);
+    const asked = entries.filter((e) => e.d === "in");
+    if (!asked.length) return ctx.reply(`Hôm nay chưa CTV nào của "${team.name}" nhắn cho trợ lý.`);
+    const count = new Map();
+    for (const e of asked) count.set(e.k, (count.get(e.k) || 0) + 1);
+    // bản ghi gửi AI tóm tắt: tên CTV + tin nhắn + trả lời (cắt ngắn), mới nhất giữ lại nếu quá dài
+    let transcript = entries.map((e) => `[${timeOf(e.t)}] ${e.d === "in" ? byKey.get(e.k).name : (e.d === "out" ? "→ trợ lý trả lời " : "→ thông báo cho ") + byKey.get(e.k).name}: ${short(e.x, 300)}`).join("\n");
+    if (transcript.length > 30000) transcript = transcript.slice(-30000);
+    let summary = "";
+    try {
+      summary = (await ai.summarize?.({ teamName: team.name, transcript })) || "";
+    } catch (e) {
+      logger.error("[core] tóm tắt lỗi:", e.message);
+    }
+    if (!summary) {
+      // không có AI: liệt kê vài câu hỏi gần nhất
+      summary = "Câu hỏi gần nhất:\n" + asked.slice(-8).map((e) => `- ${byKey.get(e.k).name}: ${short(e.x, 120)}`).join("\n");
+    }
+    const who = [...count].map(([k, n]) => `#${byKey.get(k).no} ${byKey.get(k).name} (${n})`).join(", ");
+    return ctx.reply(
+      `📋 Hôm nay "${team.name}": ${count.size} CTV nhắn ${asked.length} tin cho trợ lý.\n${summary.trim()}\n\nNgười nhắn: ${who}\nXem chi tiết: LS <số CTV>`
+    );
+  }
+
   // ---------- chuyển câu hỏi lên trên ----------
   async function escalate(ctx, { text, summary, reason }) {
     const m = ctx.member;
@@ -386,6 +447,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
       CH: [none, (c) => cmdCH(c)],
       TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
       CHUYEN: [(a) => a.length === 2 && /^#?\d+$/.test(a[0]), (c, a) => cmdCHUYEN(c, a)],
+      LS: [memberNo, (c, a) => cmdLS(c, a)],
+      LSDOI: [(a) => a.length === 1, (c, a) => cmdLSDOI(c, a)],
     },
     leader: {
       DS: [none, (c) => cmdDS(c)],
@@ -396,6 +459,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
       CH: [none, (c) => cmdCH(c)],
       TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
       MA: [none, (c) => cmdMA(c)],
+      LS: [memberNo, (c, a) => cmdLS(c, a)],
+      LSDOI: [none, (c) => cmdLSDOI(c)],
     },
     ctv: {
       GAP: [hasText, (c, a, t) => cmdGAP(c, t)],
@@ -410,10 +475,16 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
   }
 
   // isGroup: tin đến từ nhóm Zalo — chỉ cho lệnh không có dữ liệu riêng (GIO, CAN) và câu hỏi cho AI
-  async function handle({ channel, userId, displayName, text, reply, isGroup = false }) {
+  async function handle({ channel, userId, displayName, text, reply: sendReply, isGroup = false }) {
     text = String(text || "").trim();
     if (!text) return;
     const key = keyOf(channel, userId);
+    // ghi cả tin đến lẫn mọi câu trả lời (lệnh, AI, xác nhận CÓ) vào nhật ký
+    logChat(key, "in", text, isGroup);
+    const reply = (t) => {
+      logChat(key, "out", t, isGroup);
+      return sendReply(t);
+    };
     const member = store.member(key);
     if (member && displayName && !member.name) member.name = displayName;
     const ctx = { channel, userId: String(userId), displayName, key, member, reply, isGroup };
@@ -500,6 +571,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, logger = conso
   function seedDemo(channel = "sim") {
     store.reset();
     pending.clear();
+    chatlog?.clear();
     const iso =(h) => new Date(now() + h * 3600 * 1000).toISOString();
     const add = (userId, name, role, teamId = null, phone = "", status = "active") =>
       createMember({ channel, userId, name, role, teamId, phone, status });
