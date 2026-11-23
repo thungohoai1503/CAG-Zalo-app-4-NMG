@@ -27,7 +27,7 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 
 | Ai | Lệnh |
 |---|---|
-| Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV · `DT <mã mời> <tên đội>` để làm đội trưởng |
+| Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `BAI`) · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
 | Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · các lệnh giỏ hàng như CTV |
 | Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` |
@@ -57,6 +57,18 @@ Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự g
 - Đội trưởng chỉ xem được CTV trong đội mình. Admin xem được mọi người (`LS <số>`) và mọi đội (`LSDOI <mã đội>`).
 - CTV được báo khi đăng ký và trong phần trợ giúp rằng đội trưởng xem được nội dung trao đổi.
 - Nhật ký nằm trong `data/chatlog/`, mỗi ngày một file, tự xoá sau `CHATLOG_DAYS` ngày (mặc định 90). Đây là nhật ký riêng, không ảnh hưởng phần AI nhớ ngữ cảnh (12 tin gần nhất).
+
+## Bài kiểm tra cơ bản khi vào đội (giống web app)
+
+Cùng luật với web app booking: CTV đăng ký xong làm **bài kiểm tra cơ bản 10 câu** ngay trong chat, **đúng từ 9 câu là tự vào đội**, hạng **Connector**.
+
+- Bot hỏi từng câu, CTV trả lời A, B, C hoặc D. Gõ `DUNG` để tạm dừng, `BAI` để làm tiếp.
+- 10 câu được bốc ngẫu nhiên, đáp án xáo thứ tự mỗi lượt. Chấm xong chỉ báo số câu đúng, không lộ đáp án. Trượt thì gõ `BAI` để làm lại đúng 10 câu đó.
+- Trong lúc chưa vào đội, CTV không dùng được AI, nên không hỏi AI để "nhắc bài" được.
+- Đội trưởng được báo khi CTV đăng ký, khi trượt lần đầu và khi qua bài. `CHO` hiện tiến độ từng người (đang làm câu mấy, đã làm mấy lần, cao nhất bao nhiêu). Như web app, `DUYET` không kích hoạt được CTV chưa qua bài; muốn loại thì `TUCHOI`.
+- **Ngân hàng câu hỏi dùng chung với web app**: chạy `npm run import-quiz` để chép câu hỏi từ `../Web app booking/data/app.db` sang `data/quiz.json`. Lệnh này chỉ đọc CSDL web app, không sửa gì. Sửa câu hỏi trên web app xong thì chạy lại lệnh, bot nhận ngay không cần khởi động lại.
+- Chưa có đủ 10 câu cơ bản thì bài kiểm tra tự tắt, CTV mới chờ đội trưởng `DUYET` như cũ.
+- Hạng Partner và Elite (bài cao cấp, chuyên sâu kèm ảnh training, ảnh bài viết) chưa làm: cần bot nhận được ảnh qua Zalo.
 
 ## Link mời và mã QR của từng đội (giống web app)
 
@@ -138,6 +150,7 @@ Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` 
 - `src/ai.js`: Claude API, hoặc chế độ offline.
 - `src/sim.js` + `public/`: kênh giả lập.
 - `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
+- `src/quiz.js` + `scripts/import-quiz.js`: bài kiểm tra cơ bản, chép câu hỏi từ web app.
 - `src/invite.js`: link mời, mã QR, thống kê lượt quét (cổng công khai riêng).
 - `src/chatlog.js`: nhật ký trò chuyện cho `LS` / `LSDOI`.
 - `data/db.json`, `data/chatlog/`: dữ liệu (không đưa lên git).

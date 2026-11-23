@@ -10,6 +10,7 @@ import { createCore } from "../src/core.js";
 import { createAI } from "../src/ai.js";
 import { createChatLog } from "../src/chatlog.js";
 import { createInvites, startInviteServer } from "../src/invite.js";
+import { createQuiz } from "../src/quiz.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -21,7 +22,9 @@ function setup(nowRef = { t: Date.now() }) {
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
   const chatlog = createChatLog({ dir: path.join(dir, "chatlog"), now: () => nowRef.t, logger: { error() {} } });
   const invites = createInvites({ file: path.join(dir, "invites.jsonl"), store, now: () => nowRef.t });
-  const core = createCore({ store, ai, adapters, chatlog, invites, publicUrl: "https://moi.test", adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  // ngân hàng câu hỏi chưa có -> tắt bài kiểm tra (luồng đội trưởng duyệt cũ); test bài kiểm tra tự ghi file này
+  const quiz = createQuiz({ file: path.join(dir, "quiz.json"), store, logger: { error() {} } });
+  const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl: "https://moi.test", adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
   const say = (userId, text, name) => core.handle({ channel: "t", userId, displayName: name || userId, text, reply: (t) => adapters.t.sendUser(userId, t) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
   const sayG = (userId, text) => core.handle({ channel: "t", userId, text, isGroup: true, reply: (t) => adapters.t.sendUser(userId, t) });
@@ -531,7 +534,7 @@ test("link mời: DK kèm mã lượt quét -> biết CTV đến từ QR đội 
     await say("dt1", "TKQR");
     const t = last("dt1");
     assert.match(t, /Đội Quận 7 \(D1-111\): 1 lượt mở link \/ quét QR từ 1 máy, hôm nay 1/);
-    assert.match(t, /Đăng ký qua QR: 1 \(đã duyệt 1, chờ duyệt 0, từ chối 0\)/);
+    assert.match(t, /Đăng ký qua QR: 1 \(đã vào đội 1, đang chờ 0, từ chối 0\)/);
     assert.match(t, new RegExp(`#${m.no} Lê Văn Mới`));
     assert.doesNotMatch(t, /Thủ Đức/); // đội trưởng chỉ thấy đội mình
 
@@ -553,4 +556,102 @@ test("link mời: lệnh QR và MA trả link của đội", async () => {
   // CTV gõ QR thì không phải lệnh
   await say("ctv1", "QR");
   assert.doesNotMatch(last("ctv1"), /moi\.test/);
+});
+
+// 12 câu cơ bản: đáp án đúng luôn là chữ "Đúng", để test tìm ra chữ cái sau khi đáp án bị xáo
+function writeQuizBank(dir, { basic = 12 } = {}) {
+  const list = [];
+  for (let i = 1; i <= basic; i++) list.push({ id: i, tier: "basic", question: `Câu hỏi số ${i}?`, options: ["Sai một", "Đúng", "Sai hai", "Sai ba"], correct: 1, active: true });
+  list.push({ id: 99, tier: "advanced", question: "Câu cao cấp?", options: ["a", "b", "c", "d"], correct: 0, active: true });
+  fs.writeFileSync(path.join(dir, "quiz.json"), JSON.stringify(list));
+}
+const letterOf = (text, option) => text.match(new RegExp(`^([ABCD])\\. ${option}$`, "m"))[1];
+const wrongLetter = (text) => letterOf(text, "Sai một");
+
+test("bài kiểm tra cơ bản: đăng ký xong làm 10 câu, đúng 9 là tự vào đội (giống web app)", async () => {
+  const { store, core, say, last, inbox, dir } = setup();
+  core.seedDemo("t");
+  writeQuizBank(dir);
+  await say("moi", "DK D1-111 Lê Văn Mới 0901999888");
+  let msg = last("moi");
+  assert.match(msg, /bài kiểm tra cơ bản 10 câu, đúng từ 9 câu là vào đội/);
+  assert.match(msg, /Câu 1\/10: Câu hỏi số \d+\?/);
+  assert.match(last("dt1"), /Đang làm bài kiểm tra cơ bản \(đúng 9\/10 là tự vào đội\)/);
+  const m = store.member("t:moi");
+  assert.equal(m.status, "pending");
+
+  // đang làm bài: hỏi chuyện khác thì không vào AI, nhắc lại câu đang làm
+  await say("moi", "căn B05 giá bao nhiêu?");
+  assert.match(last("moi"), /đang làm bài kiểm tra[\s\S]*Câu 1\/10/);
+  // đội trưởng chưa duyệt tay được khi CTV chưa qua bài
+  await say("dt1", `DUYET ${m.no}`);
+  assert.match(last("dt1"), /chưa vượt bài kiểm tra cơ bản/);
+  assert.equal(m.status, "pending");
+  // tạm dừng rồi làm tiếp
+  await say("moi", "dừng");
+  assert.match(last("moi"), /tạm dừng ở câu 1\/10/);
+  await say("moi", "bài");
+  assert.match(last("moi"), /Câu 1\/10/);
+
+  // trả lời: 1 câu sai, 9 câu đúng (gõ thường, có dấu chấm cũng nhận)
+  for (let i = 0; i < 10; i++) {
+    msg = last("moi");
+    const pick = i === 0 ? wrongLetter(msg) : letterOf(msg, "Đúng");
+    await say("moi", i % 2 ? pick.toLowerCase() + "." : pick);
+  }
+  assert.match(last("moi"), /Chính xác 9\/10! Chào mừng Lê Văn Mới vào đội "Đội Quận 7", hạng Connector/);
+  assert.equal(m.status, "active");
+  assert.equal(m.level, "connector");
+  assert.ok(m.basicPassedAt);
+  assert.match(last("dt1"), /vượt bài kiểm tra cơ bản \(9\/10\), đã vào đội/);
+  await say("moi", "TOI");
+  assert.match(last("moi"), /CTV hạng Connector – đội "Đội Quận 7"/);
+  // không lộ đáp án trong bất kỳ tin nào gửi CTV
+  assert.ok((inbox.moi || []).every((t) => !/đáp án đúng/i.test(t)));
+});
+
+test("bài kiểm tra cơ bản: trượt thì làm lại đúng 10 câu đó, đội trưởng theo dõi qua CHO", async () => {
+  const { store, core, say, last, dir } = setup();
+  core.seedDemo("t");
+  writeQuizBank(dir);
+  await say("moi", "DK D1-111 Trần Thi Lại 0901999777");
+  const m = store.member("t:moi");
+  const first = store.db.quizAttempts.at(-1);
+  await say("dt1", "CHO");
+  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/10\)/);
+  await say("dt2", "CHO");
+  assert.match(last("dt2"), /Trương Văn Khoa .* – chưa làm bài/); // CTV chờ có sẵn trong dữ liệu mẫu (đội 2)
+
+  for (let i = 0; i < 10; i++) {
+    const msg = last("moi");
+    await say("moi", i < 2 ? wrongLetter(msg) : letterOf(msg, "Đúng"));
+  }
+  assert.match(last("moi"), /đúng 8\/10 câu, cần 9\/10[\s\S]*gõ BAI để làm lại/);
+  assert.equal(m.status, "pending");
+  assert.match(last("dt1"), /lần đầu được 8\/10, chưa đạt/);
+
+  await say("moi", "làm lại");
+  const second = store.db.quizAttempts.at(-1);
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual(second.ids, first.ids); // cùng 10 câu
+  await say("dt1", "CHO");
+  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đã làm 1 lần, cao nhất 8\/10/);
+
+  // đội trưởng từ chối thì hết làm bài, không dùng được AI
+  await say("dt1", `TUCHOI ${m.no}`);
+  assert.equal(m.status, "rejected");
+  await say("moi", "A");
+  assert.match(last("moi"), /DK <mã đội>/);
+});
+
+test("bài kiểm tra cơ bản: chưa đủ 10 câu thì quay về đội trưởng duyệt như cũ", async () => {
+  const { store, core, say, last, dir } = setup();
+  core.seedDemo("t");
+  writeQuizBank(dir, { basic: 9 });
+  await say("moi", "DK D1-111 Phạm Cũ 0901999666");
+  assert.match(last("moi"), /Vui lòng chờ đội trưởng duyệt/);
+  assert.doesNotMatch(last("moi"), /Câu 1\/10/);
+  assert.match(last("dt1"), /Trả lời: DUYET \d+ hoặc TUCHOI/);
+  await say("dt1", `DUYET ${store.member("t:moi").no}`);
+  assert.equal(store.member("t:moi").status, "active");
 });

@@ -1,0 +1,105 @@
+// Bài kiểm tra cơ bản qua chat, cùng luật web app booking (server/levels.js):
+//  - bốc ngẫu nhiên 10 câu đang bật, đáp án xáo thứ tự theo từng lượt (không đoán theo vị trí A/B/C/D)
+//  - đúng >= 9/10 là qua: CTV vào đội, hạng Connector
+//  - chấm xong chỉ báo số câu đúng, không lộ đáp án; trượt thì làm lại đúng 10 câu đó (đáp án xáo lại)
+//
+// Ngân hàng câu hỏi: data/quiz.json, chép từ CSDL web app bằng `npm run import-quiz` (chỉ đọc web app).
+// Dạng: [{ id, tier: 'basic'|'advanced'|'expert', question, options: [4 đáp án], correct: 0-3, active }]
+import fs from "node:fs";
+import crypto from "node:crypto";
+
+export const QUIZ_SIZE = 10;
+export const PASS_SCORE = 9;
+export const LETTERS = ["A", "B", "C", "D"];
+
+const shuffle = (a) => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+export function createQuiz({ file, store, now = () => Date.now(), logger = console }) {
+  let cache = { mtime: -1, list: [] };
+  // đọc lại khi file đổi (chạy import-quiz lúc đang chạy cũng nhận)
+  function bank() {
+    try {
+      const mtime = fs.statSync(file).mtimeMs;
+      if (mtime !== cache.mtime) {
+        const list = JSON.parse(fs.readFileSync(file, "utf8"));
+        cache = { mtime, list: Array.isArray(list) ? list.filter((q) => Array.isArray(q.options) && q.options.length === 4) : [] };
+      }
+    } catch (e) {
+      if (e.code !== "ENOENT") logger.error("[quiz] đọc ngân hàng câu hỏi lỗi:", e.message);
+      cache = { mtime: -1, list: [] };
+    }
+    return cache.list;
+  }
+  const activeIds = (tier) => bank().filter((q) => q.tier === tier && q.active !== false && q.active !== 0).map((q) => q.id);
+  const byId = (id) => bank().find((q) => q.id === id);
+  const attempts = () => (store.db.quizAttempts ||= []);
+
+  // chưa đủ 10 câu thì tắt bài kiểm tra, quay về đội trưởng duyệt như cũ
+  const enabled = (tier = "basic") => activeIds(tier).length >= QUIZ_SIZE;
+  const latest = (memberKey, tier = "basic") => attempts().filter((a) => a.memberKey === memberKey && a.tier === tier).at(-1) || null;
+  const current = (memberKey, tier = "basic") => {
+    const a = latest(memberKey, tier);
+    return a && !a.submittedAt ? a : null;
+  };
+
+  // lượt mới: trượt lần trước thì làm lại đúng các câu đó (nếu câu vẫn còn bật), không thì bốc ngẫu nhiên
+  function start(memberKey, tier = "basic") {
+    const open = current(memberKey, tier);
+    if (open) return open;
+    const prev = latest(memberKey, tier);
+    const active = new Set(activeIds(tier));
+    let ids = prev && !prev.passed ? prev.ids : null;
+    if (ids && !ids.every((id) => active.has(id))) ids = null;
+    if (!ids) ids = shuffle([...active]).slice(0, QUIZ_SIZE);
+    const a = {
+      id: `BT${store.next("quiz")}`,
+      memberKey,
+      tier,
+      ids,
+      orders: Object.fromEntries(ids.map((id) => [id, shuffle([0, 1, 2, 3])])),
+      answers: [], // vị trí đáp án CTV chọn (theo thứ tự hiển thị)
+      createdAt: new Date(now()).toISOString(),
+      submittedAt: null,
+      score: null,
+      passed: false,
+    };
+    attempts().push(a);
+    return a;
+  }
+
+  function questionText(a) {
+    const i = a.answers.length;
+    const q = byId(a.ids[i]);
+    if (!q) return "";
+    const opts = a.orders[q.id].map((k, pos) => `${LETTERS[pos]}. ${q.options[k]}`);
+    return `Câu ${i + 1}/${a.ids.length}: ${q.question}\n${opts.join("\n")}\nTrả lời A, B, C hoặc D.`;
+  }
+
+  // ghi một câu trả lời; đủ câu thì chấm
+  function answer(a, letter) {
+    const pos = LETTERS.indexOf(letter);
+    if (pos < 0 || a.submittedAt) return null;
+    a.answers.push(pos);
+    if (a.answers.length < a.ids.length) return { done: false };
+    let score = 0;
+    a.ids.forEach((id, i) => {
+      const q = byId(id);
+      if (q && a.orders[id][a.answers[i]] === q.correct) score++;
+    });
+    Object.assign(a, { score, passed: score >= PASS_SCORE, submittedAt: new Date(now()).toISOString() });
+    return { done: true, score, passed: a.passed, size: a.ids.length };
+  }
+
+  function summary(memberKey, tier = "basic") {
+    const done = attempts().filter((a) => a.memberKey === memberKey && a.tier === tier && a.submittedAt);
+    return { tries: done.length, best: done.length ? Math.max(...done.map((a) => a.score)) : null, doing: current(memberKey, tier) };
+  }
+
+  return { enabled, current, start, questionText, answer, summary };
+}

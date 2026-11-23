@@ -5,6 +5,7 @@ import { createCore } from "./core.js";
 import { createAI } from "./ai.js";
 import { createChatLog } from "./chatlog.js";
 import { createInvites, startInviteServer } from "./invite.js";
+import { createQuiz } from "./quiz.js";
 import { createSimAdapter, startSimServer } from "./sim.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,7 +22,9 @@ chatlog.prune();
 // link mời + mã QR từng đội: lượt quét ghi vào data/invites.jsonl
 const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store });
 const publicUrl = (env.PUBLIC_URL || "").trim();
-const core = createCore({ store, ai, adapters, chatlog, invites, publicUrl, adminCode: env.ADMIN_CODE || "" });
+// bài kiểm tra cơ bản: câu hỏi chép từ web app (npm run import-quiz). Chưa đủ 10 câu thì đội trưởng duyệt như cũ.
+const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });
+const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -35,6 +38,7 @@ const publicPort = Number(env.PUBLIC_PORT || 3301);
 startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort } });
 // cổng công khai: chỉ trang mời + ảnh QR (đưa ra Internet bằng Cloudflare Tunnel). Không mở cổng PORT ra ngoài.
 startInviteServer({ invites, store, port: publicPort, publicUrl, botPhone: env.ZALO_BOT_PHONE || "" });
+if (!quiz.enabled()) console.log("[quiz] Chưa có đủ 10 câu hỏi cơ bản (npm run import-quiz): CTV mới chờ đội trưởng duyệt như cũ.");
 if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của đội trưởng chưa có link mời.");
 if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin ngân hàng /api/bank đang tắt.");
 

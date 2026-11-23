@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "import-quiz": "node scripts/import-quiz.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "latest",

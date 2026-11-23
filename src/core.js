@@ -8,6 +8,7 @@ import { createBooking, seedCart } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
 import { timeOf } from "./chatlog.js";
 import { VISIT_RE } from "./invite.js";
+import { PASS_SCORE, QUIZ_SIZE } from "./quiz.js";
 
 export const normalize = (s) =>
   String(s || "")
@@ -18,6 +19,10 @@ export const normalize = (s) =>
     .toUpperCase();
 
 const ROLE_LABEL = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
+const LEVEL_LABEL = { connector: "Connector", partner: "Partner", elite: "Elite" };
+// tin trả lời bài kiểm tra (đã bỏ dấu, viết hoa)
+const QUIZ_START_RE = /^(BAI|LAM BAI|LAM LAI|BAT DAU|TIEP|LAM TIEP)$/;
+const QUIZ_PAUSE_RE = /^(DUNG|TAM DUNG|DUNG LAI)$/;
 const PHONE_RE = /(?:\+?84|0)\d{8,10}/;
 const PENDING_MS = 10 * 60 * 1000;
 // trả lời xác nhận / từ chối (đã bỏ dấu, viết hoa). Không dùng "đúng" vì bỏ dấu trùng "dừng".
@@ -30,7 +35,7 @@ const HELP = {
     "• CTV đăng ký: DK <mã đội> <họ tên> <số điện thoại>",
     "   ví dụ: DK D2-482 Nguyễn Văn An 0901234567",
     "• Đội trưởng nhận đội: DT <mã mời> <tên đội>",
-    "Mã đội do đội trưởng của anh/chị cung cấp.",
+    "Mã đội do đội trưởng của anh/chị cung cấp. Đăng ký xong anh/chị làm bài kiểm tra cơ bản 10 câu ngay trên Zalo.",
   ].join("\n"),
   ctv: [
     "Anh/chị cứ nhắn câu hỏi bình thường, AI sẽ trả lời.",
@@ -78,7 +83,7 @@ const HELP = {
   ].join("\n"),
 };
 
-export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, publicUrl = "", logger = console, now = () => Date.now() }) {
+export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", logger = console, now = () => Date.now() }) {
   const db = () => store.db;
   // nhật ký trò chuyện cho đội trưởng / admin xem (LS, LSDOI). Không có chatlog thì bỏ qua.
   const logChat = (key, dir, text, group) => chatlog?.add({ key, dir, text, group });
@@ -179,11 +184,64 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     store.save();
     const viaQr = visitId && invites ? invites.claim(visitId, m.key, team.id) : false;
     const leader = store.member(team.leaderKey);
+    const withQuiz = quiz?.enabled();
     await sendTo(
       leader,
-      `🆕 CTV mới đăng ký vào đội${viaQr ? " (qua link mời / QR)" : ""}: ${name}${phone ? " – " + phone : ""} (#${m.no}).\nTrả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`
+      `🆕 CTV mới đăng ký vào đội${viaQr ? " (qua link mời / QR)" : ""}: ${name}${phone ? " – " + phone : ""} (#${m.no}).\n` +
+        (withQuiz
+          ? `Đang làm bài kiểm tra cơ bản (đúng ${PASS_SCORE}/${QUIZ_SIZE} là tự vào đội). Không nhận người này: TUCHOI ${m.no}`
+          : `Trả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`)
     );
-    return ctx.reply(`Đã gửi đăng ký vào "${team.name}"${leader ? ` (đội trưởng ${leader.name})` : ""}. Vui lòng chờ đội trưởng duyệt.${phone ? "" : "\nAnh/chị chưa ghi số điện thoại, đội trưởng có thể liên hệ lại qua Zalo."}\nLưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.`);
+    const head =
+      `Đã gửi đăng ký vào "${team.name}"${leader ? ` (đội trưởng ${leader.name})` : ""}.` +
+      `${phone ? "" : "\nAnh/chị chưa ghi số điện thoại, đội trưởng có thể liên hệ lại qua Zalo."}\nLưu ý: nội dung anh/chị trao đổi với trợ lý được lưu lại và đội trưởng xem được.`;
+    if (!withQuiz) return ctx.reply(`${head}\nVui lòng chờ đội trưởng duyệt.`);
+    const a = quiz.start(m.key);
+    store.save();
+    return ctx.reply(
+      `${head}\n\n📝 Bước cuối: bài kiểm tra cơ bản ${QUIZ_SIZE} câu, đúng từ ${PASS_SCORE} câu là vào đội ngay. Trả lời từng câu bằng A, B, C hoặc D. Gõ DUNG để tạm dừng.\n\n${quiz.questionText(a)}`
+    );
+  }
+
+  // ---------- bài kiểm tra cơ bản (CTV chờ vào đội) ----------
+  // CTV chưa vào đội thì không dùng được AI, nên trong lúc làm bài AI không thể "nhắc bài".
+  async function quizTurn(ctx, text) {
+    const m = ctx.member;
+    const t = normalize(text).replace(/^(CAU|DAP AN|CHON)\s+/, "").replace(/[.!,):\s]+$/g, "").trim();
+    let a = quiz.current(m.key);
+    if (QUIZ_START_RE.test(t)) {
+      a = quiz.start(m.key);
+      store.save();
+      return ctx.reply(quiz.questionText(a));
+    }
+    if (QUIZ_PAUSE_RE.test(t)) {
+      return ctx.reply(a ? `Đã tạm dừng ở câu ${a.answers.length + 1}/${a.ids.length}. Gõ BAI để làm tiếp.` : "Gõ BAI để làm bài kiểm tra cơ bản.");
+    }
+    if (/^[ABCD]$/.test(t) && a) {
+      const r = quiz.answer(a, t);
+      store.save();
+      if (!r.done) return ctx.reply(quiz.questionText(a));
+      return finishQuiz(ctx, r);
+    }
+    if (a) return ctx.reply(`Anh/chị đang làm bài kiểm tra, trả lời A, B, C hoặc D (gõ DUNG để tạm dừng).\n\n${quiz.questionText(a)}`);
+    return ctx.reply(`Đăng ký của anh/chị đã gửi đội trưởng. Gõ BAI để làm bài kiểm tra cơ bản ${QUIZ_SIZE} câu, đúng từ ${PASS_SCORE} câu là vào đội ngay.`);
+  }
+
+  async function finishQuiz(ctx, r) {
+    const m = ctx.member;
+    const team = store.team(m.teamId);
+    const leader = team && store.member(team.leaderKey);
+    if (!r.passed) {
+      const { tries } = quiz.summary(m.key);
+      if (tries === 1) await sendTo(leader, `📝 CTV ${label(m)} làm bài kiểm tra cơ bản lần đầu được ${r.score}/${r.size}, chưa đạt. Gõ CHO để xem các CTV đang chờ.`);
+      return ctx.reply(
+        `Anh/chị đúng ${r.score}/${r.size} câu, cần ${PASS_SCORE}/${QUIZ_SIZE}. Anh/chị ôn lại quy trình giữ chỗ, cọc, hoa hồng rồi gõ BAI để làm lại (vẫn ${r.size} câu này, thứ tự đáp án đổi khác).`
+      );
+    }
+    Object.assign(m, { status: "active", level: "connector", basicPassedAt: new Date(now()).toISOString() });
+    store.save();
+    await sendTo(leader, `✅ CTV ${label(m)} vượt bài kiểm tra cơ bản (${r.score}/${r.size}), đã vào đội "${team?.name}" (hạng Connector).`);
+    return ctx.reply(`🎉 Chính xác ${r.score}/${r.size}! Chào mừng ${m.name} vào đội "${team?.name}", hạng Connector.\n\n${HELP.ctv}`);
   }
 
   const teamLabel = (teamId) => {
@@ -209,7 +267,17 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const team = myTeam(ctx);
     const list = store.teamMembers(team.id, "pending");
     if (!list.length) return ctx.reply("Không có CTV nào đang chờ duyệt.");
-    return ctx.reply("Đang chờ duyệt:\n" + list.map((m) => `#${m.no} ${m.name} ${m.phone}`).join("\n") + "\nTrả lời: DUYET <số> hoặc TUCHOI <số>");
+    const quizNote = (m) => {
+      if (!quiz?.enabled()) return "";
+      const q = quiz.summary(m.key);
+      if (q.doing && !q.tries) return ` – đang làm bài (câu ${q.doing.answers.length + 1}/${q.doing.ids.length})`;
+      if (q.tries) return ` – đã làm ${q.tries} lần, cao nhất ${q.best}/${QUIZ_SIZE}`;
+      return " – chưa làm bài";
+    };
+    return ctx.reply(
+      "Đang chờ vào đội:\n" + list.map((m) => `#${m.no} ${m.name} ${m.phone}${quizNote(m)}`).join("\n") +
+        (quiz?.enabled() ? `\nCTV đúng ${PASS_SCORE}/${QUIZ_SIZE} câu là tự vào đội. Không nhận: TUCHOI <số>` : "\nTrả lời: DUYET <số> hoặc TUCHOI <số>")
+    );
   }
 
   async function cmdDuyet(ctx, args, approve) {
@@ -217,6 +285,9 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const m = store.memberByNo((args[0] || "").replace("#", ""));
     if (!m || m.teamId !== team.id || m.role !== "ctv") return ctx.reply("Không tìm thấy CTV này trong đội của anh/chị.");
     if (m.status !== "pending") return ctx.reply(`${label(m)} không ở trạng thái chờ duyệt.`);
+    if (approve && quiz?.enabled() && !m.basicPassedAt) {
+      return ctx.reply(`${label(m)} chưa vượt bài kiểm tra cơ bản (đúng ${PASS_SCORE}/${QUIZ_SIZE}) nên chưa duyệt được. Qua bài là CTV tự vào đội. Không nhận: TUCHOI ${m.no}`);
+    }
     m.status = approve ? "active" : "rejected";
     store.save();
     if (approve) {
@@ -340,7 +411,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const by = (st) => viaQr.filter((m) => m.status === st).length;
     const lines = [
       `${team.name} (${team.code}): ${s.opens} lượt mở link / quét QR từ ${s.devices} máy, hôm nay ${s.today}.`,
-      `Đăng ký qua QR: ${viaQr.length} (đã duyệt ${by("active")}, chờ duyệt ${by("pending")}, từ chối ${by("rejected")}). Gõ mã trực tiếp: ${ctvs.length - viaQr.length}.`,
+      `Đăng ký qua QR: ${viaQr.length} (đã vào đội ${by("active")}, đang chờ ${by("pending")}, từ chối ${by("rejected")}). Gõ mã trực tiếp: ${ctvs.length - viaQr.length}.`,
     ];
     const recent = viaQr.sort((a, b) => s.claimed.get(b.key) - s.claimed.get(a.key)).slice(0, 5);
     if (recent.length) lines.push("Gần nhất qua QR: " + recent.map((m) => `#${m.no} ${m.name}${m.status === "pending" ? " (chờ duyệt)" : ""}`).join(", "));
@@ -550,6 +621,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       return ctx.reply(HELP.guest);
     }
     if (member.status === "pending") {
+      if (!isGroup && member.role === "ctv" && quiz?.enabled()) return quizTurn(ctx, text);
       if (cmd === "DK" && !isGroup) return cmdDK(ctx, args, text);
       return ctx.reply("Đăng ký của anh/chị đang chờ đội trưởng duyệt, duyệt xong em sẽ báo ngay ạ.");
     }
@@ -581,7 +653,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     let run = null;
     let pub = false;
     if (cmd === "TOI" && none(args)) {
-      run = () => ctx.reply(`${member.name} (#${member.no}) – ${ROLE_LABEL[member.role]}${member.teamId ? " – " + teamLabel(member.teamId) : ""}`);
+      run = () => ctx.reply(`${member.name} (#${member.no}) – ${ROLE_LABEL[member.role]}${member.level ? " hạng " + LEVEL_LABEL[member.level] : ""}${member.teamId ? " – " + teamLabel(member.teamId) : ""}`);
     } else {
       const bk = booking.route(member.role, cmd, args);
       if (bk) {
@@ -635,7 +707,10 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     for (const [id, code, name, lid, lname, ctvs] of TEAMS) {
       const leader = add(lid, lname, "leader", id, "090800000" + lid.slice(2));
       db().teams.push({ id, code, name, leaderKey: leader.key, createdAt: iso(-24 * 30) });
-      for (const [uid, cname, st] of ctvs) add(uid, cname, "ctv", id, "09010000" + uid.slice(3).padStart(2, "0"), st || "active");
+      for (const [uid, cname, st] of ctvs) {
+        const m = add(uid, cname, "ctv", id, "09010000" + uid.slice(3).padStart(2, "0"), st || "active");
+        if (m.status === "active") Object.assign(m, { level: "connector", basicPassedAt: iso(-24 * 30) });
+      }
     }
     db().seq.team = TEAMS.length;
 

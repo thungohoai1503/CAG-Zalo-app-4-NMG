@@ -17,6 +17,8 @@ const emptyDb = () => ({
   bookings: [], // { id, unitCode, ctvKey, teamId, customerName, customerPhone, price, rate, deposit, status: 'holding'|'deposited'|'sold'|'cancelled'|'expired', holdExpiresAt, depositReported, warned, createdAt, updatedAt }
   // tin báo tiền vào từ điện thoại giữ tài khoản: { id, at, from, text, amount, content, bookingId, status: 'matched'|'waiting'|'unmatched'|'short'|'late', note }
   bankTx: [],
+  // bài kiểm tra cơ bản qua chat: { id, memberKey, tier, ids, orders, answers, createdAt, submittedAt, score, passed }
+  quizAttempts: [],
   commissions: [], // { bookingId, ctvKey, amount, rate, status: 'pending'|'paid', paidAt, createdAt }
 });
 
