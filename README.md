@@ -1,0 +1,115 @@
+# AI Zalo cho đội CTV (prototype)
+
+Cơ chế: **AI → {Đội trưởng 1, Đội trưởng 2, …} → {CTV}**, cùng cơ cấu web app booking (dự án → căn → booking → hoa hồng) nhưng chơi trên Zalo. Mọi người chỉ nhắn với một tài khoản Zalo (tài khoản AI). AI biết người nhắn là ai, thuộc đội nào, tự trả lời hoặc chuyển đúng đội trưởng.
+
+## Chạy thử
+
+```powershell
+npm install
+npm start
+```
+
+Mở http://localhost:3300 để xem trang giả lập. Mỗi khung chat là một người; bấm tên ở "Cơ cấu đội" để mở khung của người đó. Nút "Thêm người chưa đăng ký" để thử cú pháp `DK`.
+
+## Dữ liệu thử (số liệu giả)
+
+Nút "Dựng lại dữ liệu mẫu" tạo:
+
+- Admin: Phòng Kinh doanh
+- 4 đội: Quận 7 `D1-111` (ĐT Trần Thị Lan), Thủ Đức `D2-222` (ĐT Lê Văn Hùng), Bình Thạnh `D3-333` (ĐT Phạm Minh Tuấn), Gò Vấp `D4-444` (ĐT Nguyễn Thu Hà)
+- 13 CTV, trong đó CTV 1 (Nguyễn Văn An) ở đội 1; CTV 2 (Phạm Thu Dung), CTV 3 (Hoàng Minh Đức) ở đội 2; Trương Văn Khoa đang chờ duyệt ở đội 2
+- 36 căn block A/B/C, giá khớp bảng giá trong `knowledge/du-an-mau.md`; A12 đang khoá
+- 7 booking đủ trạng thái: đang giữ (BK1), sắp hết hạn (BK2), đã cọc (BK3), đã báo cọc chờ xác nhận (BK4), đã bán chờ chi hoa hồng (BK5), đã bán đã chi (BK6), đã huỷ (BK7)
+
+Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đoạn khớp trong tài liệu, không khớp thì chuyển cho đội trưởng. Có key thì dùng Claude: sao chép `.env.example` thành `.env` rồi điền key.
+
+## Cú pháp
+
+| Ai | Lệnh |
+|---|---|
+| Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV · `DT <mã mời> <tên đội>` để làm đội trưởng |
+| CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
+| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · các lệnh giỏ hàng như CTV |
+| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` |
+
+Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
+
+Luồng booking giống web app: giữ tạm 24 giờ (nhắc trước 2 giờ, hết hạn tự trả căn) → CTV báo cọc → admin xác nhận cọc → admin chốt bán, ghi hoa hồng 1,5% → admin ghi đã chi. Mỗi khách giữ tối đa 2 căn.
+
+### Đặt chỗ bằng câu tự nhiên
+
+CTV và đội trưởng không cần nhớ lệnh. Có thể nhắn "giữ căn B06 cho khách Trần Quốc Bảo 0938555777", "khách căn B05 chuyển cọc rồi" hoặc "huỷ giữ căn A03 giúp anh".
+
+- AI chỉ **đề xuất**. Hệ thống kiểm tra trước (căn còn trống không, booking có phải của mình hoặc đội mình không), nhắc lại thông tin rồi hỏi CÓ / KHÔNG. Trả lời CÓ thì mới chạy đúng lệnh GIU / COC / HUY, với đủ kiểm tra và thông báo như khi tự gõ lệnh.
+- Thiếu tên hoặc SĐT khách thì AI hỏi lại. Thông tin có thể gửi qua nhiều tin. Chỉ nói tên căn thì AI tự tìm mã booking.
+- Đề xuất hết hạn sau 10 phút. Nếu nhắn chuyện khác thì đề xuất cũ bị bỏ, nên một chữ "ok" sau đó không chạy nhầm.
+- Trong nhóm Zalo, AI không đặt chỗ.
+- AI không làm các việc liên quan đến tiền: xác nhận cọc, chốt bán, chi hoa hồng vẫn do phòng kinh doanh làm.
+
+Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV cùng đội hỏi câu tương tự, AI trả lời luôn mà không phải hỏi lại đội trưởng.
+
+## Tự xác nhận cọc từ điện thoại giữ tài khoản
+
+Điện thoại đăng nhập tài khoản ngân hàng công ty sẽ chuyển tiếp tin báo tiền vào (SMS hoặc thông báo của app ngân hàng) tới `POST /api/bank`. Hệ thống đối chiếu tin đó với booking.
+
+**Khi nào tự xác nhận cọc:** phải đủ cả ba điều kiện:
+1. nội dung chuyển khoản có mã booking đang giữ, ví dụ `BK8 Tran Van Tam`. Khi giữ chỗ, AI đã dặn CTV ghi đúng nội dung này;
+2. số tiền bằng hoặc lớn hơn tiền cọc;
+3. CTV đã báo cọc.
+
+Thứ tự trước sau không quan trọng:
+- CTV báo trước thì hệ thống chờ tiền về.
+- Tiền về trước thì hệ thống nhắn CTV báo cọc. Trong lúc chờ, giữ chỗ không bị tự hết hạn.
+
+Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin "Tự xác nhận cọc" kèm nội dung chuyển khoản; nếu sai thì gõ `HUY <mã>`.
+
+**Không tự xác nhận, chỉ báo admin kiểm tra tay**, khi:
+- chuyển thiếu tiền (CTV cũng được báo để nhắc khách chuyển thêm);
+- nội dung không có mã booking;
+- booking đã huỷ hoặc hết hạn;
+- tin báo tiền ra.
+
+Điện thoại gửi lặp cùng một tin thì chỉ tính một lần. Lệnh `XNCOC` vẫn dùng được như cũ.
+
+### Cài trên điện thoại
+
+- **Android:** cài một app chuyển tiếp SMS hoặc thông báo sang webhook, ví dụ SmsForwarder (mã nguồn mở), MacroDroid hoặc Tasker. Cài đặt như sau:
+  - Điều kiện chạy: có SMS từ tên ngân hàng (ví dụ `Vietcombank`), hoặc có thông báo từ app ngân hàng.
+  - Hành động: gửi HTTP POST tới `http://<IP máy chạy>:3300/api/bank?token=<BANK_TOKEN>`.
+  - Nội dung gửi: JSON `{"from": "<tên người gửi>", "text": "<nội dung tin>"}`.
+- **iPhone:** iPhone không cho app khác đọc thông báo của app ngân hàng. Chỉ chuyển tiếp được SMS, bằng Phím tắt → Tự động hoá → Tin nhắn từ <tên ngân hàng> → hành động "Lấy nội dung URL" (phương thức POST, gửi như trên).
+- `BANK_TOKEN` nằm trong `.env`. Đặt `BANK_SENDERS` (ví dụ `Vietcombank,TCB`) để bỏ qua tin từ người gửi khác.
+- **Kết nối mạng:**
+  - Điện thoại và máy chạy chung Wi-Fi: dùng IP nội bộ của máy (`ipconfig`). Windows có thể hỏi cho phép Node qua tường lửa.
+  - Khác mạng: cần đưa máy chủ ra Internet có HTTPS, ví dụ Cloudflare Tunnel.
+- **Cổng nhận tin còn nhận JSON có sẵn số tiền:** `{"amount": 100000000, "content": "BK8 ..."}`. Dạng này hợp với các dịch vụ webhook ngân hàng (SePay, Casso…). Cần kiểm tra đúng định dạng của dịch vụ trước khi dùng.
+
+**Lưu ý an toàn**
+- SMS có thể bị giả tên ngân hàng bằng trạm phát sóng giả. Nên ưu tiên lấy thông báo từ app ngân hàng, hoặc dùng dịch vụ webhook ngân hàng chính thức.
+- Giữ kín `BANK_TOKEN`: ai có khoá này là gửi được tin giả.
+- Nút "Gửi tin ngân hàng" trên trang giả lập tự tắt khi bật Zalo thật (`ZALO_ENABLED=1`).
+
+## Kiến thức cho AI
+
+Đặt file `.md` / `.txt` (bảng giá, chính sách, FAQ) vào thư mục `knowledge/`. File `du-an-mau.md` chỉ là **số liệu giả**, cần thay bằng tài liệu thật.
+
+## Nối Zalo cá nhân (thử nghiệm)
+
+> Dùng thư viện không chính thức `zca-js`, **trái điều khoản Zalo, tài khoản có thể bị khoá**. Dùng SIM riêng, quy mô nhỏ.
+
+1. `npm install zca-js`
+2. Trong `.env`: `ZALO_ENABLED=1`, đổi `ADMIN_CODE`
+3. `npm start`, mở `data/zalo-qr.png`, quét bằng Zalo của tài khoản AI
+4. Từ Zalo của bạn, nhắn cho tài khoản AI: `ADMIN <mã admin>` rồi `MOI` để lấy mã mời đội trưởng
+
+Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` / `AI ơi`, hoặc khi được tag. Trong nhóm chỉ dùng được câu hỏi chung, `GIO`, `CAN`; các lệnh có dữ liệu riêng (SĐT khách, hoa hồng, danh sách đội) phải nhắn riêng.
+
+## Cấu trúc
+
+- `src/core.js`: lõi (đội, CTV, phân quyền, chuyển câu hỏi). Không phụ thuộc Zalo.
+- `src/booking.js`: giỏ hàng, giữ chỗ, cọc, hoa hồng.
+- `src/ai.js`: Claude API, hoặc chế độ offline.
+- `src/sim.js` + `public/`: kênh giả lập.
+- `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
+- `data/db.json`: dữ liệu (không đưa lên git).
+- `test/`: `npm test`.

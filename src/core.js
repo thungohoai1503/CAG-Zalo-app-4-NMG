@@ -1,0 +1,561 @@
+// LÕI: AI -> {đội trưởng} -> {CTV}. Không phụ thuộc kênh (giả lập, Zalo cá nhân, Zalo OA sau này).
+//
+// Kênh gọi core.handle({ channel, userId, displayName, text, reply }) cho mỗi tin nhắn đến.
+// Core gửi tin cho người khác qua adapters[channel].sendUser(userId, text).
+
+import crypto from "node:crypto";
+import { createBooking, seedCart } from "./booking.js";
+import { parseBankMessage, isCardMessage } from "./bank.js";
+
+export const normalize = (s) =>
+  String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toUpperCase();
+
+const ROLE_LABEL = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
+const PHONE_RE = /(?:\+?84|0)\d{8,10}/;
+const PENDING_MS = 10 * 60 * 1000;
+// trả lời xác nhận / từ chối (đã bỏ dấu, viết hoa). Không dùng "đúng" vì bỏ dấu trùng "dừng".
+const YES_RE = /^(CO|CO A|CO EM|OK|OKE|OKAY|DONG Y|XAC NHAN|U|UH|YES|Y|CHOT|LAM DI)$/;
+const NO_RE = /^(KHONG|KHONG A|KO|K|NO|THOI|BO|BO QUA|HUY|DUNG LAI)$/;
+
+const HELP = {
+  guest: [
+    "Chào anh/chị! Đây là trợ lý AI dành cho đội ngũ CTV.",
+    "• CTV đăng ký: DK <mã đội> <họ tên> <số điện thoại>",
+    "   ví dụ: DK D2-482 Nguyễn Văn An 0901234567",
+    "• Đội trưởng nhận đội: DT <mã mời> <tên đội>",
+    "Mã đội do đội trưởng của anh/chị cung cấp.",
+  ].join("\n"),
+  ctv: [
+    "Anh/chị cứ nhắn câu hỏi bình thường, AI sẽ trả lời.",
+    "• GIO: xem giỏ hàng (GIO A / GIO B / GIO C để lọc block)",
+    "• CAN <mã căn>: chi tiết một căn, ví dụ CAN B05",
+    "• GIU <mã căn> <tên khách> <SĐT khách>: giữ chỗ",
+    "• COC <mã booking>: báo khách đã chuyển cọc",
+    "• HUY <mã booking>: huỷ giữ chỗ",
+    "• BK: booking của mình · HH: hoa hồng của mình",
+    "• GAP <nội dung>: gửi thẳng cho đội trưởng",
+    "• TOI: xem thông tin của mình",
+  ].join("\n"),
+  leader: [
+    "Lệnh đội trưởng:",
+    "• DS: danh sách CTV trong đội",
+    "• CHO: CTV đang chờ duyệt",
+    "• DUYET <số> / TUCHOI <số>: duyệt hoặc từ chối CTV",
+    "• TB <nội dung>: thông báo cho cả đội",
+    "• CH: câu hỏi CTV đang chờ trả lời",
+    "• TL <mã câu hỏi> <nội dung>: trả lời CTV (ví dụ: TL Q3 Căn này còn)",
+    "• MA: xem mã đội để phát cho CTV",
+    "• BKDOI: booking của cả đội",
+    "• GIO, CAN, GIU, COC, HUY, BK, HH: như CTV",
+    "Nhắn tự do thì AI trả lời như trợ lý.",
+  ].join("\n"),
+  admin: [
+    "Lệnh admin:",
+    "• MOI: tạo mã mời đội trưởng mới",
+    "• DSDOI: danh sách đội",
+    "• TBALL <nội dung>: thông báo cho tất cả",
+    "• TBDT <nội dung>: thông báo cho các đội trưởng",
+    "• CH: câu hỏi đội trưởng chuyển lên",
+    "• TL <mã câu hỏi> <nội dung>: trả lời đội trưởng",
+    "• CHUYEN <số CTV> <mã đội>: chuyển CTV sang đội khác",
+    "• GIO / CAN <mã căn>: giỏ hàng · BKALL: booking đang giữ và đã cọc",
+    "• XNCOC <mã booking>: xác nhận đã nhận cọc",
+    "• BAN <mã booking>: chốt bán, ghi hoa hồng · TRAHH <mã booking>: đã chi hoa hồng",
+    "• HUY <mã booking>: huỷ booking",
+  ].join("\n"),
+};
+
+export function createCore({ store, ai, adapters = {}, adminCode, logger = console, now = () => Date.now() }) {
+  const db = () => store.db;
+
+  const keyOf = (channel, userId) => `${channel}:${userId}`;
+  const label = (m) => (m ? `${m.name} (#${m.no})` : "?");
+
+  async function sendTo(member, text) {
+    if (!member) return;
+    const ad = adapters[member.channel];
+    if (!ad) return logger.warn(`[core] không có kênh ${member.channel} để gửi cho ${member.name}`);
+    try {
+      await ad.sendUser(member.userId, text);
+    } catch (e) {
+      logger.error(`[core] gửi cho ${member.name} lỗi:`, e.message);
+    }
+  }
+  async function sendMany(members, text) {
+    for (const m of members) await sendTo(m, text);
+  }
+  const activeAdmins = () => db().admins.map((k) => store.member(k)).filter(Boolean);
+  // thao tác AI đề xuất, chờ người dùng xác nhận: memberKey -> { action: { cmd, args }, expiresAt }
+  const pending = new Map();
+  const booking = createBooking({ store, sendTo, sendMany, label: (m) => label(m), activeAdmins, now });
+
+  function createMember({ channel, userId, name, phone = "", role, teamId = null, status = "active" }) {
+    const m = {
+      key: keyOf(channel, userId),
+      no: store.next("member"),
+      channel,
+      userId: String(userId),
+      name,
+      phone,
+      role,
+      teamId,
+      status,
+      createdAt: new Date().toISOString(),
+    };
+    db().members.push(m);
+    return m;
+  }
+
+  function newTeamCode(teamNo) {
+    for (;;) {
+      const code = `D${teamNo}-${crypto.randomInt(100, 1000)}`;
+      if (!store.teamByCode(code)) return code;
+    }
+  }
+
+  // ---------- đăng ký ----------
+  async function cmdAdmin(ctx, args) {
+    if (!adminCode || args[0] !== adminCode) return ctx.reply("Mã admin không đúng.");
+    let m = store.member(ctx.key);
+    if (!m) m = createMember({ channel: ctx.channel, userId: ctx.userId, name: ctx.displayName || "Admin", role: "admin" });
+    else m.role = "admin";
+    if (!db().admins.includes(m.key)) db().admins.push(m.key);
+    store.save();
+    return ctx.reply(`Đã nhận quyền admin.\n\n${HELP.admin}`);
+  }
+
+  async function cmdDT(ctx, args, raw) {
+    if (ctx.member && ctx.member.status === "active") return ctx.reply("Anh/chị đã có trong hệ thống rồi.");
+    const code = args[0];
+    const inv = db().invites.find((i) => i.code.toUpperCase() === String(code || "").toUpperCase() && !i.usedBy);
+    if (!inv) return ctx.reply("Mã mời không đúng hoặc đã dùng. Liên hệ admin để lấy mã mới.");
+    const leaderName = ctx.displayName || "Đội trưởng";
+    const teamName = raw.split(/\s+/).slice(2).join(" ").trim() || `Đội ${leaderName}`;
+    const teamNo = store.next("team");
+    const team = { id: `T${teamNo}`, code: newTeamCode(teamNo), name: teamName, leaderKey: ctx.key, createdAt: new Date().toISOString() };
+    db().teams.push(team);
+    let m = ctx.member;
+    if (m) Object.assign(m, { role: "leader", teamId: team.id, status: "active" });
+    else m = createMember({ channel: ctx.channel, userId: ctx.userId, name: leaderName, role: "leader", teamId: team.id });
+    inv.usedBy = m.key;
+    store.save();
+    await sendMany(activeAdmins(), `✅ ${leaderName} đã nhận đội "${team.name}" (mã đội ${team.code}).`);
+    return ctx.reply(
+      `Chào đội trưởng ${leaderName}! Đội "${team.name}" đã được tạo.\n` +
+        `Mã đội: ${team.code}\nGửi CTV cú pháp: DK ${team.code} <họ tên> <số điện thoại>\n\n${HELP.leader}`
+    );
+  }
+
+  async function cmdDK(ctx, args, raw) {
+    if (ctx.member?.status === "active") return ctx.reply(`Anh/chị đã thuộc ${teamLabel(ctx.member.teamId)} rồi.`);
+    if (ctx.member?.status === "pending") return ctx.reply("Đăng ký của anh/chị đang chờ đội trưởng duyệt.");
+    const team = store.teamByCode(args[0] || "");
+    if (!team) return ctx.reply("Không tìm thấy mã đội. Kiểm tra lại với đội trưởng.\nCú pháp: DK <mã đội> <họ tên> <số điện thoại>");
+    const rest = raw.split(/\s+/).slice(2).join(" ");
+    const phone = (rest.match(PHONE_RE) || [""])[0];
+    const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim() || ctx.displayName;
+    if (!name) return ctx.reply("Thiếu họ tên. Cú pháp: DK <mã đội> <họ tên> <số điện thoại>");
+    let m = ctx.member;
+    if (m) Object.assign(m, { name, phone, role: "ctv", teamId: team.id, status: "pending" });
+    else m = createMember({ channel: ctx.channel, userId: ctx.userId, name, phone, role: "ctv", teamId: team.id, status: "pending" });
+    store.save();
+    await sendTo(
+      store.member(team.leaderKey),
+      `🆕 CTV mới đăng ký vào đội: ${name}${phone ? " – " + phone : ""} (#${m.no}).\nTrả lời: DUYET ${m.no} hoặc TUCHOI ${m.no}`
+    );
+    return ctx.reply(`Đã gửi đăng ký vào "${team.name}". Vui lòng chờ đội trưởng duyệt.`);
+  }
+
+  const teamLabel = (teamId) => {
+    const t = store.team(teamId);
+    return t ? `đội "${t.name}"` : "đội ?";
+  };
+
+  // ---------- đội trưởng ----------
+  function myTeam(ctx) {
+    return ctx.member?.role === "leader" ? store.team(ctx.member.teamId) : null;
+  }
+
+  async function cmdDS(ctx) {
+    const team = myTeam(ctx);
+    const list = store.teamMembers(team.id);
+    if (!list.length) return ctx.reply(`Đội "${team.name}" chưa có CTV nào. Mã đội: ${team.code}`);
+    return ctx.reply(
+      `Đội "${team.name}" – ${list.length} CTV:\n` + list.map((m) => `#${m.no} ${m.name}${m.phone ? " – " + m.phone : ""}`).join("\n")
+    );
+  }
+
+  async function cmdCHO(ctx) {
+    const team = myTeam(ctx);
+    const list = store.teamMembers(team.id, "pending");
+    if (!list.length) return ctx.reply("Không có CTV nào đang chờ duyệt.");
+    return ctx.reply("Đang chờ duyệt:\n" + list.map((m) => `#${m.no} ${m.name} ${m.phone}`).join("\n") + "\nTrả lời: DUYET <số> hoặc TUCHOI <số>");
+  }
+
+  async function cmdDuyet(ctx, args, approve) {
+    const team = myTeam(ctx);
+    const m = store.memberByNo((args[0] || "").replace("#", ""));
+    if (!m || m.teamId !== team.id || m.role !== "ctv") return ctx.reply("Không tìm thấy CTV này trong đội của anh/chị.");
+    if (m.status !== "pending") return ctx.reply(`${label(m)} không ở trạng thái chờ duyệt.`);
+    m.status = approve ? "active" : "rejected";
+    store.save();
+    if (approve) {
+      await sendTo(m, `🎉 Chào mừng ${m.name} đã vào đội "${team.name}"!\n\n${HELP.ctv}`);
+      return ctx.reply(`Đã duyệt ${label(m)}.`);
+    }
+    await sendTo(m, `Đăng ký vào đội "${team.name}" chưa được duyệt. Anh/chị liên hệ đội trưởng để biết thêm.`);
+    return ctx.reply(`Đã từ chối ${label(m)}.`);
+  }
+
+  async function cmdTB(ctx, raw) {
+    const team = myTeam(ctx);
+    const text = raw.replace(/^\S+\s*/, "").trim();
+    if (!text) return ctx.reply("Cú pháp: TB <nội dung thông báo>");
+    const list = store.teamMembers(team.id);
+    await sendMany(list, `📢 Đội trưởng ${ctx.member.name}:\n${text}`);
+    return ctx.reply(`Đã gửi thông báo cho ${list.length} CTV.`);
+  }
+
+  async function cmdMA(ctx) {
+    const team = myTeam(ctx);
+    return ctx.reply(`Mã đội "${team.name}": ${team.code}\nCTV đăng ký: DK ${team.code} <họ tên> <số điện thoại>`);
+  }
+
+  // câu hỏi đang chờ mà người này có quyền trả lời
+  function answerableQuestions(member) {
+    return db().questions.filter((q) => {
+      if (q.status !== "open") return false;
+      if (member.role === "admin") return q.toRole === "admin";
+      if (member.role === "leader") return q.toRole === "leader" && q.teamId === member.teamId;
+      return false;
+    });
+  }
+
+  async function cmdCH(ctx) {
+    const list = answerableQuestions(ctx.member);
+    if (!list.length) return ctx.reply("Không có câu hỏi nào đang chờ.");
+    return ctx.reply(
+      list.map((q) => `[${q.id}] ${label(store.member(q.fromKey))}: ${q.summary || q.text}`).join("\n") + "\nTrả lời: TL <mã> <nội dung>"
+    );
+  }
+
+  async function cmdTL(ctx, args, raw) {
+    const q = store.question(args[0] || "");
+    const text = raw.split(/\s+/).slice(2).join(" ").trim();
+    if (!q || !text) return ctx.reply("Cú pháp: TL <mã câu hỏi> <nội dung>. Gõ CH để xem các câu đang chờ.");
+    if (!answerableQuestions(ctx.member).includes(q)) {
+      return ctx.reply(q.status === "answered" ? `Câu ${q.id} đã được trả lời rồi.` : `Anh/chị không có quyền trả lời câu ${q.id}.`);
+    }
+    Object.assign(q, { status: "answered", answer: text, answeredBy: ctx.key, answeredAt: new Date().toISOString() });
+    db().faq.push({ teamId: q.teamId, q: q.summary || q.text, a: text, by: ctx.member.name, at: q.answeredAt });
+    const asker = store.member(q.fromKey);
+    if (asker) store.pushHistory(asker.key, "assistant", `(${ROLE_LABEL[ctx.member.role]} ${ctx.member.name} trả lời) ${text}`);
+    store.save();
+    await sendTo(asker, `💬 ${ROLE_LABEL[ctx.member.role]} ${ctx.member.name} trả lời câu hỏi [${q.id}]:\n${text}`);
+    return ctx.reply(`Đã gửi câu trả lời cho ${label(asker)}.`);
+  }
+
+  // ---------- admin ----------
+  async function cmdMOI(ctx) {
+    const code = "M" + crypto.randomInt(100000, 1000000);
+    db().invites.push({ code, createdBy: ctx.key, usedBy: null, createdAt: new Date().toISOString() });
+    store.save();
+    return ctx.reply(`Mã mời đội trưởng: ${code}\nGửi người đó cú pháp: DT ${code} <tên đội>`);
+  }
+
+  async function cmdDSDOI(ctx) {
+    if (!db().teams.length) return ctx.reply("Chưa có đội nào. Gõ MOI để tạo mã mời đội trưởng.");
+    return ctx.reply(
+      db()
+        .teams.map((t) => {
+          const leader = store.member(t.leaderKey);
+          const ctvs = store.teamMembers(t.id);
+          return `${t.name} (${t.code}) – ĐT: ${leader?.name || "?"} – ${ctvs.length} CTV${ctvs.length ? ": " + ctvs.map((m) => m.name).join(", ") : ""}`;
+        })
+        .join("\n")
+    );
+  }
+
+  async function cmdTBALL(ctx, raw, onlyLeaders) {
+    const text = raw.replace(/^\S+\s*/, "").trim();
+    if (!text) return ctx.reply(`Cú pháp: ${onlyLeaders ? "TBDT" : "TBALL"} <nội dung>`);
+    const list = db().members.filter((m) => m.status === "active" && (m.role === "leader" || (!onlyLeaders && m.role === "ctv")));
+    await sendMany(list, `📢 Thông báo từ admin:\n${text}`);
+    return ctx.reply(`Đã gửi cho ${list.length} người.`);
+  }
+
+  async function cmdCHUYEN(ctx, args) {
+    const m = store.memberByNo((args[0] || "").replace("#", ""));
+    const team = store.teamByCode(args[1] || "");
+    if (!m || m.role !== "ctv" || !team) return ctx.reply("Cú pháp: CHUYEN <số CTV> <mã đội>");
+    const old = store.team(m.teamId);
+    m.teamId = team.id;
+    store.save();
+    await sendTo(m, `Anh/chị đã được chuyển sang đội "${team.name}".`);
+    await sendTo(store.member(team.leaderKey), `CTV ${label(m)} vừa được chuyển vào đội của anh/chị.`);
+    if (old) await sendTo(store.member(old.leaderKey), `CTV ${label(m)} đã được chuyển sang đội "${team.name}".`);
+    return ctx.reply(`Đã chuyển ${label(m)} sang "${team.name}".`);
+  }
+
+  // ---------- chuyển câu hỏi lên trên ----------
+  async function escalate(ctx, { text, summary, reason }) {
+    const m = ctx.member;
+    const toRole = m.role === "ctv" ? "leader" : "admin";
+    const q = {
+      id: `Q${store.next("question")}`,
+      fromKey: m.key,
+      teamId: m.teamId,
+      toRole,
+      text,
+      summary: summary || text,
+      reason: reason || "",
+      status: "open",
+      createdAt: new Date().toISOString(),
+      reminded: false,
+    };
+    db().questions.push(q);
+    store.save();
+    const who = m.role === "ctv" ? `CTV ${label(m)}` : `Đội trưởng ${label(m)} (${teamLabel(m.teamId)})`;
+    const msg = `❓ [${q.id}] ${who} hỏi:\n${text}${reason ? `\n(Lý do AI chuyển: ${reason})` : ""}\nTrả lời: TL ${q.id} <nội dung>`;
+    if (toRole === "leader") {
+      const team = store.team(m.teamId);
+      await sendTo(store.member(team?.leaderKey), msg);
+    } else {
+      await sendMany(activeAdmins(), msg);
+    }
+    return q;
+  }
+
+  async function askAI(ctx, text) {
+    const m = ctx.member;
+    const team = store.team(m.teamId);
+    const leader = team ? store.member(team.leaderKey) : null;
+    const faq = db().faq.filter((f) => f.teamId === m.teamId).slice(-30);
+    const history = store.db.history[m.key] || [];
+    let result;
+    // trong nhóm không cho AI đặt chỗ (lộ SĐT khách, dễ nhầm người)
+    const allowActions = !ctx.isGroup && (m.role === "ctv" || m.role === "leader");
+    try {
+      const cart = booking.cartContext(m, { inGroup: ctx.isGroup });
+      result = await ai.answer({ member: m, team, leader, text, history, faq, cart, allowActions, roleLabel: ROLE_LABEL[m.role] });
+    } catch (e) {
+      logger.error("[core] AI lỗi:", e.message);
+      result = { text: "", escalate: { reason: "AI đang gặp lỗi kỹ thuật", summary: text } };
+    }
+    store.pushHistory(m.key, "user", text);
+    let reply = (result.text || "").trim();
+    if (result.action && allowActions && !result.escalate) {
+      // AI chỉ đề xuất: kiểm tra trước, hỏi xác nhận; lệnh thật chạy khi người dùng trả lời CÓ
+      const pv = booking.preview(m, result.action);
+      if (pv.ok) {
+        pending.set(m.key, { action: result.action, expiresAt: now() + PENDING_MS });
+        reply = `Em xác nhận lại:\n${pv.text}\nAnh/chị trả lời CÓ để em thực hiện, KHÔNG để bỏ.`;
+      } else {
+        reply = pv.text;
+      }
+    }
+    if (result.escalate) {
+      const q = await escalate(ctx, { text, summary: result.escalate.summary, reason: result.escalate.reason });
+      const target = m.role === "ctv" ? `đội trưởng ${leader?.name || ""}`.trim() : "admin";
+      reply = `${reply ? reply + "\n\n" : ""}Em đã chuyển câu hỏi cho ${target} (mã ${q.id}), có trả lời em sẽ báo ngay ạ.`;
+    }
+    if (!reply) reply = "Em chưa có câu trả lời cho câu này ạ.";
+    store.pushHistory(m.key, "assistant", reply);
+    store.save();
+    return ctx.reply(reply);
+  }
+
+  // ---------- điểm vào ----------
+  // Mỗi lệnh có điều kiện tham số: câu tự nhiên trùng chữ đầu (vd "tôi muốn…", "cho anh hỏi…", "mới có…")
+  // không khớp điều kiện thì chuyển cho AI thay vì chạy nhầm lệnh.
+  const none = (a) => a.length === 0;
+  const hasText = (a) => a.length > 0;
+  const memberNo = (a) => a.length === 1 && /^#?\d+$/.test(a[0]);
+  const tlArgs = (a) => a.length >= 2 && /^Q\d+$/i.test(a[0]);
+  const COMMANDS = {
+    admin: {
+      MOI: [none, (c) => cmdMOI(c)],
+      DSDOI: [none, (c) => cmdDSDOI(c)],
+      TBALL: [hasText, (c, a, t) => cmdTBALL(c, t, false)],
+      TBDT: [hasText, (c, a, t) => cmdTBALL(c, t, true)],
+      CH: [none, (c) => cmdCH(c)],
+      TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
+      CHUYEN: [(a) => a.length === 2 && /^#?\d+$/.test(a[0]), (c, a) => cmdCHUYEN(c, a)],
+    },
+    leader: {
+      DS: [none, (c) => cmdDS(c)],
+      CHO: [none, (c) => cmdCHO(c)],
+      DUYET: [memberNo, (c, a) => cmdDuyet(c, a, true)],
+      TUCHOI: [memberNo, (c, a) => cmdDuyet(c, a, false)],
+      TB: [hasText, (c, a, t) => cmdTB(c, t)],
+      CH: [none, (c) => cmdCH(c)],
+      TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
+      MA: [none, (c) => cmdMA(c)],
+    },
+    ctv: {
+      GAP: [hasText, (c, a, t) => cmdGAP(c, t)],
+    },
+  };
+  const PRIVATE_NOTE = "Lệnh này anh/chị nhắn riêng cho em nhé (trong nhóm em chỉ trả lời câu hỏi chung và GIO, CAN).";
+
+  async function cmdGAP(ctx, text) {
+    const body = text.replace(/^\S+\s*/, "").trim();
+    const q = await escalate(ctx, { text: body, reason: "CTV muốn hỏi trực tiếp đội trưởng" });
+    return ctx.reply(`Em đã gửi cho đội trưởng (mã ${q.id}).`);
+  }
+
+  // isGroup: tin đến từ nhóm Zalo — chỉ cho lệnh không có dữ liệu riêng (GIO, CAN) và câu hỏi cho AI
+  async function handle({ channel, userId, displayName, text, reply, isGroup = false }) {
+    text = String(text || "").trim();
+    if (!text) return;
+    const key = keyOf(channel, userId);
+    const member = store.member(key);
+    if (member && displayName && !member.name) member.name = displayName;
+    const ctx = { channel, userId: String(userId), displayName, key, member, reply, isGroup };
+    const parts = text.split(/\s+/);
+    const cmd = normalize(parts[0]);
+    const args = parts.slice(1);
+
+    if (cmd === "HELP" || cmd === "?" || cmd === "HD") return ctx.reply(HELP[member?.status === "active" ? member.role : "guest"]);
+    if (cmd === "ADMIN" && args.length === 1) return isGroup ? ctx.reply(PRIVATE_NOTE) : cmdAdmin(ctx, args);
+
+    if (!member || member.status === "rejected") {
+      if (isGroup) return ctx.reply("Anh/chị nhắn riêng cho em để đăng ký nhé.");
+      if (cmd === "DK") return cmdDK(ctx, args, text);
+      if (cmd === "DT") return cmdDT(ctx, args, text);
+      return ctx.reply(HELP.guest);
+    }
+    if (member.status === "pending") {
+      if (cmd === "DK" && !isGroup) return cmdDK(ctx, args, text);
+      return ctx.reply("Đăng ký của anh/chị đang chờ đội trưởng duyệt, duyệt xong em sẽ báo ngay ạ.");
+    }
+
+    // trả lời cho thao tác AI vừa đề xuất (chỉ tin nhắn riêng). Tin khác thì bỏ đề xuất cũ, xử lý như thường.
+    const p = isGroup ? null : pending.get(key);
+    if (p) {
+      pending.delete(key);
+      const t = normalize(text).replace(/[.!,]+$/g, "").trim();
+      if (p.expiresAt >= now()) {
+        if (YES_RE.test(t)) {
+          const bk = booking.route(member.role, p.action.cmd, p.action.args);
+          if (!bk) return ctx.reply("Thao tác này không còn thực hiện được.");
+          store.pushHistory(key, "user", text);
+          const replyAndLog = (r) => {
+            store.pushHistory(key, "assistant", r);
+            store.save();
+            return reply(r);
+          };
+          return bk.fn({ ...ctx, reply: replyAndLog }, p.action.args, [p.action.cmd, ...p.action.args].join(" "));
+        }
+        if (NO_RE.test(t)) return ctx.reply("Dạ em bỏ, chưa thực hiện gì ạ.");
+      } else if (YES_RE.test(t) || NO_RE.test(t)) {
+        return ctx.reply("Đề xuất trước đã quá 10 phút nên em đã bỏ. Anh/chị nhắn lại giúp em nhé.");
+      }
+    }
+
+    // tìm lệnh khớp: TOI -> giỏ hàng -> lệnh theo vai
+    let run = null;
+    let pub = false;
+    if (cmd === "TOI" && none(args)) {
+      run = () => ctx.reply(`${member.name} (#${member.no}) – ${ROLE_LABEL[member.role]}${member.teamId ? " – " + teamLabel(member.teamId) : ""}`);
+    } else {
+      const bk = booking.route(member.role, cmd, args);
+      if (bk) {
+        run = () => bk.fn(ctx, args, text);
+        pub = !bk.priv;
+      } else {
+        const c = COMMANDS[member.role]?.[cmd];
+        if (c && c[0](args)) run = () => c[1](ctx, args, text);
+      }
+    }
+    if (run) {
+      if (isGroup && !pub) return ctx.reply(PRIVATE_NOTE);
+      return run();
+    }
+
+    if (member.role === "admin") return ctx.reply(HELP.admin);
+    return askAI(ctx, text);
+  }
+
+  // Nhắc người phải trả lời khi câu hỏi treo quá lâu
+  async function remindOpenQuestions(maxAgeMs = 2 * 3600 * 1000) {
+    const now = Date.now();
+    for (const q of db().questions) {
+      if (q.status !== "open" || q.reminded || now - Date.parse(q.createdAt) < maxAgeMs) continue;
+      q.reminded = true;
+      const msg = `⏰ Câu hỏi [${q.id}] của ${label(store.member(q.fromKey))} đang chờ trả lời: ${q.summary}\nTrả lời: TL ${q.id} <nội dung>`;
+      if (q.toRole === "leader") await sendTo(store.member(store.team(q.teamId)?.leaderKey), msg);
+      else await sendMany(activeAdmins(), msg);
+    }
+    store.save();
+  }
+
+  // Dữ liệu thử (giả): 1 admin, 4 đội, 13 CTV (1 chờ duyệt), 36 căn, booking ở đủ trạng thái.
+  // Giữ đúng yêu cầu ban đầu: CTV 1 thuộc đội 1; CTV 2, 3 thuộc đội 2.
+  function seedDemo(channel = "sim") {
+    store.reset();
+    pending.clear();
+    const iso =(h) => new Date(now() + h * 3600 * 1000).toISOString();
+    const add = (userId, name, role, teamId = null, phone = "", status = "active") =>
+      createMember({ channel, userId, name, role, teamId, phone, status });
+    const admin = add("admin", "Phòng Kinh doanh", "admin");
+    db().admins.push(admin.key);
+    const TEAMS = [
+      ["T1", "D1-111", "Đội Quận 7", "dt1", "Trần Thị Lan", [["ctv1", "Nguyễn Văn An"], ["ctv4", "Võ Thị Bích"], ["ctv5", "Đặng Quốc Cường"]]],
+      ["T2", "D2-222", "Đội Thủ Đức", "dt2", "Lê Văn Hùng", [["ctv2", "Phạm Thu Dung"], ["ctv3", "Hoàng Minh Đức"], ["ctv6", "Bùi Thị Hoa"], ["ctv7", "Trương Văn Khoa", "pending"]]],
+      ["T3", "D3-333", "Đội Bình Thạnh", "dt3", "Phạm Minh Tuấn", [["ctv8", "Lý Thị Mai"], ["ctv9", "Ngô Văn Nam"], ["ctv10", "Đinh Thị Oanh"]]],
+      ["T4", "D4-444", "Đội Gò Vấp", "dt4", "Nguyễn Thu Hà", [["ctv11", "Phan Văn Phúc"], ["ctv12", "Tạ Thị Quyên"], ["ctv13", "Châu Văn Sơn"]]],
+    ];
+    for (const [id, code, name, lid, lname, ctvs] of TEAMS) {
+      const leader = add(lid, lname, "leader", id, "090800000" + lid.slice(2));
+      db().teams.push({ id, code, name, leaderKey: leader.key, createdAt: iso(-24 * 30) });
+      for (const [uid, cname, st] of ctvs) add(uid, cname, "ctv", id, "09010000" + uid.slice(3).padStart(2, "0"), st || "active");
+    }
+    db().seq.team = TEAMS.length;
+
+    seedCart(store);
+    const mk = (unitCode, uid, customerName, customerPhone, status, extra = {}) => {
+      const m = store.member(`${channel}:${uid}`);
+      const u = store.unit(unitCode);
+      const b = {
+        id: `BK${store.next("booking")}`, unitCode, ctvKey: m.key, teamId: m.teamId, customerName, customerPhone,
+        price: u.price, rate: 1.5, deposit: 100_000_000, status, holdExpiresAt: iso(20), depositReported: false, warned: false,
+        createdAt: iso(-4), updatedAt: iso(-4), ...extra,
+      };
+      db().bookings.push(b);
+      booking.syncUnit(unitCode);
+      return b;
+    };
+    mk("A03", "ctv1", "Trần Văn Tâm", "0912000001", "holding");
+    mk("B05", "ctv2", "Lê Thị Hạnh", "0912000002", "holding", { holdExpiresAt: iso(1.5) });
+    mk("B08", "ctv3", "Ngô Quang Vinh", "0912000003", "deposited", { depositedAt: iso(-48) });
+    mk("C07", "ctv6", "Đỗ Thị Thu", "0912000004", "holding", { depositReported: true });
+    const sold1 = mk("C02", "ctv8", "Vũ Minh Khang", "0912000005", "sold", { soldAt: iso(-24 * 5) });
+    const sold2 = mk("A10", "ctv11", "Mai Anh Tuấn", "0912000006", "sold", { soldAt: iso(-24 * 20) });
+    mk("C11", "ctv12", "Hồ Văn Lực", "0912000007", "cancelled");
+    for (const [b, st] of [[sold1, "pending"], [sold2, "paid"]]) {
+      db().commissions.push({
+        bookingId: b.id, ctvKey: b.ctvKey, amount: Math.round((b.price * 1.5) / 100), rate: 1.5, status: st,
+        paidAt: st === "paid" ? iso(-24 * 3) : null, createdAt: b.soldAt,
+      });
+    }
+    store.save();
+  }
+
+  // Tin từ điện thoại giữ tài khoản. senders: tên người gửi được chấp nhận (vd ["Vietcombank","TCB"]), rỗng = nhận hết.
+  async function bankMessage({ text, from = "" }, { senders = [] } = {}) {
+    if (senders.length && !senders.some((s) => normalize(from).includes(normalize(s)))) return { ok: false, reason: "người gửi không nằm trong danh sách ngân hàng" };
+    if (isCardMessage(text)) return { ok: false, reason: "tin thẻ tín dụng, không phải tài khoản nhận cọc" };
+    const parsed = parseBankMessage(text);
+    if (!parsed) return { ok: false, reason: "không phải tin tiền vào" };
+    const tx = await booking.onBankMessage(parsed, { from });
+    return { ok: true, tx };
+  }
+
+  return { handle, remindOpenQuestions, expireHolds: booking.expireHolds, seedDemo, bankMessage, adapters };
+}

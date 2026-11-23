@@ -1,0 +1,362 @@
+// Kiểm tra luồng lõi với AI offline: node --test test/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Store } from "../src/store.js";
+import { createCore } from "../src/core.js";
+import { createAI } from "../src/ai.js";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function setup(nowRef = { t: Date.now() }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aizalo-"));
+  const store = new Store(path.join(dir, "db.json"));
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const inbox = {};
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
+  const core = createCore({ store, ai, adapters, adminCode: "secret", now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  const say = (userId, text, name) => core.handle({ channel: "t", userId, displayName: name || userId, text, reply: (t) => adapters.t.sendUser(userId, t) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  const sayG = (userId, text) => core.handle({ channel: "t", userId, text, isGroup: true, reply: (t) => adapters.t.sendUser(userId, t) });
+  return { store, core, say, sayG, inbox, last, nowRef };
+}
+
+test("đăng ký: admin -> đội trưởng -> CTV, đúng đội", async () => {
+  const { store, say, last } = setup();
+  await say("ad", "ADMIN secret", "Admin");
+  await say("ad", "MOI");
+  const invite = last("ad").match(/M\d{6}/)[0];
+  await say("l1", `DT ${invite} Đội Sao Mai`, "Lan");
+  const code = last("l1").match(/D\d+-\d{3}/)[0];
+  assert.match(last("ad"), /Lan đã nhận đội/);
+
+  await say("c1", `dk ${code} Trần Minh 0901234567`);
+  assert.match(last("c1"), /chờ đội trưởng duyệt/);
+  const no = last("l1").match(/DUYET (\d+)/)[1];
+  await say("c1", "giá bao nhiêu");
+  assert.match(last("c1"), /chờ đội trưởng duyệt/);
+
+  await say("l1", `DUYET ${no}`);
+  assert.match(last("c1"), /Chào mừng Trần Minh/);
+  const ctv = store.member("t:c1");
+  assert.equal(ctv.status, "active");
+  assert.equal(ctv.teamId, store.teamOfLeader("t:l1").id);
+  assert.equal(ctv.phone, "0901234567");
+});
+
+test("CTV chỉ đến đúng đội trưởng của mình; đội trưởng khác không trả lời được", async () => {
+  const { core, say, inbox, last } = setup();
+  core.seedDemo("t");
+  await say("ctv3", "khách xin chiết khấu thêm 2% ngoài chính sách được không");
+  assert.match(last("ctv3"), /chuyển câu hỏi cho đội trưởng Lê Văn Hùng/);
+  assert.match(last("dt2"), /\[Q1\] CTV Hoàng Minh Đức/);
+  assert.equal(inbox.dt1, undefined, "đội trưởng 1 không được nhận câu hỏi của đội 2");
+
+  await say("dt1", "TL Q1 được");
+  assert.match(last("dt1"), /không có quyền/);
+  await say("dt2", "TL Q1 Không được em, chỉ áp dụng chính sách chung");
+  assert.match(last("ctv3"), /Đội trưởng Lê Văn Hùng trả lời câu hỏi \[Q1\]/);
+});
+
+test("AI offline trả lời từ tài liệu, có ghi nguồn", async () => {
+  const { core, say, last } = setup();
+  core.seedDemo("t");
+  await say("ctv1", "hoa hồng CTV được chi mấy đợt");
+  assert.match(last("ctv1"), /1,5%/);
+  assert.match(last("ctv1"), /theo du-an-mau\.md/);
+});
+
+test("thông báo đội chỉ tới CTV của đội đó", async () => {
+  const { core, say, inbox, last } = setup();
+  core.seedDemo("t");
+  await say("dt2", "TB Họp đội 8h sáng mai");
+  assert.match(last("ctv2"), /Họp đội/);
+  assert.match(last("ctv3"), /Họp đội/);
+  assert.equal(inbox.ctv1, undefined);
+  await say("dt2", "DS");
+  assert.match(last("dt2"), /3 CTV/);
+});
+
+test("câu đội trưởng đã trả lời được AI dùng lại cho cả đội", async () => {
+  const { core, say, last } = setup();
+  core.seedDemo("t");
+  await say("ctv2", "GAP block C có view công viên không");
+  await say("dt2", "TL Q1 Block C có view công viên nội khu");
+  await say("ctv3", "block C có view công viên không");
+  assert.match(last("ctv3"), /view công viên nội khu/);
+});
+
+test("người lạ nhận hướng dẫn đăng ký; mã đội sai bị từ chối", async () => {
+  const { say, last } = setup();
+  await say("x", "xin chào");
+  assert.match(last("x"), /DK <mã đội>/);
+  await say("x", "DK D9-999 Ai Đó 0909000000");
+  assert.match(last("x"), /Không tìm thấy mã đội/);
+});
+
+test("dữ liệu thử: 4 đội, CTV 1 ở đội 1, CTV 2 và 3 ở đội 2, có giỏ hàng", () => {
+  const { store, core } = setup();
+  core.seedDemo("t");
+  assert.equal(store.db.teams.length, 4);
+  assert.equal(store.member("t:ctv1").teamId, "T1");
+  assert.equal(store.member("t:ctv2").teamId, "T2");
+  assert.equal(store.member("t:ctv3").teamId, "T2");
+  assert.equal(store.db.units.length, 36);
+  assert.equal(store.unit("A03").status, "held");
+  assert.equal(store.unit("B08").status, "deposited");
+  assert.equal(store.unit("C11").status, "available", "booking đã huỷ thì căn trở lại giỏ");
+  assert.equal(store.unit("A12").status, "locked");
+});
+
+test("giữ chỗ -> báo cọc -> xác nhận cọc -> chốt bán -> chi hoa hồng", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  await say("ctv1", "GIO B");
+  assert.match(last("ctv1"), /block B: còn \d+\/12/);
+  await say("ctv1", "GIU A03 Khách X 0933000111");
+  assert.match(last("ctv1"), /Căn A03 hiện đang giữ, không giữ được/);
+  await say("ctv1", "GIU B02 Nguyễn Khách 0933000111");
+  const bk = last("ctv1").match(/BK\d+/)[0];
+  assert.match(last("dt1"), new RegExp(`giữ căn B02.*${bk}`));
+  assert.equal(store.unit("B02").status, "held");
+
+  await say("ctv2", `COC ${bk}`);
+  assert.match(last("ctv2"), /Không tìm thấy booking/, "CTV khác đội không đụng được booking");
+  await say("ctv1", `COC ${bk}`);
+  assert.match(last("admin"), new RegExp(`XNCOC ${bk}`));
+  await say("admin", `XNCOC ${bk}`);
+  assert.match(last("ctv1"), /Đã xác nhận cọc/);
+  assert.equal(store.unit("B02").status, "deposited");
+  await say("ctv1", `HUY ${bk}`);
+  assert.match(last("ctv1"), /chỉ phòng kinh doanh huỷ được/);
+  await say("admin", `BAN ${bk}`);
+  assert.match(last("ctv1"), /Hoa hồng 1.5% = [\d.]+ triệu/);
+  await say("ctv1", "HH");
+  assert.match(last("ctv1"), /Chờ chi: [1-9]/);
+  await say("admin", `TRAHH ${bk}`);
+  assert.match(last("ctv1"), /đã chi hoa hồng/);
+});
+
+test("mỗi khách tối đa giữ 2 căn; giữ chỗ tự hết hạn", async () => {
+  const nowRef = { t: Date.now() };
+  const { store, core, say, last } = setup(nowRef);
+  core.seedDemo("t");
+  await say("ctv4", "GIU B01 Khách Y 0944000222");
+  await say("ctv4", "GIU B03 Khách Y 0944000222");
+  await say("ctv4", "GIU B04 Khách Y 0944000222");
+  assert.match(last("ctv4"), /tối đa 2 căn/);
+  nowRef.t += 23 * 3600 * 1000;
+  await core.expireHolds();
+  assert.match(last("ctv4"), /hết hạn giữ lúc/);
+  nowRef.t += 2 * 3600 * 1000;
+  await core.expireHolds();
+  assert.match(last("ctv4"), /đã hết hạn giữ chỗ/);
+  assert.equal(store.unit("B01").status, "available");
+  assert.equal(store.booking("BK1").status, "expired", "giữ chỗ mẫu 20 giờ cũng hết hạn");
+  assert.equal(store.booking("BK4").status, "holding", "đã báo cọc, chờ xác nhận thì không tự huỷ");
+});
+
+test("câu tự nhiên trùng chữ đầu với lệnh vẫn được chuyển cho AI", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  // các câu này trước đây bị hiểu nhầm là lệnh TOI / CHO / CAN / COC / GIU / MOI
+  await say("ctv1", "tôi muốn hỏi hoa hồng CTV được chi mấy đợt");
+  assert.match(last("ctv1"), /1,5%/);
+  await say("dt1", "cho anh hỏi hoa hồng CTV chi mấy đợt");
+  assert.doesNotMatch(last("dt1"), /chờ duyệt/);
+  await say("ctv1", "căn góc block B giá bao nhiêu");
+  assert.doesNotMatch(last("ctv1"), /^Không có căn/);
+  await say("ctv1", "cọc giữ chỗ bao nhiêu tiền");
+  assert.doesNotMatch(last("ctv1"), /Không tìm thấy booking/);
+  await say("admin", "mới có ai đăng ký không");
+  assert.doesNotMatch(last("admin"), /Mã mời/);
+  assert.equal(store.db.invites.length, 0);
+});
+
+test("trong nhóm Zalo: không chạy lệnh có dữ liệu riêng, GIO vẫn dùng được", async () => {
+  const { core, sayG, last } = setup();
+  core.seedDemo("t");
+  await sayG("ctv1", "BK");
+  assert.match(last("ctv1"), /nhắn riêng/);
+  await sayG("dt1", "DS");
+  assert.match(last("dt1"), /nhắn riêng/);
+  await sayG("ctv1", "ADMIN secret");
+  assert.match(last("ctv1"), /nhắn riêng/);
+  await sayG("ctv1", "GIO");
+  assert.match(last("ctv1"), /Giỏ hàng/);
+});
+
+test("đặt chỗ bằng câu tự nhiên: AI đề xuất, chỉ thực hiện khi trả lời CÓ", async () => {
+  const { store, core, say, sayG, last } = setup();
+  core.seedDemo("t");
+  // câu hỏi cách làm: không đề xuất gì
+  await say("ctv1", "tôi muốn giữ căn B04 cho khách thì làm sao");
+  assert.doesNotMatch(last("ctv1"), /Em xác nhận lại/);
+
+  await say("ctv1", "giữ căn B04 cho khách Nguyễn Văn Khách 0909 123 456");
+  assert.match(last("ctv1"), /Em xác nhận lại:\nGiữ căn B04 .* cho khách Nguyễn Văn Khách – 0909123456/);
+  assert.equal(store.unit("B04").status, "available", "chưa xác nhận thì chưa giữ");
+  await say("ctv1", "Có");
+  assert.match(last("ctv1"), /Đã giữ căn B04 cho khách Nguyễn Văn Khách\. Mã booking (BK\d+)/);
+  const bk = last("ctv1").match(/BK\d+/)[0];
+  assert.equal(store.unit("B04").status, "held");
+  assert.match(last("dt1"), /giữ căn B04/, "đội trưởng vẫn nhận thông báo như khi gõ lệnh");
+
+  // báo cọc bằng câu tự nhiên, từ chối thì không làm gì
+  await say("ctv1", `khách chuyển cọc ${bk} rồi em`);
+  assert.match(last("ctv1"), /Báo khách Nguyễn Văn Khách đã chuyển cọc/);
+  await say("ctv1", "không");
+  assert.match(last("ctv1"), /chưa thực hiện/);
+  assert.equal(store.booking(bk).depositReported, false);
+
+  // đề xuất bị bỏ khi nhắn chuyện khác; "ok" sau đó không chạy nhầm
+  await say("ctv1", `huỷ ${bk} giúp em`);
+  assert.match(last("ctv1"), /Huỷ BK\d+/);
+  await say("ctv1", "hoa hồng CTV được chi mấy đợt");
+  await say("ctv1", "ok");
+  assert.equal(store.booking(bk).status, "holding");
+
+  // căn không trống thì báo luôn, không hỏi xác nhận
+  await say("ctv1", "giữ A03 cho khách Lê B 0911222333");
+  assert.match(last("ctv1"), /Căn A03 hiện đang giữ/);
+  // không đụng được booking của đội khác
+  await say("ctv1", "huỷ BK2 giúp em");
+  assert.match(last("ctv1"), /Không tìm thấy booking/);
+  // trong nhóm: AI không đặt chỗ
+  await sayG("ctv1", "giữ căn B06 cho khách Trần C 0911444555");
+  assert.doesNotMatch(last("ctv1"), /Em xác nhận lại/);
+  assert.equal(store.unit("B06").status, "available");
+});
+
+test("đề xuất quá 10 phút thì CÓ không còn hiệu lực", async () => {
+  const nowRef = { t: Date.now() };
+  const { store, core, say, last } = setup(nowRef);
+  core.seedDemo("t");
+  await say("ctv4", "giữ căn C05 cho khách Phạm D 0922333444");
+  assert.match(last("ctv4"), /Em xác nhận lại/);
+  nowRef.t += 11 * 60 * 1000;
+  await say("ctv4", "có");
+  assert.match(last("ctv4"), /quá 10 phút/);
+  assert.equal(store.unit("C05").status, "available");
+});
+
+const sms = (bk, amount = "100,000,000") => `TK 1903xxxx So tien GD:+${amount} So du:350,000,000 ND: ${bk} Tran Van Tam chuyen coc`;
+
+test("tin ngân hàng: CTV báo cọc trước, tiền về sau -> tự xác nhận cọc", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  await say("ctv1", "GIU B02 Trần Văn Tâm 0933000111");
+  assert.match(last("ctv1"), /nội dung chuyển khoản ghi: (BK\d+) Trần Văn Tâm/);
+  const bk = last("ctv1").match(/BK\d+/)[0];
+  await say("ctv1", `COC ${bk}`);
+  assert.equal(store.booking(bk).status, "holding");
+  const r = await core.bankMessage({ text: sms(bk), from: "Techcombank" });
+  assert.equal(r.tx.status, "matched");
+  assert.equal(store.booking(bk).status, "deposited");
+  assert.equal(store.unit("B02").status, "deposited");
+  assert.match(last("ctv1"), /Đã xác nhận cọc .*tiền đã về tài khoản công ty/);
+  assert.match(last("dt1"), /Đã xác nhận cọc/);
+  assert.match(last("admin"), /Tự xác nhận cọc/);
+  // tin lặp lại (điện thoại gửi 2 lần) không làm gì thêm
+  const r2 = await core.bankMessage({ text: sms(bk), from: "Techcombank" });
+  assert.equal(r2.tx.status, "duplicate");
+  assert.equal(store.db.bankTx.length, 1);
+});
+
+test("tin ngân hàng: tiền về trước thì chờ CTV báo cọc rồi mới xác nhận", async () => {
+  const nowRef = { t: Date.now() };
+  const { store, core, say, last } = setup(nowRef);
+  core.seedDemo("t");
+  // BK1: căn A03 của ctv1, đang giữ, chưa báo cọc
+  const r = await core.bankMessage({ text: sms("BK1") });
+  assert.equal(r.tx.status, "waiting");
+  assert.equal(store.booking("BK1").status, "holding", "chưa có CTV báo thì chưa xác nhận");
+  assert.match(last("ctv1"), /đã nhận 100 triệu ghi mã BK1.*COC BK1/s);
+  // trong lúc chờ, giữ chỗ không tự hết hạn
+  nowRef.t += 30 * 3600 * 1000;
+  await core.expireHolds();
+  assert.equal(store.booking("BK1").status, "holding");
+  await say("ctv1", "COC BK1");
+  assert.match(last("ctv1"), /xác nhận cọc luôn/);
+  assert.equal(store.booking("BK1").status, "deposited");
+});
+
+test("tin ngân hàng: thiếu tiền, không có mã, booking đã huỷ -> không tự xác nhận, báo admin", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  // BK4 (C07) đã báo cọc, nhưng tiền về thiếu
+  let r = await core.bankMessage({ text: sms("BK4", "50,000,000") });
+  assert.equal(r.tx.status, "short");
+  assert.equal(store.booking("BK4").status, "holding");
+  assert.match(last("admin"), /thiếu so với cọc/);
+  assert.match(last("ctv6"), /chưa đủ cọc/);
+  r = await core.bankMessage({ text: "TK 0123 GD: +100,000,000VND ND: chuyen tien mua nha" });
+  assert.equal(r.tx.status, "unmatched");
+  assert.match(last("admin"), /không có mã booking/);
+  r = await core.bankMessage({ text: sms("BK7") });
+  assert.equal(r.tx.status, "late");
+  assert.match(last("admin"), /hoàn tiền/);
+  // tiền ra, tin không phải ngân hàng: bỏ qua
+  assert.equal((await core.bankMessage({ text: "TK 0123 GD: -5,000,000VND ND: BK4" })).ok, false);
+  assert.equal((await core.bankMessage({ text: sms("BK4"), from: "0909123456" }, { senders: ["Techcombank"] })).ok, false, "người gửi lạ (SMS giả) bị bỏ qua");
+  assert.equal(store.booking("BK4").status, "holding");
+  // admin vẫn xác nhận tay được như cũ
+  await say("admin", "XNCOC BK4");
+  assert.equal(store.booking("BK4").status, "deposited");
+});
+
+test("tin VPBank: tài khoản thì đọc được, thẻ tín dụng thì bỏ qua", async () => {
+  const { store, core } = setup();
+  core.seedDemo("t");
+  // mẫu thật (thẻ tín dụng) do người dùng gửi
+  const card = await core.bankMessage({ text: "The VPBank 5203...8553 tang +2,000,000VND ND:GD qua NHDT vao luc 15:13 04/11. Han muc con lai la 19,253,475VND." });
+  assert.equal(card.ok, false);
+  assert.match(card.reason, /thẻ tín dụng/);
+  assert.equal(store.db.bankTx.length, 0);
+  // cùng kiểu tin nhưng là tài khoản thanh toán, ghi mã BK4 (đã báo cọc trong dữ liệu mẫu)
+  const r = await core.bankMessage({ text: "TK VPBank 1234...5678 tang +100,000,000VND ND:BK4 DO THI THU vao luc 15:13 04/11. So du 250,000,000VND." });
+  assert.equal(r.tx.status, "matched");
+  assert.equal(r.tx.content, "BK4 DO THI THU");
+  assert.equal(store.booking("BK4").status, "deposited");
+});
+
+test("tin BIDV thật: không mã BK thì báo admin, có mã BK (kể cả dính chữ) thì tự xác nhận", async () => {
+  const { store, core } = setup();
+  core.seedDemo("t");
+  // mẫu thật do người dùng gửi (đã che số tài khoản): chuyển nhanh liên ngân hàng, không ghi mã booking
+  const real = "TK 310xxx2876 tai BIDV +150,000VND vao 20:39 17/11/2026. So du:5,296,594VND. ND: TKThe :086xxx0994, tai LPBank. Trang Huyen chuyen khoan nhanh qua Zalo -CTLNHID";
+  const a = await core.bankMessage({ text: real });
+  assert.equal(a.tx.amount, 150000);
+  assert.equal(a.tx.bookingId, null);
+  assert.equal(a.tx.status, "unmatched");
+  // cùng dạng tin, khách ghi mã BK4 dính liền tên (BK4 đã báo cọc trong dữ liệu mẫu)
+  const b = await core.bankMessage({ text: "TK 310xxx2876 tai BIDV +100,000,000VND vao 09:10 18/11/2026. So du:105,296,594VND. ND: TKThe :086xxx0994, tai LPBank. BK4DOTHITHU chuyen khoan -CTLNHID" });
+  assert.equal(b.tx.bookingId, "BK4");
+  assert.equal(b.tx.status, "matched");
+  assert.equal(store.booking("BK4").status, "deposited");
+});
+
+test("thông báo app BIDV thật (nhiều dòng): đọc số tiền, nội dung, mã BK", async () => {
+  const { store, core } = setup();
+  core.seedDemo("t");
+  // mẫu thật do người dùng gửi (đã che số tài khoản), MacroDroid gửi "[notification_title] [notification]"
+  const text = `Thông báo BIDV Thời gian giao dịch: 15:44 23/11/2026
+Tài khoản thanh toán: 310xxx2876
+Số tiền GD: +10,000 VND
+Số dư cuối: 3,806,389 VND
+Nội dung giao dịch: TKThe :151xxx3077, tai MSCBVNVX. BK1 test-0200970422112 3154410202670GN243778
+Mã giao dịch: 8681D4fs-8DpR4gin1`;
+  const r = await core.bankMessage({ text, from: "BIDV" });
+  assert.equal(r.tx.amount, 10000);
+  assert.equal(r.tx.bookingId, "BK1");
+  assert.equal(r.tx.content, "TKThe :151xxx3077, tai MSCBVNVX. BK1 test-0200970422112 3154410202670GN243778");
+  // 10.000đ < tiền cọc -> không tự xác nhận
+  assert.equal(r.tx.status, "short");
+  assert.equal(store.booking("BK1").status, "holding");
+  // chữ tiếng Việt dạng NFD (một số máy) vẫn đọc như nhau
+  const again = await core.bankMessage({ text: text.normalize("NFD").replace("15:44", "15:45"), from: "BIDV" });
+  assert.equal(again.tx.content, r.tx.content);
+});
