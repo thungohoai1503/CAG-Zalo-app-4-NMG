@@ -6,6 +6,7 @@ import { createAI } from "./ai.js";
 import { createChatLog } from "./chatlog.js";
 import { createInvites, startInviteServer } from "./invite.js";
 import { createQuiz } from "./quiz.js";
+import { readWebapp } from "./webapp-sync.js";
 import { createSimAdapter, startSimServer } from "./sim.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +25,10 @@ const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "i
 const publicUrl = (env.PUBLIC_URL || "").trim();
 // bài kiểm tra cơ bản: câu hỏi chép từ web app (npm run import-quiz). Chưa đủ 10 câu thì đội trưởng duyệt như cũ.
 const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });
-const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
+// giỏ hàng lấy từ web app booking (chỉ đọc file SQLite của web app). Để trống WEBAPP_DB = dùng giỏ hàng mẫu.
+const webappDb = (env.WEBAPP_DB || "").trim() ? path.resolve(root, env.WEBAPP_DB.trim()) : "";
+const catalog = webappDb ? { read: () => readWebapp(webappDb) } : null;
+const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, catalog, relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -47,8 +51,15 @@ if (env.ZALO_ENABLED === "1") {
   adapters.zalo = await startZaloPersonal({ core, root, env });
 }
 
+if (catalog) {
+  const syncNow = () =>
+    core.syncCatalog().then((r) => console.log(`[webapp] đồng bộ: ${r.projects} dự án, ${r.units} căn, còn trống ${r.free}${r.conflicts.length ? ", căn trùng " + r.conflicts.length : ""}`), (e) => console.error("[webapp] đồng bộ lỗi:", e.message));
+  await syncNow();
+  setInterval(syncNow, Math.max(1, Number(env.WEBAPP_SYNC_MIN || 5)) * 60000);
+} else console.log("[webapp] Chưa đặt WEBAPP_DB: dùng giỏ hàng mẫu.");
 setInterval(() => chatlog.prune(), 6 * 3600 * 1000);
 setInterval(() => core.expireHolds().catch(console.error), 60000);
+core.expireRelays().catch(console.error); // phiên VAO quá hạn trong lúc máy chủ tắt
 setInterval(() => core.expireRelays().catch(console.error), 60000);
 setInterval(() => core.remindOpenQuestions(Number(env.REMIND_AFTER_MIN || 120) * 60000).catch(console.error), 10 * 60000);
 

@@ -19,8 +19,16 @@ const emptyDb = () => ({
   bankTx: [],
   // bài kiểm tra cơ bản qua chat: { id, memberKey, tier, ids, orders, answers, createdAt, submittedAt, score, passed }
   quizAttempts: [],
+  // đồng bộ giỏ hàng từ web app: { at, projects, units } và các cảnh báo trùng đã gửi (khoá "BK3:held")
+  webSync: null,
+  syncAlerts: [],
+  // phiên VAO đang mở: { staffKey, targetKey, lastAt }
+  relays: [],
   commissions: [], // { bookingId, ctvKey, amount, rate, status: 'pending'|'paid', paidAt, createdAt }
 });
+
+// "A-01", "a 01", "A01" -> "A01"
+export const unitKey = (code) => String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export class Store {
   constructor(file) {
@@ -68,7 +76,8 @@ export class Store {
   }
 
   unit(code) {
-    return this.db.units.find((u) => u.code.toUpperCase() === String(code).toUpperCase());
+    const k = unitKey(code);
+    return this.db.units.find((u) => u.code.toUpperCase() === String(code).toUpperCase()) || (k ? this.db.units.find((u) => unitKey(u.code) === k) : undefined);
   }
   booking(id) {
     const s = String(id).toUpperCase();

@@ -4,13 +4,14 @@
 // Mỗi lệnh có "match" kiểm tra đúng dạng tham số. Không khớp thì trả null để core chuyển câu cho AI,
 // tránh trường hợp câu tự nhiên như "căn góc giá bao nhiêu", "cọc bao nhiêu" bị hiểu nhầm là lệnh.
 
-const UNIT_RE = /^[A-Z]\d{1,3}$/i;
+// mã căn: chữ cái đầu, có ít nhất một chữ số: B05, A-01, T1-501
+const UNIT_RE = /^(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9-]{1,9}$/i;
 const BK_RE = /^(BK)?\d+$/i;
 const PHONE_RE = /(?:\+?84|0)\d{8,10}/;
 const HOUR = 3600 * 1000;
 
-const BK_STATUS = { holding: "đang giữ", deposited: "đã cọc", sold: "đã bán", cancelled: "đã huỷ", expired: "hết hạn" };
-const UNIT_STATUS = { available: "còn trống", held: "đang giữ", deposited: "đã cọc", sold: "đã bán", locked: "khoá" };
+export const BK_STATUS = { holding: "đang giữ", deposited: "đã cọc", sold: "đã bán", cancelled: "đã huỷ", expired: "hết hạn" };
+export const UNIT_STATUS = { available: "còn trống", held: "đang giữ", deposited: "đã cọc", sold: "đã bán", locked: "khoá" };
 
 export const fmtTy = (v) => (v / 1e9).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " tỷ";
 export const fmtTr = (v) => Math.round(v / 1e6).toLocaleString("vi-VN") + " triệu";
@@ -29,7 +30,53 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
     if (!u) return;
     const bs = db().bookings.filter((b) => b.unitCode === u.code);
     const has = (st) => bs.some((b) => b.status === st);
-    u.status = has("sold") ? "sold" : has("deposited") ? "deposited" : has("holding") ? "held" : u.locked ? "locked" : "available";
+    // không có booking trên Zalo: theo trạng thái bên web app (căn đồng bộ từ web app), không thì còn trống
+    u.status = has("sold") ? "sold" : has("deposited") ? "deposited" : has("holding") ? "held" : u.locked ? "locked" : u.webStatus || "available";
+  }
+
+  // "GIO A" khớp block "A", "Khu A"; "GIO T1" khớp "Tháp T1"
+  const inBlock = (u, b) => {
+    if (!b) return true;
+    const blk = String(u.block || "").toUpperCase();
+    return blk === b || blk.split(/\s+/).at(-1) === b;
+  };
+  const projectsWithUnits = () => db().projects.filter((p) => db().units.some((u) => u.projectId === p.id));
+  const blocksOf = (p) => [...new Set(db().units.filter((u) => u.projectId === p.id).map((u) => String(u.block || "").split(/\s+/).at(-1)).filter(Boolean))];
+  const bankLine = (p) => (p?.bank?.account ? `${p.bank.name} ${p.bank.account}${p.bank.holder ? " – " + p.bank.holder : ""}` : "");
+
+  // Gộp dự án + căn đọc từ web app (readWebapp) vào giỏ hàng.
+  // Căn có booking đang chạy trên Zalo giữ trạng thái của Zalo; căn đó mà bên web app cũng đã giữ / cọc / bán / khoá
+  // thì trả về để báo admin (2 hệ thống chưa ghi chung một chỗ). Căn đang có booking mà web app bỏ đi thì giữ lại.
+  function applyCatalog({ projects, units }) {
+    const ACTIVE = ["holding", "deposited", "sold"];
+    const key = (c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const active = db().bookings.filter((b) => ACTIVE.includes(b.status));
+    const bookedKeys = new Set(active.map((b) => key(b.unitCode)));
+    const next = units.map((w) => ({ ...w, locked: w.webStatus === "locked", status: w.webStatus }));
+    const seen = new Set(next.map((u) => key(u.code)));
+    const kept = db().units.filter((u) => bookedKeys.has(key(u.code)) && !seen.has(key(u.code)));
+    for (const u of kept) next.push({ ...u, webStatus: undefined, note: "Không còn trên giỏ hàng web app" });
+    const pids = new Set(projects.map((p) => p.id));
+    const keptProjects = db().projects.filter((p) => !pids.has(p.id) && kept.some((u) => u.projectId === p.id));
+    db().projects = [...projects, ...keptProjects];
+    db().units = next;
+    for (const u of next) syncUnit(u.code);
+
+    const conflicts = [];
+    const sent = new Set(db().syncAlerts || []);
+    for (const u of next) {
+      if (!u.webStatus || u.webStatus === "available") continue;
+      for (const b of active.filter((x) => key(x.unitCode) === key(u.code))) {
+        const k = `${b.id}:${u.webStatus}`;
+        if (sent.has(k)) continue;
+        sent.add(k);
+        conflicts.push({ booking: b, unit: u, webStatus: u.webStatus });
+      }
+    }
+    db().syncAlerts = [...sent].slice(-500);
+    db().webSync = { at: stamp(), projects: projects.length, units: units.length };
+    store.save();
+    return { projects: projects.length, units: units.length, free: next.filter((u) => u.status === "available").length, kept: kept.map((u) => u.code), conflicts };
   }
 
   const unitLine = (u) => `${u.code} · ${u.kind} ${u.area}m² · hướng ${u.direction} · ${fmtTy(u.price)}`;
@@ -53,12 +100,23 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
   async function GIO(ctx, args) {
     if (!db().units.length) return ctx.reply("Giỏ hàng chưa có căn nào.");
     const block = args[0]?.toUpperCase();
-    const free = db().units.filter((u) => u.status === "available" && (!block || u.block === block));
-    const total = db().units.filter((u) => !block || u.block === block);
-    const head = `Giỏ hàng ${project()?.name || ""}${block ? " – block " + block : ""}: còn ${free.length}/${total.length} căn trống.`;
+    const projs = projectsWithUnits();
+    if (!block && projs.length > 1) {
+      const lines = projs.map((p) => {
+        const all = db().units.filter((u) => u.projectId === p.id);
+        const bl = blocksOf(p);
+        return `• ${p.name}: còn ${all.filter((u) => u.status === "available").length}/${all.length} căn trống${bl.length ? ` (xem: ${bl.map((b) => "GIO " + b).join(", ")})` : ""}`;
+      });
+      return ctx.reply(`Giỏ hàng ${projs.length} dự án:\n${lines.join("\n")}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+    }
+    const free = db().units.filter((u) => u.status === "available" && inBlock(u, block));
+    const total = db().units.filter((u) => inBlock(u, block));
+    const pName = project(total[0]?.projectId)?.name || "";
+    const head = `Giỏ hàng ${pName}${block ? " – block " + block : ""}: còn ${free.length}/${total.length} căn trống.`;
     if (!free.length) return ctx.reply(head);
     const shown = free.slice(0, 15).map(unitLine);
-    const more = free.length > 15 ? `\n… và ${free.length - 15} căn nữa. Gõ GIO A / GIO B / GIO C để lọc theo block.` : "";
+    const bl = [...new Set(total.map((u) => String(u.block || "").split(/\s+/).at(-1)).filter(Boolean))];
+    const more = free.length > 15 ? `\n… và ${free.length - 15} căn nữa.${!block && bl.length > 1 ? ` Gõ ${bl.slice(0, 4).map((b) => "GIO " + b).join(" / ")} để lọc theo block.` : ""}` : "";
     return ctx.reply(`${head}\n${shown.join("\n")}${more}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
   }
 
@@ -66,7 +124,7 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
     const u = store.unit(args[0]);
     if (!u) return ctx.reply(`Không có căn ${args[0]}. Gõ GIO để xem giỏ hàng.`);
     const p = project(u.projectId);
-    const lines = [`Căn ${u.code} – block ${u.block}`, `${u.kind}, ${u.area}m², hướng ${u.direction}`, `Giá: ${fmtTy(u.price)}`, `Trạng thái: ${UNIT_STATUS[u.status]}`];
+    const lines = [`Căn ${u.code} – ${/^(khu|tháp|block|toà|tòa|lô)\b/i.test(u.block) ? u.block : "block " + u.block}${projectsWithUnits().length > 1 && p ? " · " + p.name : ""}`, `${u.kind}, ${u.area}m², hướng ${u.direction}`, `Giá: ${fmtTy(u.price)}`, `Trạng thái: ${UNIT_STATUS[u.status]}`];
     if (u.note) lines.push(`Ghi chú: ${u.note}`);
     if (u.status === "available" && p) {
       lines.push(`Hoa hồng ${p.commissionRate}% ≈ ${fmtTr((u.price * p.commissionRate) / 100)} (trước thuế)`);
@@ -113,7 +171,7 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
     }
     return ctx.reply(
       `Đã giữ căn ${u.code} cho khách ${name}. Mã booking ${b.id}.\n` +
-        `Giữ tạm đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ). Khách chuyển cọc ${fmtTr(p.deposit)} vào tài khoản công ty, nội dung chuyển khoản ghi: ${b.id} ${name}
+        `Giữ tạm đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ). Khách chuyển cọc ${fmtTr(p.deposit)} vào tài khoản ${bankLine(p) || "công ty"}, nội dung chuyển khoản ghi: ${b.id} ${name}
 Chuyển xong anh/chị báo: COC ${b.id}`
     );
   }
@@ -290,7 +348,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   const oneBk = (a) => a.length === 1 && BK_RE.test(a[0]);
   // roles: ai được dùng; priv: lệnh có dữ liệu riêng (SĐT khách, hoa hồng) — không chạy trong nhóm
   const TABLE = {
-    GIO: { roles: ["admin", "leader", "ctv"], match: (a) => none(a) || (a.length === 1 && /^[A-Z]$/i.test(a[0])), fn: GIO },
+    GIO: { roles: ["admin", "leader", "ctv"], match: (a) => none(a) || (a.length === 1 && /^[A-Z]\d{0,2}$/i.test(a[0])), fn: GIO },
     CAN: { roles: ["admin", "leader", "ctv"], match: (a) => a.length === 1 && UNIT_RE.test(a[0]), fn: CAN },
     GIU: { roles: ["leader", "ctv"], priv: true, match: (a) => a.length >= 2 && UNIT_RE.test(a[0]), fn: GIU },
     BK: { roles: ["leader", "ctv"], priv: true, match: none, fn: BK },
@@ -333,11 +391,15 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   // Giỏ hàng hiện tại cho AI đọc. inGroup: bỏ thông tin khách để không lộ trong nhóm.
   function cartContext(member, { inGroup = false } = {}) {
     if (!db().units.length) return "";
-    const p = project();
-    const lines = [`Cập nhật lúc ${fmtTime(stamp())}. Dự án: ${p?.name}. Hoa hồng ${p?.commissionRate}%, giữ tạm ${p?.holdHours} giờ, cọc ${fmtTr(p?.deposit || 0)}.`];
+    const projs = projectsWithUnits();
+    const lines = [`Cập nhật lúc ${fmtTime(stamp())}.${db().webSync ? " Đồng bộ từ web app booking, hoa hồng / giữ tạm / tiền cọc dưới đây là số chính thức của từng dự án." : ""}`];
+    for (const p of projs) {
+      const info = [p.location && `vị trí ${p.location}`, p.developer && `chủ đầu tư ${p.developer}`].filter(Boolean).join(", ");
+      lines.push(`Dự án: ${p.name}${info ? " (" + info + ")" : ""}. Hoa hồng ${p.commissionRate}%, giữ tạm ${p.holdHours} giờ, cọc ${fmtTr(p.deposit || 0)}.${bankLine(p) ? " Tài khoản nhận cọc: " + bankLine(p) + "." : ""}${p.description ? " " + p.description : ""}`);
+    }
     const free = db().units.filter((u) => u.status === "available");
     lines.push(`Căn còn trống (${free.length}):`);
-    for (const u of free) lines.push(`- ${unitLine(u)}`);
+    for (const u of free) lines.push(`- ${unitLine(u)}${projs.length > 1 ? " · " + (project(u.projectId)?.name || "") : ""}`);
     const count = {};
     for (const u of db().units) count[u.status] = (count[u.status] || 0) + 1;
     lines.push(`Tổng: ${Object.entries(count).map(([k, v]) => `${UNIT_STATUS[k]} ${v}`).join(", ")}.`);
@@ -382,7 +444,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     return { ok: true, text: `Huỷ ${b.id}: căn ${b.unitCode}, khách ${b.customerName}. Căn sẽ trở lại giỏ hàng.` };
   }
 
-  return { route, expireHolds, cartContext, syncUnit, preview, onBankMessage };
+  return { route, expireHolds, cartContext, syncUnit, preview, onBankMessage, applyCatalog };
 }
 
 // ---------- dữ liệu thử: 36 căn block A/B/C, giá khớp bảng giá trong knowledge/du-an-mau.md ----------

@@ -4,7 +4,7 @@
 // Core gửi tin cho người khác qua adapters[channel].sendUser(userId, text).
 
 import crypto from "node:crypto";
-import { createBooking, seedCart } from "./booking.js";
+import { createBooking, seedCart, UNIT_STATUS, BK_STATUS } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
 import { timeOf } from "./chatlog.js";
 import { VISIT_RE } from "./invite.js";
@@ -39,7 +39,7 @@ const HELP = {
   ].join("\n"),
   ctv: [
     "Anh/chị cứ nhắn câu hỏi bình thường, AI sẽ trả lời.",
-    "• GIO: xem giỏ hàng (GIO A / GIO B / GIO C để lọc block)",
+    "• GIO: xem giỏ hàng (GIO A, GIO T1… để lọc theo block)",
     "• CAN <mã căn>: chi tiết một căn, ví dụ CAN B05",
     "• GIU <mã căn> <tên khách> <SĐT khách>: giữ chỗ",
     "• COC <mã booking>: báo khách đã chuyển cọc",
@@ -83,10 +83,11 @@ const HELP = {
     "• HUY <mã booking>: huỷ booking",
     "• LS <số>: lịch sử chat của một người · LSDOI <mã đội>: tóm tắt hôm nay của đội",
     "• TKQR: thống kê link mời / QR của các đội",
+    "• DONGBO: lấy lại dự án và giỏ hàng từ web app ngay (bình thường tự đồng bộ vài phút một lần)",
   ].join("\n"),
 };
 
-export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", relayIdleMs = 30 * 60000, logger = console, now = () => Date.now() }) {
+export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", catalog = null, relayIdleMs = 30 * 60000, logger = console, now = () => Date.now() }) {
   const db = () => store.db;
   // nhật ký trò chuyện cho đội trưởng / admin xem (LS, LSDOI). Không có chatlog thì bỏ qua.
   const logChat = (key, dir, text, group) => chatlog?.add({ key, dir, text, group });
@@ -118,6 +119,37 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   // thao tác AI đề xuất, chờ người dùng xác nhận: memberKey -> { action: { cmd, args }, expiresAt }
   const pending = new Map();
   const booking = createBooking({ store, sendTo, sendMany, label: (m) => label(m), activeAdmins, now });
+
+  // ---------- đồng bộ giỏ hàng từ web app (chỉ đọc) ----------
+  // catalog.read() trả { projects, units } (src/webapp-sync.js). Căn trùng giữa 2 hệ thống thì báo admin + đội trưởng.
+  async function syncCatalog() {
+    if (!catalog) return null;
+    const r = booking.applyCatalog(catalog.read());
+    for (const c of r.conflicts) {
+      const ctv = store.member(c.booking.ctvKey);
+      const msg =
+        `⚠️ Căn ${c.unit.code}: web app đang ghi "${UNIT_STATUS[c.webStatus]}", trong khi trên Zalo có ${c.booking.id} (${BK_STATUS[c.booking.status]}) của CTV ${ctv ? label(ctv) : "?"}, khách ${c.booking.customerName}. ` +
+        "Phòng kinh doanh kiểm tra ngay để tránh bán trùng.";
+      await sendMany(activeAdmins(), msg);
+      const leader = store.member(store.team(c.booking.teamId)?.leaderKey);
+      if (leader) await sendTo(leader, msg);
+    }
+    return r;
+  }
+  async function cmdDONGBO(ctx) {
+    if (!catalog) return ctx.reply("Chưa bật đồng bộ web app. Đặt WEBAPP_DB trong .env (đường dẫn tới data/app.db của web app) rồi khởi động lại.");
+    try {
+      const r = await syncCatalog();
+      return ctx.reply(
+        `Đã đồng bộ từ web app: ${r.projects} dự án, ${r.units} căn (còn trống ${r.free}).` +
+          (r.kept.length ? `\nGiữ lại vì đang có booking trên Zalo: ${r.kept.join(", ")}.` : "") +
+          (r.conflicts.length ? `\nCăn trùng mới phát hiện: ${r.conflicts.length} (đã báo ở tin riêng).` : "")
+      );
+    } catch (e) {
+      logger.error("[webapp] đồng bộ lỗi:", e.message);
+      return ctx.reply(`Đồng bộ lỗi: ${e.message}`);
+    }
+  }
 
   function createMember({ channel, userId, name, phone = "", role, teamId = null, status = "active" }) {
     const m = {
@@ -437,8 +469,18 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
 
   // ---------- đội trưởng / admin nói chuyện trực tiếp với CTV qua bot ----------
   // Zalo chỉ có chat 1-1 với bot, nên bot đứng giữa chuyển tin hai chiều.
-  // Phiên VAO giữ trong bộ nhớ (khởi động lại thì hết phiên), tự kết thúc khi im lặng quá relayIdleMs.
-  const relays = new Map(); // khoá người trong phiên (cả 2 phía) -> { staffKey, targetKey, lastAt }
+  // Phiên VAO lưu trong db.relays (khởi động lại vẫn còn), tự kết thúc khi im lặng quá relayIdleMs.
+  // relays: chỉ mục khoá người (cả 2 phía) -> chính object trong db.relays, nên sửa lastAt là được lưu theo.
+  const relays = new Map();
+  function loadRelays() {
+    relays.clear();
+    db().relays = (db().relays || []).filter((r) => store.member(r.staffKey) && store.member(r.targetKey));
+    for (const r of db().relays) {
+      relays.set(r.staffKey, r);
+      relays.set(r.targetKey, r);
+    }
+  }
+  loadRelays();
   const RELAY_PREFIX = "/"; // trong phiên, gõ "/BKDOI" để dùng lệnh thay vì gửi cho người kia
   const who = (m) => `${ROLE_LABEL[m.role]} ${m.name}`;
 
@@ -520,6 +562,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const r = { staffKey: ctx.key, targetKey: m.key, lastAt: now() };
     relays.set(ctx.key, r);
     relays.set(m.key, r);
+    (db().relays ||= []).push(r);
+    store.save();
     await sendTo(m, `👋 ${who(ctx.member)} đang trò chuyện trực tiếp với anh/chị. Tin anh/chị nhắn lúc này sẽ gửi thẳng cho ${ctx.member.role === "admin" ? "admin" : "đội trưởng"}, trợ lý AI tạm dừng.`);
     return ctx.reply(
       `Đã vào cuộc trò chuyện với ${label(m)}. Tin anh/chị nhắn từ giờ gửi thẳng cho ${m.name}, trợ lý AI tạm dừng với người này.\n` +
@@ -530,6 +574,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   async function endRelay(r, reason) {
     relays.delete(r.staffKey);
     relays.delete(r.targetKey);
+    db().relays = (db().relays || []).filter((x) => x !== r);
+    store.save();
     const staff = store.member(r.staffKey);
     const target = store.member(r.targetKey);
     await sendTo(target, `${reason === "idle" ? "⌛ Cuộc trò chuyện trực tiếp đã tự kết thúc." : `${staff ? who(staff) : "Người quản lý"} đã kết thúc cuộc trò chuyện trực tiếp.`} Trợ lý AI tiếp tục hỗ trợ anh/chị.`);
@@ -561,7 +607,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     return true;
   }
 
-  // gọi định kỳ: kết thúc phiên im lặng quá lâu
+  // gọi định kỳ và lúc khởi động: kết thúc phiên im lặng quá lâu (kể cả quá hạn trong lúc máy chủ tắt), báo cho hai bên
   async function expireRelays() {
     const done = new Set();
     for (const r of relays.values()) {
@@ -708,6 +754,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       LS: [(a) => a.length > 0 && a.length <= 5, (c, a) => cmdLS(c, a)],
       LSDOI: [(a) => a.length === 1, (c, a) => cmdLSDOI(c, a)],
       TKQR: [none, (c) => cmdTKQR(c)],
+      DONGBO: [none, (c) => cmdDONGBO(c)],
       NHAN: [(a, c) => a.length >= 2 && (/^#?\d+$/.test(a[0]) || !!splitTarget(chatScope(c.member), a)), (c, a) => cmdNHAN(c, a)],
       VAO: [(a, c) => memberNo(a) || (a.length > 0 && a.length <= 5 && findPeople(chatScope(c.member), a).length > 0), (c, a) => cmdVAO(c, a)],
       RA: [none, (c) => cmdRA(c)],
@@ -846,7 +893,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   function seedDemo(channel = "sim") {
     store.reset();
     pending.clear();
-    relays.clear();
+    loadRelays();
     chatlog?.clear();
     invites?.clear();
     const iso =(h) => new Date(now() + h * 3600 * 1000).toISOString();
@@ -870,17 +917,34 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     }
     db().seq.team = TEAMS.length;
 
-    seedCart(store);
-    const mk = (unitCode, uid, customerName, customerPhone, status, extra = {}) => {
+    let fromWeb = false;
+    if (catalog) {
+      try {
+        booking.applyCatalog(catalog.read());
+        fromWeb = db().units.some((u) => u.status === "available");
+      } catch (e) {
+        logger.error("[webapp] không đọc được, dùng giỏ hàng mẫu:", e.message);
+      }
+    }
+    if (!fromWeb) seedCart(store);
+    // giỏ hàng web app: booking mẫu đặt lên các căn còn trống theo thứ tự
+    const freeCodes = db().units.filter((u) => u.status === "available").map((u) => u.code);
+    // mỗi booking một căn khác nhau; giỏ hàng ít căn quá thì bớt booking mẫu
+    const pick = (code, i) => (!fromWeb ? code : freeCodes[freeCodes.length >= 21 ? i * 3 : i]);
+    let seq = 0;
+    const mk = (sampleCode, uid, customerName, customerPhone, status, extra = {}) => {
+      const unitCode = pick(sampleCode, seq++);
+      if (!unitCode) return null;
       const m = store.member(`${channel}:${uid}`);
       const u = store.unit(unitCode);
+      const p = db().projects.find((x) => x.id === u.projectId) || {};
       const b = {
-        id: `BK${store.next("booking")}`, unitCode, ctvKey: m.key, teamId: m.teamId, customerName, customerPhone,
-        price: u.price, rate: 1.5, deposit: 100_000_000, status, holdExpiresAt: iso(20), depositReported: false, warned: false,
+        id: `BK${store.next("booking")}`, unitCode: u.code, ctvKey: m.key, teamId: m.teamId, customerName, customerPhone,
+        price: u.price, rate: p.commissionRate ?? 1.5, deposit: p.deposit ?? 100_000_000, status, holdExpiresAt: iso(20), depositReported: false, warned: false,
         createdAt: iso(-4), updatedAt: iso(-4), ...extra,
       };
       db().bookings.push(b);
-      booking.syncUnit(unitCode);
+      booking.syncUnit(u.code);
       return b;
     };
     mk("A03", "ctv1", "Trần Văn Tâm", "0912000001", "holding");
@@ -890,9 +954,9 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const sold1 = mk("C02", "ctv8", "Vũ Minh Khang", "0912000005", "sold", { soldAt: iso(-24 * 5) });
     const sold2 = mk("A10", "ctv11", "Mai Anh Tuấn", "0912000006", "sold", { soldAt: iso(-24 * 20) });
     mk("C11", "ctv12", "Hồ Văn Lực", "0912000007", "cancelled");
-    for (const [b, st] of [[sold1, "pending"], [sold2, "paid"]]) {
+    for (const [b, st] of [[sold1, "pending"], [sold2, "paid"]].filter(([b]) => b)) {
       db().commissions.push({
-        bookingId: b.id, ctvKey: b.ctvKey, amount: Math.round((b.price * 1.5) / 100), rate: 1.5, status: st,
+        bookingId: b.id, ctvKey: b.ctvKey, amount: Math.round((b.price * b.rate) / 100), rate: b.rate, status: st,
         paidAt: st === "paid" ? iso(-24 * 3) : null, createdAt: b.soldAt,
       });
     }
@@ -909,5 +973,5 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     return { ok: true, tx };
   }
 
-  return { handle, remindOpenQuestions, expireHolds: booking.expireHolds, expireRelays, seedDemo, bankMessage, adapters };
+  return { handle, remindOpenQuestions, expireHolds: booking.expireHolds, expireRelays, syncCatalog, seedDemo, bankMessage, adapters };
 }

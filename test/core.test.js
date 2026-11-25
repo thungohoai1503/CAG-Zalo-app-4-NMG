@@ -806,3 +806,127 @@ test("câu thường có chữ 'vào', 'nhắn' của đội trưởng vẫn chu
   await say("dt1", "VAO 999");
   assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
 });
+
+test("phiên VAO còn sau khi khởi động lại; quá hạn trong lúc tắt máy thì báo cả hai bên", async () => {
+  const nowRef = { t: Date.now() };
+  const { store, core, say, last, inbox } = setup(nowRef);
+  core.seedDemo("t");
+  const bich = store.member("t:ctv4");
+  await say("dt1", `VAO ${bich.no}`);
+  assert.equal(store.db.relays.length, 1);
+
+  // "khởi động lại": tạo lõi mới từ cùng file dữ liệu
+  const store2 = new Store(store.file);
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core2 = createCore({ store: store2, ai, adapters, now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  const say2 = (userId, text) => core2.handle({ channel: "t", userId, displayName: userId, text, reply: (x) => adapters.t.sendUser(userId, x) });
+  await say2("ctv4", "dạ em nghe chị");
+  assert.match(last("dt1"), /💬 Võ Thị Bích \(#\d+\): dạ em nghe chị/);
+  await say2("dt1", "mai em qua văn phòng nhé");
+  assert.match(last("ctv4"), /💬 Đội trưởng Trần Thị Lan: mai em qua văn phòng nhé/);
+
+  // tắt máy quá 30 phút rồi bật lại
+  nowRef.t += 45 * 60000;
+  const core3 = createCore({ store: new Store(store.file), ai, adapters, now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  await core3.expireRelays();
+  assert.match(last("ctv4"), /tự kết thúc\. Trợ lý AI tiếp tục/);
+  assert.match(last("dt1"), /tự kết thúc vì im lặng quá 30 phút/);
+  assert.equal(new Store(store.file).db.relays.length, 0);
+});
+
+// ---------- đồng bộ giỏ hàng từ web app (file SQLite giả, cùng cấu trúc web app) ----------
+import { DatabaseSync } from "node:sqlite";
+import { readWebapp } from "../src/webapp-sync.js";
+
+function fakeWebapp(dir) {
+  const file = path.join(dir, "webapp.db");
+  const d = new DatabaseSync(file);
+  d.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, location TEXT, developer TEXT, description TEXT,
+            commission_rate REAL, hold_hours INTEGER, default_deposit INTEGER, status TEXT, bank_name TEXT, bank_account TEXT, bank_holder TEXT);
+          CREATE TABLE units (id INTEGER PRIMARY KEY, project_id INTEGER, code TEXT, block TEXT, kind TEXT, area REAL, direction TEXT, price INTEGER, status TEXT, note TEXT);
+          INSERT INTO projects VALUES (1,'Khu An Phú','Thủ Đức','CĐT A','Đất nền',2.5,24,50000000,'open','VCB','0011223344','CTY A');
+          INSERT INTO projects VALUES (2,'Riverside','Quận 7','CĐT B','',2,48,30000000,'open',NULL,NULL,NULL);
+          INSERT INTO projects VALUES (3,'Dự án đã đóng','','','',2,24,1,'closed',NULL,NULL,NULL);
+          INSERT INTO units (project_id,code,block,kind,area,direction,price,status) VALUES
+            (1,'A-01','Khu A','Đất nền',80,'Nam',2510000000,'available'),
+            (1,'A-02','Khu A','Đất nền',91,'Đông',2710000000,'held'),
+            (1,'B-01','Khu B','Đất nền',100,'Tây',3000000000,'available'),
+            (2,'T1-501','Tháp T1','Căn hộ 2PN',70,'Bắc',2300000000,'available'),
+            (2,'T1-502','Tháp T1','Căn hộ 3PN',95,'Nam',3200000000,'sold'),
+            (3,'X-01','Khu X','Đất nền',90,'Nam',1,'available');`);
+  d.close();
+  return file;
+}
+
+test("đồng bộ web app: chỉ đọc, nhiều dự án, mã căn A-01 / A01, căn web đã giữ thì không giữ được", async () => {
+  const s = setup();
+  const file = fakeWebapp(s.dir);
+  const before = fs.readFileSync(file);
+  const data = readWebapp(file);
+  assert.deepEqual(data.projects.map((p) => p.id), ["W1", "W2"]); // dự án đóng bỏ qua
+  assert.equal(data.units.length, 5);
+  assert.ok(before.equals(fs.readFileSync(file)), "không được ghi vào DB web app");
+
+  const inbox = {};
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, catalog: { read: () => readWebapp(file) }, logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  core.seedDemo("t"); // có web app -> giỏ hàng web app, booking mẫu đặt lên căn còn trống
+  assert.ok(s.store.db.units.every((u) => u.projectId.startsWith("W")));
+
+  await say("ctv1", "GIO");
+  assert.match(last("ctv1"), /Giỏ hàng 2 dự án:[\s\S]*Khu An Phú: còn \d\/3[\s\S]*GIO A, GIO B[\s\S]*Riverside[\s\S]*GIO T1/);
+  await say("ctv1", "GIO T1");
+  assert.match(last("ctv1"), /Giỏ hàng Riverside – block T1/);
+  await say("ctv1", "CAN a01");
+  assert.match(last("ctv1"), /Căn A-01 – Khu A · Khu An Phú/);
+  await say("ctv1", "GIU A02 Khách Y 0933000222");
+  assert.match(last("ctv1"), /Căn A-02 hiện đang giữ, không giữ được/);
+  await say("ctv1", "CAN T1-502");
+  assert.match(last("ctv1"), /Trạng thái: đã bán/);
+});
+
+test("đồng bộ web app: giữ căn trên Zalo không bị ghi đè; web app giữ trùng thì báo admin + đội trưởng một lần", async () => {
+  const s = setup();
+  const file = fakeWebapp(s.dir);
+  const inbox = {};
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, catalog: { read: () => readWebapp(file) }, logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  core.seedDemo("t");
+  s.store.db.bookings = s.store.db.bookings.filter((b) => !["B-01", "T1-501"].includes(b.unitCode));
+  for (const u of s.store.db.units) if (["B-01", "T1-501"].includes(u.code)) u.status = "available";
+
+  await say("ctv1", "GIU B01 Lê Văn Khách 0933000333");
+  assert.match(last("ctv1"), /Đã giữ căn B-01[\s\S]*tài khoản VCB 0011223344 – CTY A/);
+  const bk = last("ctv1").match(/BK\d+/)[0];
+  let r = await core.syncCatalog();
+  assert.equal(s.store.unit("B-01").status, "held", "căn đang giữ trên Zalo không bị đồng bộ ghi đè");
+  assert.equal(r.conflicts.length, 0);
+
+  // web app cũng giữ B-01 (2 hệ thống chưa ghi chung) -> báo admin + đội trưởng
+  const d = new DatabaseSync(file);
+  d.exec("UPDATE units SET status='deposited' WHERE code='B-01'; DELETE FROM units WHERE code='A-01';");
+  d.close();
+  r = await core.syncCatalog();
+  assert.equal(r.conflicts.length, 1);
+  assert.match(last("admin"), new RegExp(`⚠️ Căn B-01: web app đang ghi "đã cọc", trong khi trên Zalo có ${bk}`));
+  assert.match(last("dt1"), /⚠️ Căn B-01/);
+  r = await core.syncCatalog();
+  assert.equal(r.conflicts.length, 0, "không báo lặp");
+  await say("admin", "DONGBO");
+  assert.match(last("admin"), /Đã đồng bộ từ web app: 2 dự án, 4 căn/);
+});
+
+test("không bật đồng bộ: DONGBO báo cách bật, giỏ hàng mẫu như cũ", async () => {
+  const { core, say, last, store } = setup();
+  core.seedDemo("t");
+  await say("admin", "DONGBO");
+  assert.match(last("admin"), /Chưa bật đồng bộ web app/);
+  assert.equal(store.unit("A03").status, "held");
+});

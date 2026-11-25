@@ -30,7 +30,7 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 | Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `BAI`) · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
 | Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · `NHAN <số> <nội dung>` · `VAO <số>` / `RA` · các lệnh giỏ hàng như CTV |
-| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` · `NHAN` · `VAO` / `RA` |
+| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` · `NHAN` · `VAO` / `RA` · `DONGBO` |
 
 Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
 
@@ -64,7 +64,7 @@ Zalo chỉ có chat 1-1 giữa CTV và bot, nên bot đứng giữa chuyển tin
 
 - `NHAN <số hoặc tên CTV> <nội dung>` (ví dụ `NHAN Bích mai họp 3h`): gửi một tin cho CTV ("💬 Đội trưởng Lan: …"). CTV nhắn tiếp thì AI vẫn trả lời như thường.
 - `VAO <số hoặc tên CTV>`: vào thẳng cuộc trò chuyện. **AI tạm dừng** với CTV đó; tin CTV gửi chuyển ngay cho đội trưởng, tin đội trưởng gõ chuyển cho CTV. Hai bên được báo khi bắt đầu và kết thúc.
-- `RA`: kết thúc, AI trả lời tiếp. Im lặng quá `RELAY_IDLE_MIN` phút (mặc định 30) thì tự kết thúc. Khởi động lại máy chủ cũng kết thúc mọi phiên.
+- `RA`: kết thúc, AI trả lời tiếp. Im lặng quá `RELAY_IDLE_MIN` phút (mặc định 30) thì tự kết thúc, hai bên đều được báo. Phiên được lưu trong `data/db.json`, nên khởi động lại máy chủ vẫn tiếp tục; phiên quá hạn trong lúc máy chủ tắt thì vừa chạy lại là báo kết thúc cho hai bên.
 - Trong phiên, muốn dùng lệnh thì thêm dấu `/`, ví dụ `/BKDOI`. Chỉ riêng `RA` không cần dấu `/`. CTV gõ "ra" là tin bình thường gửi đội trưởng.
 - Tên gõ có dấu hay không dấu đều được, SĐT có dấu cách cũng được. Trùng tên thì bot liệt kê kèm số để chọn. `VAO` / `NHAN` kèm tên chỉ chạy khi tìm thấy người trong đội, nên câu thường như "vào lúc nào thì hết hạn giữ chỗ?" vẫn chuyển cho AI.
 - Câu hỏi AI chuyển lên có sẵn gợi ý `VAO <số>` để trao đổi qua lại thay vì chỉ `TL` một câu.
@@ -140,6 +140,23 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 - SMS có thể bị giả tên ngân hàng bằng trạm phát sóng giả. Nên ưu tiên lấy thông báo từ app ngân hàng, hoặc dùng dịch vụ webhook ngân hàng chính thức.
 - Giữ kín `BANK_TOKEN`: ai có khoá này là gửi được tin giả.
 - Nút "Gửi tin ngân hàng" trên trang giả lập tự tắt khi bật Zalo thật (`ZALO_ENABLED=1`).
+
+## Giỏ hàng lấy từ web app booking
+
+Đặt `WEBAPP_DB` trong `.env` là đường dẫn tới file dữ liệu của web app, ví dụ `WEBAPP_DB=../Web app booking/data/app.db`. Trợ lý sẽ:
+
+- Đọc dự án đang mở (tên, vị trí, chủ đầu tư, % hoa hồng, giờ giữ tạm, tiền cọc, tài khoản nhận cọc nếu có) và toàn bộ căn (mã, block, loại, diện tích, hướng, giá, trạng thái). Bỏ qua dự án đã đóng.
+- Đọc lại mỗi `WEBAPP_SYNC_MIN` phút (mặc định 5). Admin gõ `DONGBO` để lấy ngay.
+- **Chỉ đọc**: mở file ở chế độ read-only, không bao giờ ghi vào web app.
+- Mã căn gõ có hay không có gạch đều được: `CAN A01` = `CAN A-01`. `GIO` tóm tắt từng dự án, `GIO A` / `GIO T1` lọc theo block ("Khu A", "Tháp T1").
+- Hoa hồng, giữ tạm, tiền cọc của từng dự án lấy theo web app. AI được dặn coi đây là số chính thức, ưu tiên hơn tài liệu trong `knowledge/`.
+- Để trống `WEBAPP_DB` thì dùng giỏ hàng mẫu như trước.
+
+**Lưu ý quan trọng: hai bên chưa ghi chung một chỗ.** Căn giữ, cọc hoặc bán trên web app thì vài phút sau bên Zalo thấy và không cho giữ nữa. Nhưng căn giữ qua Zalo thì **web app không biết**, vì trợ lý không ghi sang. Để giảm rủi ro bán trùng:
+
+- Căn đang có booking trên Zalo không bị dữ liệu web app ghi đè. Nếu web app cũng giữ, cọc, bán hoặc khoá đúng căn đó, admin và đội trưởng của CTV nhận cảnh báo "⚠️ Căn … web app đang ghi …" (mỗi trường hợp báo một lần).
+- Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
+- Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
 
 ## Kiến thức cho AI
 

@@ -152,7 +152,7 @@ export function createAI({ knowledgeDir, mode, model = "claude-opus-5-5", logger
     }
     // đặt chỗ bằng câu tự nhiên (chỉ nhận dạng câu đủ thông tin, câu hỏi cách làm vẫn tra tài liệu)
     if (input.allowActions) {
-      const g = input.text.match(/gi[uữ]\s+(?:căn\s+)?([A-Za-z]\d{1,3})\s+(?:cho\s+)?(?:khách\s+)?(.+?)\s*((?:\+?84|0)[\d .]{8,13}\d)/i);
+      const g = input.text.match(/gi[uữ]\s+(?:căn\s+)?([A-Za-z][A-Za-z0-9-]{0,8}\d)\s+(?:cho\s+)?(?:khách\s+)?(.+?)\s*((?:\+?84|0)[\d .]{8,13}\d)/i);
       if (g) return { text: "", action: toAction("giu_can", { ma_can: g[1], ten_khach: g[2], sdt_khach: g[3] }) };
       const bk = input.text.match(/\bBK\s?(\d+)\b/i);
       const t = normalize(input.text);
