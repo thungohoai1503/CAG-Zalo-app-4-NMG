@@ -1,3 +1,4 @@
+import zlib from "node:zlib";
 // Link mời + mã QR của từng đội, giống web app booking (#/register/<mã đội>).
 //
 // QR của tài khoản Zalo cá nhân không mang được mã đội, nên QR của đội mở trang /moi/<mã> trên máy chủ:
@@ -88,6 +89,44 @@ export function createInvites({ file, store, now = () => Date.now(), logger = co
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// PNG đen trắng, tự mã hoá (zlib có sẵn trong Node): mỗi ô QR = scale điểm ảnh, viền margin ô
+export function qrPng(text, scale = 10, margin = 4) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  const size = (n + margin * 2) * scale;
+  const raw = Buffer.alloc((size + 1) * size, 255); // mỗi dòng: 1 byte bộ lọc + size byte xám
+  for (let y = 0; y < size; y++) {
+    raw[y * (size + 1)] = 0;
+    const r = Math.floor(y / scale) - margin;
+    for (let x = 0; x < size; x++) {
+      const c = Math.floor(x / scale) - margin;
+      if (r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c)) raw[y * (size + 1) + 1 + x] = 0;
+    }
+  }
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; // 8 bit
+  ihdr[9] = 0; // xám
+  const data = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return { data, width: size, height: size };
+}
+
 function qrGif(text) {
   const qr = qrcode(0, "M");
   qr.addData(text);
@@ -166,6 +205,11 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
   });
 
   // ảnh QR (GIF) của link mời, để đội trưởng lưu và gửi qua Zalo / in ra
+  app.get("/moi/:code/qr.png", (req, res) => {
+    const team = invites.findTeam(req.params.code);
+    if (!team) return res.status(404).end();
+    res.type("png").set("Cache-Control", "public, max-age=3600").send(qrPng(`${base(req)}/moi/${team.code}`).data);
+  });
   app.get("/moi/:code/qr.gif", (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return res.status(404).end();

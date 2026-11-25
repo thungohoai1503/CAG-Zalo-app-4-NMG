@@ -71,17 +71,29 @@ Zalo chỉ có chat 1-1 giữa CTV và bot, nên bot đứng giữa chuyển tin
 - Đội trưởng chỉ `NHAN` / `VAO` được CTV đội mình. Admin được cả CTV lẫn đội trưởng. Mỗi người chỉ ở một phiên một lúc; CTV đang trả lời CÓ / KHÔNG cho đề xuất của AI thì phải chờ xác nhận xong.
 - Lời đội trưởng được ghi vào trí nhớ AI của CTV, nên sau `RA` AI biết đội trưởng đã dặn gì. Mọi tin đều có trong `LS`.
 
-## Bài kiểm tra cơ bản khi vào đội (giống web app)
+## Đăng ký và 3 hạng CTV (giống web app)
 
-Cùng luật với web app booking: CTV đăng ký xong làm **bài kiểm tra cơ bản 10 câu** ngay trong chat, **đúng từ 9 câu là tự vào đội**, hạng **Connector**.
+CTV gửi `ĐK <mã đội> <họ tên> <SĐT>` (hoặc quét QR) là **vào đội ngay**, chưa có hạng: hỏi trợ lý mọi thứ được, xem `GIỎ`, `CĂN` được, chưa giữ chỗ được. Lên hạng theo đúng luật web app:
 
-- Bot hỏi từng câu, CTV trả lời A, B, C hoặc D. Gõ `DUNG` để tạm dừng, `BAI` để làm tiếp.
-- 10 câu được bốc ngẫu nhiên, đáp án xáo thứ tự mỗi lượt. Chấm xong chỉ báo số câu đúng, không lộ đáp án. Trượt thì gõ `BAI` để làm lại đúng 10 câu đó.
-- Trong lúc chưa vào đội, CTV không dùng được AI, nên không hỏi AI để "nhắc bài" được.
-- Đội trưởng được báo khi CTV đăng ký, khi trượt lần đầu và khi qua bài. `CHO` hiện tiến độ từng người (đang làm câu mấy, đã làm mấy lần, cao nhất bao nhiêu). Như web app, `DUYET` không kích hoạt được CTV chưa qua bài; muốn loại thì `TUCHOI`.
-- **Ngân hàng câu hỏi dùng chung với web app**: chạy `npm run import-quiz` để chép câu hỏi từ `../Web app booking/data/app.db` sang `data/quiz.json`. Lệnh này chỉ đọc CSDL web app, không sửa gì. Sửa câu hỏi trên web app xong thì chạy lại lệnh, bot nhận ngay không cần khởi động lại.
-- Chưa có đủ 10 câu cơ bản thì bài kiểm tra tự tắt, CTV mới chờ đội trưởng `DUYET` như cũ.
-- Hạng Partner và Elite (bài cao cấp, chuyên sâu kèm ảnh training, ảnh bài viết) chưa làm: cần bot nhận được ảnh qua Zalo.
+| Hạng | Điều kiện |
+|---|---|
+| Connector | Bài cơ bản 10 câu, đúng từ 9 |
+| Partner | Connector + bài cao cấp (đúng từ 9/10) + ảnh tham gia training được đội trưởng duyệt |
+| Elite | Partner + bài chuyên sâu (đúng từ 9/10) + 4 bài viết được đội trưởng duyệt trong tháng |
+
+- `BÀI`: làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot hỏi từng câu, CTV trả lời A, B, C hoặc D, bot ghi nhận rồi ra câu mới. `DỪNG` để tạm dừng, `LÀM TIẾP` để làm tiếp. Đang làm dở vẫn hỏi AI được. 10 câu bốc ngẫu nhiên, đáp án xáo thứ tự; chấm xong chỉ báo số câu đúng; trượt thì làm lại đúng 10 câu đó.
+- `NÂNG HẠNG` (hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
+- **Ảnh**: CTV gửi ảnh vào khung chat. Connector gửi là ảnh training, Partner trở lên gửi là ảnh bài viết (ghi "training" / "bài viết" kèm ảnh để chọn rõ). Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho đội trưởng kèm mã (A1, A2…).
+- Đội trưởng: `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Đủ điều kiện là tự lên hạng, CTV và đội trưởng đều được báo.
+- **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; đội trưởng duyệt muộn đủ bài tháng đó thì tự trả lại Elite.
+- `CHỜ` của đội trưởng: CTV chưa lên Connector và tiến độ làm bài. `TỪ CHỐI <số>`: mời CTV rời đội. Admin `DUYỆT <số/tên>`: cho lên Connector không cần bài.
+- **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Chưa đủ 10 câu cơ bản thì đăng ký xong là Connector luôn.
+- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (chép từ web app 25/11/2026; web app đổi thì sửa file này).
+- Hạng trên bot và trên web app **chưa đồng bộ** với nhau.
+
+## Lệnh có dấu
+
+Gõ có dấu hay không dấu đều được (`giữ` = `GIU`, `từ chối 7` = `TUCHOI 7`). Tin bot gửi ghi lệnh có dấu (`GIỮ`, `CỌC`, `BÀI`, `NHẮN`, `VÀO`…). Tên người, mã căn và chữ do người gõ không bị đổi.
 
 ## Link mời và mã QR của từng đội (giống web app)
 
@@ -166,10 +178,15 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 
 > Dùng thư viện không chính thức `zca-js`, **trái điều khoản Zalo, tài khoản có thể bị khoá**. Dùng SIM riêng, quy mô nhỏ.
 
-1. `npm install zca-js`
-2. Trong `.env`: `ZALO_ENABLED=1`, đổi `ADMIN_CODE`
-3. `npm start`, mở `data/zalo-qr.png`, quét bằng Zalo của tài khoản AI
+1. `npm install zca-js@2.2.0`
+2. Trong `.env`: `ZALO_ENABLED=1`, đổi `ADMIN_CODE`, đặt `ZALO_BOT_PHONE`
+3. `npm start` (PowerShell chặn npm thì chạy `node --env-file-if-exists=.env src/index.js`), mở http://localhost:3300/zalo, quét mã QR bằng Zalo của tài khoản trợ lý. Phiên đăng nhập được lưu, lần sau không phải quét.
 4. Từ Zalo của bạn, nhắn cho tài khoản AI: `ADMIN <mã admin>` rồi `MOI` để lấy mã mời đội trưởng
+
+- **Tự nối lại**: mất kết nối thì bot tự đăng nhập lại, chờ tăng dần 15 giây → tối đa 10 phút (số bot bị mở ở Zalo Web / Zalo PC thì chờ ít nhất 2 phút). Tin chưa gửi được giữ lại gửi sau. Phiên hỏng hẳn thì /zalo hiện mã QR mới. **Đừng mở số trợ lý trên Zalo Web / Zalo PC.**
+- Xưng hô "anh" / "chị" theo giới tính trong hồ sơ Zalo; CTV tự đổi bằng `XƯNG ANH` / `XƯNG CHỊ`.
+- Đội trưởng gõ `QR` nhận ảnh mã QR mời CTV ngay trong Zalo.
+- Người lạ (chưa đăng ký) nhắn liên tục chỉ nhận lời chào 1 lần / 6 giờ, tránh 2 bot trả lời nhau thành vòng lặp.
 
 Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` / `AI ơi`, hoặc khi được tag. Trong nhóm chỉ dùng được câu hỏi chung, `GIO`, `CAN`; các lệnh có dữ liệu riêng (SĐT khách, hoa hồng, danh sách đội) phải nhắn riêng.
 

@@ -40,6 +40,8 @@
   .m.in { align-self: flex-end; background: var(--bubble-in); color: #fff; border-bottom-right-radius: 4px; }
   .m.out { align-self: flex-start; background: var(--bubble-out); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .chat form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+  .chat form .att { display: flex; align-items: center; justify-content: center; min-width: 36px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; }
+  .m img.mimg { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; background: #fff; }
   .chat input { flex: 1; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
   .hint { font-size: 12px; color: var(--muted); }
   .who { font: inherit; border: 0; background: none; padding: 1px 0; color: var(--accent); cursor: pointer; text-align: left; }
@@ -119,10 +121,22 @@ function addPane(p) {
   el.className = "chat";
   el.innerHTML = `<div class="top"><span class="n">${esc(p.name)}</span><span class="r"></span><button class="x" aria-label="Đóng khung ${esc(p.name)}" title="Đóng">×</button></div>
     <div class="msgs" aria-live="polite"></div>
-    <form><input aria-label="Tin nhắn của ${esc(p.name)}" placeholder="Nhắn với tư cách ${esc(p.name)}…" autocomplete="off"><button class="primary">Gửi</button></form>`;
+    <form><label class="att" title="Gửi ảnh" aria-label="Gửi ảnh với tư cách ${esc(p.name)}">📎<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label><input aria-label="Tin nhắn của ${esc(p.name)}" placeholder="Nhắn với tư cách ${esc(p.name)}…" autocomplete="off"><button class="primary">Gửi</button></form>`;
+  // gửi ảnh: chữ đang gõ trong ô làm chú thích kèm ảnh
+  el.querySelector('input[type="file"]').addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    const imageBase64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    const input = el.querySelector('input:not([type="file"])');
+    const text = input.value.trim();
+    input.value = "";
+    await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: p.userId, name: p.name, text, imageBase64 }) });
+    poll();
+  });
   el.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = el.querySelector("input");
+    const input = el.querySelector('input:not([type="file"])');
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
@@ -141,7 +155,14 @@ function appendMsg(userId, m) {
   if (!box) return;
   const d = document.createElement("div");
   d.className = "m " + m.dir;
-  d.textContent = m.text;
+  if (m.img) {
+    const im = document.createElement("img");
+    im.src = m.img;
+    im.alt = "Ảnh";
+    im.className = "mimg";
+    d.appendChild(im);
+  }
+  if (m.text) d.appendChild(document.createTextNode((m.img ? "\n" : "") + m.text));
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
 }
@@ -149,7 +170,7 @@ function openPane(userId) {
   const m = state?.members.find(x => x.userId === userId);
   const el = panes[userId]?.el || addPane({ userId, name: m?.name || userId });
   el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  el.querySelector("input").focus();
+  el.querySelector('input:not([type="file"])').focus();
 }
 
 function renderMsgs(log) {

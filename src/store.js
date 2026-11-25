@@ -21,6 +21,9 @@ const emptyDb = () => ({
   quizAttempts: [],
   // đồng bộ giỏ hàng từ web app: { at, projects, units } và các cảnh báo trùng đã gửi (khoá "BK3:held")
   webSync: null,
+  // ảnh CTV gửi để xét hạng: { id, memberKey, teamId, kind: 'training'|'post', file, note, status: 'pending'|'approved'|'rejected', reviewerKey, reviewNote, createdAt, reviewedAt }
+  proofs: [],
+  eliteCheckedMonth: null,
   syncAlerts: [],
   // phiên VAO đang mở: { staffKey, targetKey, lastAt }
   relays: [],

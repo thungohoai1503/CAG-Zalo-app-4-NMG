@@ -13,6 +13,17 @@ const HOUR = 3600 * 1000;
 export const BK_STATUS = { holding: "đang giữ", deposited: "đã cọc", sold: "đã bán", cancelled: "đã huỷ", expired: "hết hạn" };
 export const UNIT_STATUS = { available: "còn trống", held: "đang giữ", deposited: "đã cọc", sold: "đã bán", locked: "khoá" };
 
+// cách gọi theo giới tính: "anh" / "chị", chưa biết thì "anh/chị"
+export const pronoun = (m) => (m?.gender === "male" ? "anh" : m?.gender === "female" ? "chị" : "anh/chị");
+// "Nguyễn Văn An" -> "anh An" / "chị An" / "anh/chị An"
+export const xung = (m) => (m?.name ? `${pronoun(m)} ${String(m.name).trim().split(/\s+/).at(-1)}` : pronoun(m));
+// đổi "anh/chị" trong tin gửi cho một người thành đúng cách gọi người đó
+export function adaptPronoun(text, m) {
+  const p = pronoun(m);
+  if (p === "anh/chị" || typeof text !== "string") return text;
+  return text.replace(/Anh\/chị/g, p[0].toUpperCase() + p.slice(1)).replace(/anh\/chị/g, p);
+}
+
 export const fmtTy = (v) => (v / 1e9).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " tỷ";
 export const fmtTr = (v) => Math.round(v / 1e6).toLocaleString("vi-VN") + " triệu";
 const fmtTime = (iso) =>
@@ -98,7 +109,7 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
 
   // ---------- lệnh ----------
   async function GIO(ctx, args) {
-    if (!db().units.length) return ctx.reply("Giỏ hàng chưa có căn nào.");
+    if (!db().units.length) return ctx.reply("Dạ giỏ hàng hiện chưa mở căn nào ạ. Có căn mới em báo anh/chị ngay nhé.");
     const block = args[0]?.toUpperCase();
     const projs = projectsWithUnits();
     if (!block && projs.length > 1) {
@@ -107,28 +118,28 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
         const bl = blocksOf(p);
         return `• ${p.name}: còn ${all.filter((u) => u.status === "available").length}/${all.length} căn trống${bl.length ? ` (xem: ${bl.map((b) => "GIO " + b).join(", ")})` : ""}`;
       });
-      return ctx.reply(`Giỏ hàng ${projs.length} dự án:\n${lines.join("\n")}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+      return ctx.reply(`Dạ em gửi ${xung(ctx.member)} giỏ hàng ${projs.length} dự án đang mở bán:\n${lines.join("\n")}\nAnh/chị xem căn nào thì gõ CAN <mã căn>, khách ưng là giữ chỗ luôn: GIU <mã căn> <tên khách> <SĐT khách> nhé.`);
     }
     const free = db().units.filter((u) => u.status === "available" && inBlock(u, block));
     const total = db().units.filter((u) => inBlock(u, block));
     const pName = project(total[0]?.projectId)?.name || "";
     const head = `Giỏ hàng ${pName}${block ? " – block " + block : ""}: còn ${free.length}/${total.length} căn trống.`;
-    if (!free.length) return ctx.reply(head);
+    if (!free.length) return ctx.reply(`${head}\nDạ khu này tạm hết căn trống rồi ạ, anh/chị gõ GIO để xem các khu khác nhé.`);
     const shown = free.slice(0, 15).map(unitLine);
     const bl = [...new Set(total.map((u) => String(u.block || "").split(/\s+/).at(-1)).filter(Boolean))];
     const more = free.length > 15 ? `\n… và ${free.length - 15} căn nữa.${!block && bl.length > 1 ? ` Gõ ${bl.slice(0, 4).map((b) => "GIO " + b).join(" / ")} để lọc theo block.` : ""}` : "";
-    return ctx.reply(`${head}\n${shown.join("\n")}${more}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+    return ctx.reply(`${head}\n${shown.join("\n")}${more}\nAnh/chị xem kỹ căn nào thì gõ CAN <mã căn>, khách ưng là giữ chỗ luôn: GIU <mã căn> <tên khách> <SĐT khách> nhé.`);
   }
 
   async function CAN(ctx, args) {
     const u = store.unit(args[0]);
-    if (!u) return ctx.reply(`Không có căn ${args[0]}. Gõ GIO để xem giỏ hàng.`);
+    if (!u) return ctx.reply(`Dạ em chưa tìm thấy căn ${args[0]} trong giỏ hàng ạ. Anh/chị kiểm tra lại mã giúp em, hoặc gõ GIO để xem các căn đang mở nhé.`);
     const p = project(u.projectId);
     const lines = [`Căn ${u.code} – ${/^(khu|tháp|block|toà|tòa|lô)\b/i.test(u.block) ? u.block : "block " + u.block}${projectsWithUnits().length > 1 && p ? " · " + p.name : ""}`, `${u.kind}, ${u.area}m², hướng ${u.direction}`, `Giá: ${fmtTy(u.price)}`, `Trạng thái: ${UNIT_STATUS[u.status]}`];
     if (u.note) lines.push(`Ghi chú: ${u.note}`);
     if (u.status === "available" && p) {
       lines.push(`Hoa hồng ${p.commissionRate}% ≈ ${fmtTr((u.price * p.commissionRate) / 100)} (trước thuế)`);
-      lines.push(`Giữ chỗ: GIU ${u.code} <tên khách> <SĐT khách>`);
+      lines.push(`Khách ưng thì anh/chị giữ chỗ ngay: GIU ${u.code} <tên khách> <SĐT khách> nhé.`);
     }
     return ctx.reply(lines.join("\n"));
   }
@@ -136,15 +147,15 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
   async function GIU(ctx, args, raw) {
     const m = ctx.member;
     const u = store.unit(args[0]);
-    if (!u) return ctx.reply(`Không có căn ${args[0]}. Gõ GIO để xem giỏ hàng.`);
-    if (u.status !== "available") return ctx.reply(`Căn ${u.code} hiện ${UNIT_STATUS[u.status]}, không giữ được. Gõ GIO để xem căn còn trống.`);
+    if (!u) return ctx.reply(`Dạ em chưa tìm thấy căn ${args[0]} trong giỏ hàng ạ. Anh/chị kiểm tra lại mã giúp em, hoặc gõ GIO để xem các căn đang mở nhé.`);
+    if (u.status !== "available") return ctx.reply(`Dạ tiếc quá, căn ${u.code} hiện ${UNIT_STATUS[u.status]}, không giữ được nữa ạ. Anh/chị gõ GIO để em gợi ý căn còn trống tương tự cho khách nhé.`);
     const rest = raw.split(/\s+/).slice(2).join(" ");
     const phone = (rest.match(PHONE_RE) || [""])[0];
     const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim();
-    if (!name || !phone) return ctx.reply(`Thiếu tên hoặc số điện thoại khách.\nCú pháp: GIU ${u.code} <tên khách> <SĐT khách>`);
+    if (!name || !phone) return ctx.reply(`Dạ anh/chị cho em xin thêm tên và số điện thoại khách để em giữ căn ${u.code} nhé.\nVí dụ: GIU ${u.code} Trần Văn Bình 0901234567`);
     // chính sách: mỗi khách giữ tối đa 2 căn cùng lúc
     const active = db().bookings.filter((b) => b.customerPhone === phone && (b.status === "holding" || b.status === "deposited"));
-    if (active.length >= 2) return ctx.reply(`Khách ${phone} đã giữ ${active.length} căn (${active.map((b) => b.unitCode).join(", ")}). Theo chính sách mỗi khách tối đa 2 căn cùng lúc.`);
+    if (active.length >= 2) return ctx.reply(`Dạ khách ${phone} đang giữ ${active.length} căn rồi ạ (${active.map((b) => b.unitCode).join(", ")}). Theo chính sách mỗi khách giữ tối đa 2 căn cùng lúc, anh/chị huỷ bớt một căn thì em giữ căn mới ngay nhé.`);
     const p = project(u.projectId);
     const b = {
       id: `BK${store.next("booking")}`,
@@ -170,16 +181,16 @@ export function createBooking({ store, sendTo, sendMany, label, activeAdmins, no
       await sendTo(leaderOf(m.teamId), `📌 CTV ${label(m)} giữ căn ${u.code} (${fmtTy(u.price)}) cho khách ${name} – ${phone}. Mã ${b.id}, hết hạn ${fmtTime(b.holdExpiresAt)}.`);
     }
     return ctx.reply(
-      `Đã giữ căn ${u.code} cho khách ${name}. Mã booking ${b.id}.\n` +
-        `Giữ tạm đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ). Khách chuyển cọc ${fmtTr(p.deposit)} vào tài khoản ${bankLine(p) || "công ty"}, nội dung chuyển khoản ghi: ${b.id} ${name}
-Chuyển xong anh/chị báo: COC ${b.id}`
+      `🎉 Dạ em đã giữ căn ${u.code} cho khách ${name} rồi ạ. Mã booking ${b.id}.\n` +
+        `Căn được giữ tạm đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ). Anh/chị nhắc khách chuyển cọc ${fmtTr(p.deposit)} vào tài khoản ${bankLine(p) || "công ty"}, nội dung chuyển khoản ghi: ${b.id} ${name}
+Khách chuyển xong anh/chị báo em: COC ${b.id} là em lo phần xác nhận nhé. Chúc anh/chị chốt nhanh!`
     );
   }
 
   async function BK(ctx) {
     const list = db().bookings.filter((b) => b.ctvKey === ctx.member.key && b.status !== "cancelled").slice(-15);
-    if (!list.length) return ctx.reply("Anh/chị chưa có booking nào. Gõ GIO để xem giỏ hàng.");
-    return ctx.reply("Booking của anh/chị:\n" + list.map((b) => bkLine(b)).join("\n"));
+    if (!list.length) return ctx.reply(`Dạ ${xung(ctx.member)} chưa có booking nào ạ. Anh/chị gõ GIO xem giỏ hàng, có khách quan tâm là em giữ căn giúp ngay nhé.`);
+    return ctx.reply(`Dạ đây là booking của ${xung(ctx.member)} ạ:\n` + list.map((b) => bkLine(b)).join("\n"));
   }
 
   async function BKDOI(ctx) {
@@ -200,9 +211,9 @@ Chuyển xong anh/chị báo: COC ${b.id}`
 
   async function COC(ctx, args) {
     const b = store.booking(args[0]);
-    if (!b || !canTouch(ctx.member, b)) return ctx.reply("Không tìm thấy booking này của anh/chị. Gõ BK để xem.");
-    if (b.status !== "holding") return ctx.reply(`${b.id} hiện ${BK_STATUS[b.status]}, không báo cọc được.`);
-    if (b.depositReported) return ctx.reply(`${b.id} đã báo cọc rồi, đang chờ phòng kinh doanh xác nhận.`);
+    if (!b || !canTouch(ctx.member, b)) return ctx.reply("Dạ em chưa tìm thấy booking này của anh/chị ạ. Anh/chị gõ BK để xem lại mã giúp em nhé.");
+    if (b.status !== "holding") return ctx.reply(`Dạ ${b.id} hiện ${BK_STATUS[b.status]} nên không báo cọc được nữa ạ. Có gì vướng anh/chị nhắn GAP <nội dung> để em chuyển đội trưởng nhé.`);
+    if (b.depositReported) return ctx.reply(`Dạ ${b.id} anh/chị đã báo cọc rồi ạ, phòng kinh doanh đang kiểm tra. Có xác nhận là em báo ngay nhé.`);
     b.depositReported = true;
     b.updatedAt = stamp();
     store.save();
@@ -210,13 +221,13 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     const tx = db().bankTx.find((t) => t.status === "waiting" && t.bookingId === b.id);
     if (tx) {
       await matchTx(b, tx);
-      return ctx.reply(`Đã báo cọc ${b.id}. Tài khoản công ty đã nhận tiền nên em xác nhận cọc luôn.`);
+      return ctx.reply(`🎉 Dạ tiền cọc ${b.id} đã về tài khoản công ty rồi, em xác nhận cọc luôn cho anh/chị ạ. Chúc mừng anh/chị!`);
     }
     const ctv = store.member(b.ctvKey);
     const msg = `💰 ${label(ctv)} báo khách ${b.customerName} đã chuyển cọc ${fmtTr(b.deposit)} cho căn ${b.unitCode} (${b.id}).`;
     await sendMany(activeAdmins(), `${msg}\nKiểm tra tài khoản công ty rồi xác nhận: XNCOC ${b.id}`);
     if (ctx.member.role === "ctv") await sendTo(leaderOf(b.teamId), msg);
-    return ctx.reply(`Đã báo cọc ${b.id}. Phòng kinh doanh xác nhận xong em sẽ báo ngay. Trong lúc chờ, căn vẫn được giữ cho khách.`);
+    return ctx.reply(`Dạ em đã ghi nhận khách chuyển cọc cho ${b.id} ạ. Phòng kinh doanh kiểm tra tài khoản xong em báo anh/chị ngay. Trong lúc chờ, căn vẫn được giữ cho khách nhé.`);
   }
 
   async function XNCOC(ctx, args) {
@@ -321,10 +332,10 @@ Chuyển xong anh/chị báo: COC ${b.id}`
 
   async function HH(ctx) {
     const list = db().commissions.filter((c) => c.ctvKey === ctx.member.key);
-    if (!list.length) return ctx.reply("Anh/chị chưa có hoa hồng nào. Cố lên nhé!");
+    if (!list.length) return ctx.reply(`Dạ ${xung(ctx.member)} chưa có hoa hồng nào ạ. Giao dịch đầu tiên sắp tới rồi, cần hỗ trợ gì anh/chị cứ nhắn em nhé! 💪`);
     const sum = (st) => list.filter((c) => c.status === st).reduce((s, c) => s + c.amount, 0);
     return ctx.reply(
-      "Hoa hồng của anh/chị (trước thuế):\n" +
+      `Dạ hoa hồng của ${xung(ctx.member)} (trước thuế) ạ:\n` +
         list.map((c) => `${c.bookingId} · ${fmtTr(c.amount)} · ${c.status === "paid" ? "đã chi" : "chờ chi"}`).join("\n") +
         `\nĐã chi: ${fmtTr(sum("paid"))} · Chờ chi: ${fmtTr(sum("pending"))}`
     );
@@ -333,15 +344,15 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   async function HUY(ctx, args) {
     const m = ctx.member;
     const b = store.booking(args[0]);
-    if (!b || !canTouch(m, b)) return ctx.reply("Không tìm thấy booking này. Gõ BK để xem.");
-    if (b.status === "deposited" && m.role !== "admin") return ctx.reply(`${b.id} đã cọc, chỉ phòng kinh doanh huỷ được. Nhắn GAP để báo đội trưởng.`);
-    if (b.status !== "holding" && b.status !== "deposited") return ctx.reply(`${b.id} hiện ${BK_STATUS[b.status]}, không huỷ được.`);
+    if (!b || !canTouch(m, b)) return ctx.reply("Dạ em chưa tìm thấy booking này ạ. Anh/chị gõ BK để xem lại mã giúp em nhé.");
+    if (b.status === "deposited" && m.role !== "admin") return ctx.reply(`Dạ ${b.id} khách đã cọc rồi nên phải phòng kinh doanh huỷ ạ. Anh/chị nhắn GAP <lý do> để em báo đội trưởng xử lý giúp nhé.`);
+    if (b.status !== "holding" && b.status !== "deposited") return ctx.reply(`Dạ ${b.id} hiện ${BK_STATUS[b.status]} nên không cần huỷ nữa ạ.`);
     Object.assign(b, { status: "cancelled", updatedAt: stamp() });
     syncUnit(b.unitCode);
     store.save();
     if (b.ctvKey !== m.key) await sendTo(store.member(b.ctvKey), `Booking ${b.id} (căn ${b.unitCode}) đã bị huỷ bởi ${m.name}.`);
     if (m.role === "ctv") await sendTo(leaderOf(b.teamId), `CTV ${label(m)} đã huỷ giữ căn ${b.unitCode} (${b.id}).`);
-    return ctx.reply(`Đã huỷ ${b.id}, căn ${b.unitCode} trở lại giỏ hàng.`);
+    return ctx.reply(`Dạ em đã huỷ ${b.id}, căn ${b.unitCode} trở lại giỏ hàng rồi ạ. Khách cần xem căn khác anh/chị cứ nhắn em nhé.`);
   }
 
   const none = (a) => a.length === 0;
@@ -420,27 +431,27 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   // Chỉ đọc, không đổi dữ liệu. Lệnh thật vẫn chạy qua route() nên mọi kiểm tra được làm lại lúc thực hiện.
   function preview(member, action) {
     const { cmd, args } = action;
-    if (!route(member.role, cmd, args)) return { ok: false, text: "Thao tác này anh/chị không dùng được." };
+    if (!route(member.role, cmd, args)) return { ok: false, text: "Dạ thao tác này em chưa hỗ trợ được cho anh/chị ạ. Anh/chị nhắn GAP <nội dung> để em chuyển đội trưởng nhé." };
     if (cmd === "GIU") {
       const u = store.unit(args[0]);
-      if (!u) return { ok: false, text: `Không có căn ${args[0]}. Gõ GIO để xem giỏ hàng.` };
-      if (u.status !== "available") return { ok: false, text: `Căn ${u.code} hiện ${UNIT_STATUS[u.status]}, không giữ được. Gõ GIO để xem căn còn trống.` };
+      if (!u) return { ok: false, text: `Dạ em chưa tìm thấy căn ${args[0]} trong giỏ hàng ạ. Anh/chị kiểm tra lại mã giúp em, hoặc gõ GIO để xem các căn đang mở nhé.` };
+      if (u.status !== "available") return { ok: false, text: `Dạ tiếc quá, căn ${u.code} hiện ${UNIT_STATUS[u.status]}, không giữ được nữa ạ. Anh/chị gõ GIO để em gợi ý căn còn trống tương tự cho khách nhé.` };
       const rest = args.slice(1).join(" ");
       const phone = (rest.match(PHONE_RE) || [""])[0];
       const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim();
-      if (!name || !phone) return { ok: false, text: "Anh/chị cho em xin đủ tên và số điện thoại khách ạ." };
+      if (!name || !phone) return { ok: false, text: "Dạ anh/chị cho em xin thêm tên và số điện thoại khách để em giữ căn nhé." };
       const p = project(u.projectId);
       return { ok: true, text: `Giữ căn ${unitLine(u)} cho khách ${name} – ${phone}, giữ tạm ${p.holdHours} giờ.` };
     }
     const b = store.booking(args[0]);
-    if (!b || !canTouch(member, b)) return { ok: false, text: "Không tìm thấy booking này của anh/chị. Gõ BK để xem." };
+    if (!b || !canTouch(member, b)) return { ok: false, text: "Dạ em chưa tìm thấy booking này của anh/chị ạ. Anh/chị gõ BK để xem lại mã giúp em nhé." };
     if (cmd === "COC") {
-      if (b.status !== "holding") return { ok: false, text: `${b.id} hiện ${BK_STATUS[b.status]}, không báo cọc được.` };
-      if (b.depositReported) return { ok: false, text: `${b.id} đã báo cọc rồi, đang chờ phòng kinh doanh xác nhận.` };
+      if (b.status !== "holding") return { ok: false, text: `Dạ ${b.id} hiện ${BK_STATUS[b.status]} nên không báo cọc được nữa ạ.` };
+      if (b.depositReported) return { ok: false, text: `Dạ ${b.id} anh/chị đã báo cọc rồi ạ, phòng kinh doanh đang kiểm tra. Có xác nhận là em báo ngay nhé.` };
       return { ok: true, text: `Báo khách ${b.customerName} đã chuyển cọc ${fmtTr(b.deposit)} cho căn ${b.unitCode} (${b.id}).` };
     }
-    if (b.status === "deposited" && member.role !== "admin") return { ok: false, text: `${b.id} đã cọc, chỉ phòng kinh doanh huỷ được.` };
-    if (b.status !== "holding" && b.status !== "deposited") return { ok: false, text: `${b.id} hiện ${BK_STATUS[b.status]}, không huỷ được.` };
+    if (b.status === "deposited" && member.role !== "admin") return { ok: false, text: `Dạ ${b.id} khách đã cọc rồi nên phải phòng kinh doanh huỷ ạ. Anh/chị nhắn GAP <lý do> để em báo đội trưởng nhé.` };
+    if (b.status !== "holding" && b.status !== "deposited") return { ok: false, text: `Dạ ${b.id} hiện ${BK_STATUS[b.status]} nên không cần huỷ nữa ạ.` };
     return { ok: true, text: `Huỷ ${b.id}: căn ${b.unitCode}, khách ${b.customerName}. Căn sẽ trở lại giỏ hàng.` };
   }
 

@@ -28,27 +28,35 @@ const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.js
 // giỏ hàng lấy từ web app booking (chỉ đọc file SQLite của web app). Để trống WEBAPP_DB = dùng giỏ hàng mẫu.
 const webappDb = (env.WEBAPP_DB || "").trim() ? path.resolve(root, env.WEBAPP_DB.trim()) : "";
 const catalog = webappDb ? { read: () => readWebapp(webappDb) } : null;
-const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, catalog, relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
+const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, catalog, proofDir: path.join(root, env.DATA_DIR || "data", "proofs"), relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
-if (!store.db.members.length) core.seedDemo("sim");
+// chạy Zalo thật thì không tự dựng dữ liệu mẫu (bấm "Dựng lại dữ liệu mẫu" trên trang giả lập nếu cần)
+if (!store.db.members.length && env.ZALO_ENABLED !== "1") core.seedDemo("sim");
 const bank = {
   token: env.BANK_TOKEN || "",
   senders: (env.BANK_SENDERS || "").split(",").map((s) => s.trim()).filter(Boolean),
   allowSim: env.ZALO_ENABLED !== "1",
 };
 const publicPort = Number(env.PUBLIC_PORT || 3301);
-startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort } });
+const zaloInfo = env.ZALO_ENABLED === "1" ? { status: { state: "starting", note: "Đang khởi động" }, qrPath: path.join(root, env.DATA_DIR || "data", "zalo-qr.png") } : null;
+startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort }, zalo: zaloInfo });
 // cổng công khai: chỉ trang mời + ảnh QR (đưa ra Internet bằng Cloudflare Tunnel). Không mở cổng PORT ra ngoài.
 startInviteServer({ invites, store, port: publicPort, publicUrl, botPhone: env.ZALO_BOT_PHONE || "" });
 if (!quiz.enabled()) console.log("[quiz] Chưa có đủ 10 câu hỏi cơ bản (npm run import-quiz): CTV mới chờ đội trưởng duyệt như cũ.");
 if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của đội trưởng chưa có link mời.");
 if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin ngân hàng /api/bank đang tắt.");
 
-if (env.ZALO_ENABLED === "1") {
-  const { startZaloPersonal } = await import("./zalo-personal.js");
-  adapters.zalo = await startZaloPersonal({ core, root, env });
+if (zaloInfo) {
+  const { startZaloPersonal, zaloStatus } = await import("./zalo-personal.js");
+  zaloInfo.status = zaloStatus;
+  startZaloPersonal({ core, root, env })
+    .then((a) => (adapters.zalo = a))
+    .catch((e) => {
+      Object.assign(zaloStatus, { state: "closed", note: "Lỗi: " + e.message, at: Date.now() });
+      console.error("[zalo] không nối được:", e.message);
+    });
 }
 
 if (catalog) {
@@ -58,6 +66,9 @@ if (catalog) {
   setInterval(syncNow, Math.max(1, Number(env.WEBAPP_SYNC_MIN || 5)) * 60000);
 } else console.log("[webapp] Chưa đặt WEBAPP_DB: dùng giỏ hàng mẫu.");
 setInterval(() => chatlog.prune(), 6 * 3600 * 1000);
+// xét Elite đầu tháng (chạy mỗi giờ, mỗi tháng chỉ xét một lần)
+core.monthlyEliteCheck().catch(console.error);
+setInterval(() => core.monthlyEliteCheck().catch(console.error), 3600 * 1000);
 setInterval(() => core.expireHolds().catch(console.error), 60000);
 core.expireRelays().catch(console.error); // phiên VAO quá hạn trong lúc máy chủ tắt
 setInterval(() => core.expireRelays().catch(console.error), 60000);

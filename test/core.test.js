@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Store } from "../src/store.js";
-import { createCore } from "../src/core.js";
+import { createCore, accentCommands } from "../src/core.js";
 import { createAI } from "../src/ai.js";
 import { createChatLog } from "../src/chatlog.js";
 import { createInvites, startInviteServer } from "../src/invite.js";
@@ -41,15 +41,13 @@ test("đăng ký: admin -> đội trưởng -> CTV, đúng đội", async () => 
   assert.match(last("ad"), /Lan đã nhận đội/);
 
   await say("c1", `dk ${code} Trần Minh 0901234567`);
-  assert.match(last("c1"), /chờ đội trưởng duyệt/);
-  const no = last("l1").match(/DUYET (\d+)/)[1];
-  await say("c1", "giá bao nhiêu");
-  assert.match(last("c1"), /chờ đội trưởng duyệt/);
-
-  await say("l1", `DUYET ${no}`);
-  assert.match(last("c1"), /Chào mừng Trần Minh/);
+  assert.match(last("c1"), /đăng ký thành công vào "Đội Sao Mai"[\s\S]*hạng Connector/);
+  assert.match(last("l1"), /CTV mới vào đội: Trần Minh – 0901234567[\s\S]*Hạng Connector/);
   const ctv = store.member("t:c1");
   assert.equal(ctv.status, "active");
+  assert.equal(ctv.level, "connector");
+  await say("c1", "giá bao nhiêu");
+  assert.doesNotMatch(last("c1"), /chờ|ĐK <mã đội>/); // hỏi AI được ngay
   assert.equal(ctv.teamId, store.teamOfLeader("t:l1").id);
   assert.equal(ctv.phone, "0901234567");
 });
@@ -58,7 +56,7 @@ test("CTV chỉ đến đúng đội trưởng của mình; đội trưởng kh�
   const { core, say, inbox, last } = setup();
   core.seedDemo("t");
   await say("ctv3", "khách xin chiết khấu thêm 2% ngoài chính sách được không");
-  assert.match(last("ctv3"), /chuyển câu hỏi cho đội trưởng Lê Văn Hùng/);
+  assert.match(last("ctv3"), /chuyển cho đội trưởng Lê Văn Hùng/);
   assert.match(last("dt2"), /\[Q1\] CTV Hoàng Minh Đức/);
   assert.equal(inbox.dt1, undefined, "đội trưởng 1 không được nhận câu hỏi của đội 2");
 
@@ -99,9 +97,9 @@ test("câu đội trưởng đã trả lời được AI dùng lại cho cả đ
 test("người lạ nhận hướng dẫn đăng ký; mã đội sai bị từ chối", async () => {
   const { say, last } = setup();
   await say("x", "xin chào");
-  assert.match(last("x"), /DK <mã đội>/);
+  assert.match(last("x"), /ĐK <mã đội>/);
   await say("x", "DK D9-999 Ai Đó 0909000000");
-  assert.match(last("x"), /Không tìm thấy mã đội/);
+  assert.match(last("x"), /chưa tìm thấy mã đội/);
 });
 
 test("dữ liệu thử: 4 đội, CTV 1 ở đội 1, CTV 2 và 3 ở đội 2, có giỏ hàng", () => {
@@ -124,21 +122,21 @@ test("giữ chỗ -> báo cọc -> xác nhận cọc -> chốt bán -> chi hoa h
   await say("ctv1", "GIO B");
   assert.match(last("ctv1"), /block B: còn \d+\/12/);
   await say("ctv1", "GIU A03 Khách X 0933000111");
-  assert.match(last("ctv1"), /Căn A03 hiện đang giữ, không giữ được/);
+  assert.match(last("ctv1"), /căn A03 hiện đang giữ, không giữ được/);
   await say("ctv1", "GIU B02 Nguyễn Khách 0933000111");
   const bk = last("ctv1").match(/BK\d+/)[0];
   assert.match(last("dt1"), new RegExp(`giữ căn B02.*${bk}`));
   assert.equal(store.unit("B02").status, "held");
 
   await say("ctv2", `COC ${bk}`);
-  assert.match(last("ctv2"), /Không tìm thấy booking/, "CTV khác đội không đụng được booking");
+  assert.match(last("ctv2"), /chưa tìm thấy booking/, "CTV khác đội không đụng được booking");
   await say("ctv1", `COC ${bk}`);
   assert.match(last("admin"), new RegExp(`XNCOC ${bk}`));
   await say("admin", `XNCOC ${bk}`);
   assert.match(last("ctv1"), /Đã xác nhận cọc/);
   assert.equal(store.unit("B02").status, "deposited");
   await say("ctv1", `HUY ${bk}`);
-  assert.match(last("ctv1"), /chỉ phòng kinh doanh huỷ được/);
+  assert.match(last("ctv1"), /phải phòng kinh doanh huỷ/);
   await say("admin", `BAN ${bk}`);
   assert.match(last("ctv1"), /Hoa hồng 1.5% = [\d.]+ triệu/);
   await say("ctv1", "HH");
@@ -177,7 +175,7 @@ test("câu tự nhiên trùng chữ đầu với lệnh vẫn được chuyển 
   await say("ctv1", "căn góc block B giá bao nhiêu");
   assert.doesNotMatch(last("ctv1"), /^Không có căn/);
   await say("ctv1", "cọc giữ chỗ bao nhiêu tiền");
-  assert.doesNotMatch(last("ctv1"), /Không tìm thấy booking/);
+  assert.doesNotMatch(last("ctv1"), /chưa tìm thấy booking/);
   await say("admin", "mới có ai đăng ký không");
   assert.doesNotMatch(last("admin"), /Mã mời/);
   assert.equal(store.db.invites.length, 0);
@@ -201,13 +199,13 @@ test("đặt chỗ bằng câu tự nhiên: AI đề xuất, chỉ thực hiện
   core.seedDemo("t");
   // câu hỏi cách làm: không đề xuất gì
   await say("ctv1", "tôi muốn giữ căn B04 cho khách thì làm sao");
-  assert.doesNotMatch(last("ctv1"), /Em xác nhận lại/);
+  assert.doesNotMatch(last("ctv1"), /em xác nhận lại/);
 
   await say("ctv1", "giữ căn B04 cho khách Nguyễn Văn Khách 0909 123 456");
-  assert.match(last("ctv1"), /Em xác nhận lại:\nGiữ căn B04 .* cho khách Nguyễn Văn Khách – 0909123456/);
+  assert.match(last("ctv1"), /em xác nhận lại với anh\/chị nhé:\nGiữ căn B04 .* cho khách Nguyễn Văn Khách – 0909123456/);
   assert.equal(store.unit("B04").status, "available", "chưa xác nhận thì chưa giữ");
   await say("ctv1", "Có");
-  assert.match(last("ctv1"), /Đã giữ căn B04 cho khách Nguyễn Văn Khách\. Mã booking (BK\d+)/);
+  assert.match(last("ctv1"), /đã giữ căn B04 cho khách Nguyễn Văn Khách rồi ạ\. Mã booking (BK\d+)/);
   const bk = last("ctv1").match(/BK\d+/)[0];
   assert.equal(store.unit("B04").status, "held");
   assert.match(last("dt1"), /giữ căn B04/, "đội trưởng vẫn nhận thông báo như khi gõ lệnh");
@@ -216,7 +214,7 @@ test("đặt chỗ bằng câu tự nhiên: AI đề xuất, chỉ thực hiện
   await say("ctv1", `khách chuyển cọc ${bk} rồi em`);
   assert.match(last("ctv1"), /Báo khách Nguyễn Văn Khách đã chuyển cọc/);
   await say("ctv1", "không");
-  assert.match(last("ctv1"), /chưa thực hiện/);
+  assert.match(last("ctv1"), /em chưa làm gì cả/);
   assert.equal(store.booking(bk).depositReported, false);
 
   // đề xuất bị bỏ khi nhắn chuyện khác; "ok" sau đó không chạy nhầm
@@ -228,13 +226,13 @@ test("đặt chỗ bằng câu tự nhiên: AI đề xuất, chỉ thực hiện
 
   // căn không trống thì báo luôn, không hỏi xác nhận
   await say("ctv1", "giữ A03 cho khách Lê B 0911222333");
-  assert.match(last("ctv1"), /Căn A03 hiện đang giữ/);
+  assert.match(last("ctv1"), /căn A03 hiện đang giữ/);
   // không đụng được booking của đội khác
   await say("ctv1", "huỷ BK2 giúp em");
-  assert.match(last("ctv1"), /Không tìm thấy booking/);
+  assert.match(last("ctv1"), /chưa tìm thấy booking/);
   // trong nhóm: AI không đặt chỗ
   await sayG("ctv1", "giữ căn B06 cho khách Trần C 0911444555");
-  assert.doesNotMatch(last("ctv1"), /Em xác nhận lại/);
+  assert.doesNotMatch(last("ctv1"), /em xác nhận lại/);
   assert.equal(store.unit("B06").status, "available");
 });
 
@@ -243,7 +241,7 @@ test("đề xuất quá 10 phút thì CÓ không còn hiệu lực", async () =>
   const { store, core, say, last } = setup(nowRef);
   core.seedDemo("t");
   await say("ctv4", "giữ căn C05 cho khách Phạm D 0922333444");
-  assert.match(last("ctv4"), /Em xác nhận lại/);
+  assert.match(last("ctv4"), /em xác nhận lại/);
   nowRef.t += 11 * 60 * 1000;
   await say("ctv4", "có");
   assert.match(last("ctv4"), /quá 10 phút/);
@@ -281,7 +279,7 @@ test("tin ngân hàng: tiền về trước thì chờ CTV báo cọc rồi mớ
   const r = await core.bankMessage({ text: sms("BK1") });
   assert.equal(r.tx.status, "waiting");
   assert.equal(store.booking("BK1").status, "holding", "chưa có CTV báo thì chưa xác nhận");
-  assert.match(last("ctv1"), /đã nhận 100 triệu ghi mã BK1.*COC BK1/s);
+  assert.match(last("ctv1"), /đã nhận 100 triệu ghi mã BK1.*CỌC BK1/s);
   // trong lúc chờ, giữ chỗ không tự hết hạn
   nowRef.t += 30 * 3600 * 1000;
   await core.expireHolds();
@@ -416,7 +414,7 @@ test("lịch sử chat: ghi cả thông báo hệ thống và luồng xác nhậ
   const ls = last("dt1");
   assert.match(ls, /👤 GAP khách hỏi có chiết khấu/);
   assert.match(ls, /🔔 💬 Đội trưởng Trần Thị Lan trả lời/);
-  assert.match(ls, /🤖 Em xác nhận lại/);
+  assert.match(ls, /🤖 Dạ em xác nhận lại/);
   assert.match(ls, /👤 có/);
   assert.match(ls, /🤖 .*BK\d+/); // kết quả giữ chỗ sau khi trả lời CÓ
 });
@@ -514,7 +512,7 @@ test("link mời: DK kèm mã lượt quét -> biết CTV đến từ QR đội 
     const html = await (await fetch(`${base}/moi/D1-111`)).text();
     const msg = html.match(/DK D1-111 QR\d{5}/)[0];
     await say("moi1", `${msg} Lê Văn Mới 0901999888`);
-    assert.match(last("moi1"), /Đã gửi đăng ký vào "Đội Quận 7" \(đội trưởng Trần Thị Lan\)/);
+    assert.match(last("moi1"), /đăng ký thành công vào "Đội Quận 7" \(đội trưởng Trần Thị Lan\)/);
     const m = store.member("t:moi1");
     assert.equal(m.name, "Lê Văn Mới"); // mã lượt quét không lẫn vào họ tên
     assert.equal(m.phone, "0901999888");
@@ -530,7 +528,6 @@ test("link mời: DK kèm mã lượt quét -> biết CTV đến từ QR đội 
     await say("moi4", "DK D2-222 QR12345 Ngô Giả Mạo");
     assert.doesNotMatch(last("dt2"), /qua link mời/);
 
-    await say("dt1", `DUYET ${m.no}`);
     await say("dt1", "TKQR");
     const t = last("dt1");
     assert.match(t, /Đội Quận 7 \(D1-111\): 1 lượt mở link \/ quét QR từ 1 máy, hôm nay 1/);
@@ -568,66 +565,87 @@ function writeQuizBank(dir, { basic = 12 } = {}) {
 const letterOf = (text, option) => text.match(new RegExp(`^([ABCD])\\. ${option}$`, "m"))[1];
 const wrongLetter = (text) => letterOf(text, "Sai một");
 
-test("bài kiểm tra cơ bản: đăng ký xong làm 10 câu, đúng 9 là tự vào đội (giống web app)", async () => {
+test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connector, ghi nhận từng đáp án", async () => {
   const { store, core, say, last, inbox, dir } = setup();
   core.seedDemo("t");
   writeQuizBank(dir);
   await say("moi", "DK D1-111 Lê Văn Mới 0901999888");
   let msg = last("moi");
-  assert.match(msg, /bài kiểm tra cơ bản 10 câu, đúng từ 9 câu là vào đội/);
-  assert.match(msg, /Câu 1\/10: Câu hỏi số \d+\?/);
-  assert.match(last("dt1"), /Đang làm bài kiểm tra cơ bản \(đúng 9\/10 là tự vào đội\)/);
+  assert.match(msg, /đăng ký thành công vào "Đội Quận 7"/);
+  assert.match(msg, /lên hạng Connector[\s\S]*đúng từ 9 câu[\s\S]*gõ BÀI để bắt đầu[\s\S]*Chưa muốn làm cũng không sao/);
+  assert.doesNotMatch(msg, /Câu 1\/10/); // chưa tự ra câu hỏi
+  assert.match(last("dt1"), /CTV mới vào đội: Lê Văn Mới[\s\S]*Chưa có hạng/);
   const m = store.member("t:moi");
-  assert.equal(m.status, "pending");
+  assert.equal(m.status, "active");
+  assert.equal(m.level, null);
 
-  // đang làm bài: hỏi chuyện khác thì không vào AI, nhắc lại câu đang làm
-  await say("moi", "căn B05 giá bao nhiêu?");
-  assert.match(last("moi"), /đang làm bài kiểm tra[\s\S]*Câu 1\/10/);
+  // chưa có hạng: hỏi AI được, chưa giữ chỗ được
+  await say("moi", "hoa hồng CTV được chi mấy đợt");
+  assert.match(last("moi"), /1,5%/);
+  await say("moi", "GIU B06 Khách Y 0933000222");
+  assert.match(last("moi"), /dành cho CTV hạng Connector[\s\S]*gõ BÀI/);
+  assert.equal(store.unit("B06").status, "available");
+  await say("moi", "TOI");
+  assert.match(last("moi"), /chưa có hạng[\s\S]*Gõ BÀI/);
+
+  // làm bài: mỗi đáp án được ghi nhận rồi ra câu mới
+  await say("moi", "bài");
+  assert.match(last("moi"), /bắt đầu bài cơ bản 10 câu[\s\S]*Câu 1\/10/);
+  await say("moi", wrongLetter(last("moi")));
+  assert.match(last("moi"), /Dạ em ghi nhận câu 1: [ABCD]\.[\s\S]*Câu 2\/10/);
+  // đang làm dở vẫn hỏi AI được, bài giữ nguyên
+  await say("moi", "hoa hồng CTV được chi mấy đợt");
+  assert.match(last("moi"), /1,5%/);
+  await say("moi", "dừng");
+  assert.match(last("moi"), /tạm dừng ở câu 2\/10/);
+  await say("moi", "làm tiếp");
+  assert.match(last("moi"), /làm tiếp bài cơ bản từ câu 2[\s\S]*Câu 2\/10/);
   // đội trưởng chưa duyệt tay được khi CTV chưa qua bài
   await say("dt1", `DUYET ${m.no}`);
   assert.match(last("dt1"), /chưa vượt bài kiểm tra cơ bản/);
-  assert.equal(m.status, "pending");
-  // tạm dừng rồi làm tiếp
-  await say("moi", "dừng");
-  assert.match(last("moi"), /tạm dừng ở câu 1\/10/);
-  await say("moi", "bài");
-  assert.match(last("moi"), /Câu 1\/10/);
+  assert.equal(m.level, null);
 
-  // trả lời: 1 câu sai, 9 câu đúng (gõ thường, có dấu chấm cũng nhận)
-  for (let i = 0; i < 10; i++) {
+  for (let i = 1; i < 10; i++) {
     msg = last("moi");
-    const pick = i === 0 ? wrongLetter(msg) : letterOf(msg, "Đúng");
+    const pick = letterOf(msg, "Đúng");
     await say("moi", i % 2 ? pick.toLowerCase() + "." : pick);
   }
-  assert.match(last("moi"), /Chính xác 9\/10! Chào mừng Lê Văn Mới vào đội "Đội Quận 7", hạng Connector/);
-  assert.equal(m.status, "active");
+  assert.match(last("moi"), /đúng 9\/10 câu! Chúc mừng Lê Văn Mới đã lên hạng Connector/);
   assert.equal(m.level, "connector");
   assert.ok(m.basicPassedAt);
-  assert.match(last("dt1"), /vượt bài kiểm tra cơ bản \(9\/10\), đã vào đội/);
+  assert.match(last("dt1"), /vượt bài kiểm tra cơ bản \(9\/10\), đã lên hạng Connector/);
   await say("moi", "TOI");
   assert.match(last("moi"), /CTV hạng Connector – đội "Đội Quận 7"/);
+  await say("moi", "BAI"); // bài kế tiếp là cao cấp, ngân hàng thử chỉ có 1 câu cao cấp
+  assert.match(last("moi"), /bộ câu hỏi bài cao cấp chưa sẵn sàng/);
+  await say("moi", "GIU B06 Khách Y 0933000222");
+  assert.match(last("moi"), /đã giữ căn B06/);
   // không lộ đáp án trong bất kỳ tin nào gửi CTV
-  assert.ok((inbox.moi || []).every((t) => !/đáp án đúng/i.test(t)));
+  assert.ok((inbox.moi || []).every((x) => !/đáp án đúng/i.test(x)));
 });
 
-test("bài kiểm tra cơ bản: trượt thì làm lại đúng 10 câu đó, đội trưởng theo dõi qua CHO", async () => {
+test("bài kiểm tra: trượt thì vẫn ở đội, làm lại đúng 10 câu đó; đội trưởng theo dõi qua CHO", async () => {
   const { store, core, say, last, dir } = setup();
   core.seedDemo("t");
   writeQuizBank(dir);
   await say("moi", "DK D1-111 Trần Thi Lại 0901999777");
   const m = store.member("t:moi");
+  await say("dt1", "CHO");
+  assert.match(last("dt1"), /CTV chưa lên hạng Connector:[\s\S]*Trần Thi Lại 0901999777 – chưa làm bài/);
+  await say("dt2", "CHO");
+  assert.match(last("dt2"), /Trương Văn Khoa .* – chưa làm bài/); // CTV chờ có sẵn trong dữ liệu mẫu (đội 2)
+  await say("moi", "BAI");
   const first = store.db.quizAttempts.at(-1);
   await say("dt1", "CHO");
   assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/10\)/);
-  await say("dt2", "CHO");
-  assert.match(last("dt2"), /Trương Văn Khoa .* – chưa làm bài/); // CTV chờ có sẵn trong dữ liệu mẫu (đội 2)
 
   for (let i = 0; i < 10; i++) {
     const msg = last("moi");
     await say("moi", i < 2 ? wrongLetter(msg) : letterOf(msg, "Đúng"));
   }
-  assert.match(last("moi"), /đúng 8\/10 câu, cần 9\/10[\s\S]*gõ BAI để làm lại/);
-  assert.equal(m.status, "pending");
+  assert.match(last("moi"), /đúng 8\/10 câu, mình cần 9\/10[\s\S]*gõ BÀI làm lại[\s\S]*vẫn hỏi em mọi thông tin/);
+  assert.equal(m.status, "active");
+  assert.equal(m.level, null);
   assert.match(last("dt1"), /lần đầu được 8\/10, chưa đạt/);
 
   await say("moi", "làm lại");
@@ -637,23 +655,23 @@ test("bài kiểm tra cơ bản: trượt thì làm lại đúng 10 câu đó, �
   await say("dt1", "CHO");
   assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đã làm 1 lần, cao nhất 8\/10/);
 
-  // đội trưởng từ chối thì hết làm bài, không dùng được AI
+  // đội trưởng mời rời đội thì hết làm bài, không dùng được AI
   await say("dt1", `TUCHOI ${m.no}`);
+  assert.match(last("dt1"), /Đã mời Trần Thi Lại .* rời đội/);
   assert.equal(m.status, "rejected");
-  await say("moi", "A");
-  assert.match(last("moi"), /DK <mã đội>/);
+  await say("moi", "HD");
+  assert.match(last("moi"), /ĐK <mã đội>/);
 });
 
-test("bài kiểm tra cơ bản: chưa đủ 10 câu thì quay về đội trưởng duyệt như cũ", async () => {
+test("bài kiểm tra: chưa đủ 10 câu thì đăng ký xong là hạng Connector luôn", async () => {
   const { store, core, say, last, dir } = setup();
   core.seedDemo("t");
   writeQuizBank(dir, { basic: 9 });
   await say("moi", "DK D1-111 Phạm Cũ 0901999666");
-  assert.match(last("moi"), /Vui lòng chờ đội trưởng duyệt/);
-  assert.doesNotMatch(last("moi"), /Câu 1\/10/);
-  assert.match(last("dt1"), /Trả lời: DUYET \d+ hoặc TUCHOI/);
-  await say("dt1", `DUYET ${store.member("t:moi").no}`);
-  assert.equal(store.member("t:moi").status, "active");
+  assert.match(last("moi"), /hạng Connector/);
+  assert.doesNotMatch(last("moi"), /Câu 1\/10|gõ BÀI/);
+  assert.match(last("dt1"), /Hạng Connector/);
+  assert.equal(store.member("t:moi").level, "connector");
 });
 
 test("đội trưởng NHAN: gửi một tin cho CTV đội mình, AI vẫn trả lời như thường", async () => {
@@ -662,7 +680,7 @@ test("đội trưởng NHAN: gửi một tin cho CTV đội mình, AI vẫn tr�
   const an = store.member("t:ctv1");
   await say("dt1", `NHAN ${an.no} Chiều nay 3h họp đội nhé`);
   assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: Chiều nay 3h họp đội nhé/);
-  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VAO ${an.no}`));
+  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VÀO ${an.no}`));
   await say("dt1", `NHAN ${store.member("t:ctv2").no} tin cho đội khác`);
   assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
   // AI nhớ tin đội trưởng nhắn; CTV nhắn tiếp thì vẫn là AI xử lý, không chuyển cho đội trưởng
@@ -749,7 +767,7 @@ test("câu hỏi AI chuyển lên có gợi ý VAO; LS ghi lại cuộc trò chu
   core.seedDemo("t");
   const an = store.member("t:ctv1");
   await say("ctv1", "GAP khách cần gặp chị gấp");
-  assert.match(last("dt1"), new RegExp(`Trò chuyện trực tiếp: VAO ${an.no}`));
+  assert.match(last("dt1"), new RegExp(`Trò chuyện trực tiếp: VÀO ${an.no}`));
   await say("dt1", `VAO ${an.no}`);
   await say("ctv1", "Khách đang ở dự án");
   await say("dt1", "Chị tới ngay");
@@ -775,17 +793,18 @@ test("LS / NHAN / VAO nhận cả tên (không dấu) hoặc SĐT, báo khi trù
   await say("dt1", "LS Phạm Thu Dung"); // CTV đội khác
   assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
 
-  // thêm một "An" nữa vào đội 1 (đang chờ duyệt): LS An trùng tên -> liệt kê để chọn
+  // thêm một "An" nữa vào đội 1: LS An trùng tên -> liệt kê để chọn
   await say("an2", "DK D1-111 Trần Văn An 0901999555");
   await say("dt1", "LS An");
   assert.match(last("dt1"), /Có 2 người khớp "An"[\s\S]*Nguyễn Văn An[\s\S]*Trần Văn An[\s\S]*Gõ lại bằng số, ví dụ: LS \d+/);
   await say("dt1", "LS Nguyễn Văn An");
   assert.match(last("dt1"), /Lịch sử Nguyễn Văn An/);
 
-  // NHAN / VAO chỉ với người đang hoạt động -> "An" chỉ còn Nguyễn Văn An
+  // NHAN / VAO chỉ với người đang hoạt động -> mời "Trần Văn An" rời đội thì "An" chỉ còn Nguyễn Văn An
+  await say("dt1", `TUCHOI ${store.member("t:an2").no}`);
   await say("dt1", "NHAN An mai họp đội lúc 3h");
   assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: mai họp đội lúc 3h/);
-  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VAO ${an.no}`));
+  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VÀO ${an.no}`));
   await say("dt1", "nhắn võ thị bích nhớ gửi ảnh khách");
   assert.match(last("ctv4"), /💬 Đội trưởng Trần Thị Lan: nhớ gửi ảnh khách/);
   await say("dt1", "VAO bích");
@@ -878,13 +897,13 @@ test("đồng bộ web app: chỉ đọc, nhiều dự án, mã căn A-01 / A01,
   assert.ok(s.store.db.units.every((u) => u.projectId.startsWith("W")));
 
   await say("ctv1", "GIO");
-  assert.match(last("ctv1"), /Giỏ hàng 2 dự án:[\s\S]*Khu An Phú: còn \d\/3[\s\S]*GIO A, GIO B[\s\S]*Riverside[\s\S]*GIO T1/);
+  assert.match(last("ctv1"), /giỏ hàng 2 dự án đang mở bán:[\s\S]*Khu An Phú: còn \d\/3[\s\S]*GIỎ A, GIỎ B[\s\S]*Riverside[\s\S]*GIỎ T1/);
   await say("ctv1", "GIO T1");
   assert.match(last("ctv1"), /Giỏ hàng Riverside – block T1/);
   await say("ctv1", "CAN a01");
   assert.match(last("ctv1"), /Căn A-01 – Khu A · Khu An Phú/);
   await say("ctv1", "GIU A02 Khách Y 0933000222");
-  assert.match(last("ctv1"), /Căn A-02 hiện đang giữ, không giữ được/);
+  assert.match(last("ctv1"), /căn A-02 hiện đang giữ, không giữ được/);
   await say("ctv1", "CAN T1-502");
   assert.match(last("ctv1"), /Trạng thái: đã bán/);
 });
@@ -903,7 +922,7 @@ test("đồng bộ web app: giữ căn trên Zalo không bị ghi đè; web app 
   for (const u of s.store.db.units) if (["B-01", "T1-501"].includes(u.code)) u.status = "available";
 
   await say("ctv1", "GIU B01 Lê Văn Khách 0933000333");
-  assert.match(last("ctv1"), /Đã giữ căn B-01[\s\S]*tài khoản VCB 0011223344 – CTY A/);
+  assert.match(last("ctv1"), /đã giữ căn B-01[\s\S]*tài khoản VCB 0011223344 – CTY A/);
   const bk = last("ctv1").match(/BK\d+/)[0];
   let r = await core.syncCatalog();
   assert.equal(s.store.unit("B-01").status, "held", "căn đang giữ trên Zalo không bị đồng bộ ghi đè");
@@ -929,4 +948,257 @@ test("không bật đồng bộ: DONGBO báo cách bật, giỏ hàng mẫu như
   await say("admin", "DONGBO");
   assert.match(last("admin"), /Chưa bật đồng bộ web app/);
   assert.equal(store.unit("A03").status, "held");
+});
+
+test("admin DUYET duyệt thẳng CTV chưa qua bài kiểm tra; đội trưởng vẫn bị chặn", async () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.dir, "quiz.json"), JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: i + 1, tier: "basic", question: "Câu " + i, options: ["a", "b", "c", "d"], correct: 0, active: 1 }))));
+  const quiz = createQuiz({ file: path.join(s.dir, "quiz.json"), store: s.store, logger: { error() {} } });
+  const inbox = {};
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, quiz, adminCode: "secret", logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  core.seedDemo("t");
+  await say("q1", "DK D1-111 Lê Quang 0901777888");
+  const q = s.store.member("t:q1");
+  assert.equal(q.status, "active");
+  assert.equal(q.level, null);
+  await say("dt1", `DUYET ${q.no}`);
+  assert.match(last("dt1"), /chưa vượt bài kiểm tra/);
+  await say("admin", "DUYET quang");
+  assert.match(last("admin"), /Đã duyệt Lê Quang/);
+  assert.equal(q.level, "connector");
+  assert.match(last("q1"), /Chào mừng Lê Quang đã vào đội "Đội Quận 7", hạng Connector/);
+  assert.match(last("dt1"), /Admin đã duyệt CTV Lê Quang .* lên hạng Connector/);
+  await say("admin", "DUYET quang");
+  assert.match(last("admin"), /Không có CTV chưa lên Connector nào khớp/);
+});
+
+test("người lạ nhắn liên tục (vd bot khác) chỉ nhận lời chào 1 lần / 6 giờ; HD vẫn trả lời", async () => {
+  const nowRef = { t: Date.now() };
+  const { say, inbox } = setup(nowRef);
+  await say("botkhac", "Bên em chỉ hỗ trợ nhà đất thôi ạ");
+  await say("botkhac", "Bên em chỉ hỗ trợ nhà đất thôi ạ");
+  await say("botkhac", "xin chào");
+  assert.equal(inbox.botkhac.length, 1);
+  await say("botkhac", "HD");
+  assert.equal(inbox.botkhac.length, 2);
+  nowRef.t += 6 * 3600 * 1000 + 1;
+  await say("botkhac", "xin chào");
+  assert.equal(inbox.botkhac.length, 3);
+});
+
+test("xưng hô theo giới tính hồ sơ Zalo; XUNG tự đổi; tin đội trưởng nhắn giữ nguyên chữ", async () => {
+  const s = setup();
+  const inbox = {};
+  const genders = { nu1: "female", nam1: "male" };
+  const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text), gender: async (id) => genders[id] || null } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  core.seedDemo("t");
+  await say("nu1", "DK D1-111 Trần Thị Lụa 0901555666");
+  assert.equal(s.store.member("t:nu1").gender, "female");
+  assert.match(last("nu1"), /Dạ em chào chị Lụa, chị đã đăng ký thành công/);
+  assert.doesNotMatch(last("nu1"), /anh\/chị/i);
+  assert.match(last("dt1"), /CTV mới vào đội: chị Trần Thị Lụa/);
+  await say("nam1", "DK D1-111 Phạm Văn Hải 0901555777");
+  assert.match(last("nam1"), /Dạ em chào anh Hải/);
+  // không đọc được giới tính -> vẫn "anh/chị"
+  await say("ctv1", "BK");
+  assert.match(last("ctv1"), /anh\/chị An/);
+  await say("ctv1", "XUNG chị");
+  assert.match(last("ctv1"), /từ giờ em gọi là chị An/);
+  await say("ctv1", "BK");
+  assert.match(last("ctv1"), /booking của chị An/);
+  // tin đội trưởng tự viết không bị đổi chữ
+  await say("dt1", "NHAN An anh/chị nhớ gửi ảnh khách nhé");
+  assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: anh\/chị nhớ gửi ảnh khách/);
+});
+
+test("đội trưởng: QR gửi ảnh mã QR (PNG) vào Zalo; đội trưởng mới nhận đội là có QR ngay", async () => {
+  const s = setup();
+  const inbox = {};
+  const images = {};
+  const adapters = {
+    t: {
+      sendUser: async (id, text) => (inbox[id] ||= []).push(text),
+      sendImage: async (id, img, caption) => (images[id] ||= []).push({ img, caption }),
+    },
+  };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, publicUrl: "https://moi.test", adminCode: "secret", logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  core.seedDemo("t");
+  await say("dt1", "QR");
+  const sent = images.dt1.at(-1);
+  assert.equal(sent.img.filename, "qr-D1-111.png");
+  assert.ok(sent.img.data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "ảnh PNG");
+  assert.ok(sent.img.width > 200 && sent.img.width === sent.img.height);
+  assert.match(last("dt1"), /Ảnh mã QR của đội em vừa gửi ở trên[\s\S]*https:\/\/moi\.test\/moi\/D1-111/);
+
+  await say("admin", "MOI");
+  const code = last("admin").match(/M\d{6}/)[0];
+  await say("dtmoi", `DT ${code} Đội Mới`);
+  assert.match(last("dtmoi"), /Đội "Đội Mới" đã được tạo[\s\S]*quét mã QR \(em gửi ngay sau tin này\)/);
+  assert.equal(images.dtmoi.length, 1);
+  assert.match(images.dtmoi[0].caption, /Mã QR mời CTV vào "Đội Mới"/);
+});
+
+test("lệnh gõ có dấu hay không dấu đều chạy; tin bot ghi lệnh có dấu", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  await say("ctv1", "giỏ B");
+  assert.match(last("ctv1"), /block B/);
+  await say("ctv1", "căn B06");
+  assert.match(last("ctv1"), /Căn B06/);
+  assert.match(last("ctv1"), /GIỮ B06 <tên khách>/);
+  await say("ctv1", "giữ B06 Trần Khách 0933000111");
+  assert.match(last("ctv1"), /đã giữ căn B06[\s\S]*CỌC BK\d+/);
+  await say("ctv7", "tôi");
+  await say("dt2", `từ chối ${store.member("t:ctv7").no}`);
+  assert.match(last("dt2"), /Đã mời Trương Văn Khoa .* rời đội/);
+  await say("dt1", "HD");
+  assert.match(last("dt1"), /TỪ CHỐI <số>[\s\S]*NHẮN <số hoặc tên CTV>[\s\S]*VÀO <số hoặc tên CTV>/);
+  // tên người, mã căn không bị đổi
+  assert.equal(accentCommands("Căn B05 · khách Ma Văn Can"), "Căn B05 · khách Ma Văn Can");
+});
+
+test("Zalo mất kết nối: thời gian chờ nối lại tăng dần, mở ở Zalo Web thì chờ ít nhất 2 phút", async () => {
+  const { reconnectDelay } = await import("../src/zalo-personal.js");
+  assert.equal(reconnectDelay(1, 1006), 15000);
+  assert.equal(reconnectDelay(2, 1006), 30000);
+  assert.equal(reconnectDelay(6, 1006), 600000);
+  assert.equal(reconnectDelay(20, 1006), 600000);
+  assert.equal(reconnectDelay(1, 3000), 120000);
+  assert.equal(reconnectDelay(5, 3003), 300000);
+});
+
+// ---------- 3 hạng: Connector -> Partner -> Elite (bài cao cấp, chuyên sâu, ảnh training, ảnh bài viết) ----------
+function writeFullBank(dir) {
+  const list = [];
+  let id = 1;
+  for (const tier of ["basic", "advanced", "expert"]) for (let i = 0; i < 12; i++) list.push({ id: id++, tier, question: `${tier} ${i}?`, options: ["Sai một", "Đúng", "Sai hai", "Sai ba"], correct: 1, active: true });
+  fs.writeFileSync(path.join(dir, "quiz.json"), JSON.stringify(list));
+}
+function levelSetup(nowRef = { t: Date.now() }) {
+  const s = setup(nowRef);
+  writeFullBank(s.dir);
+  const quiz = createQuiz({ file: path.join(s.dir, "quiz.json"), store: s.store, logger: { error() {} } });
+  const inbox = {};
+  const images = {};
+  const adapters = { t: { sendUser: async (id, x) => (inbox[id] ||= []).push(x), sendImage: async (id, img, caption) => (images[id] ||= []).push({ img, caption }) } };
+  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const core = createCore({ store: s.store, ai, adapters, quiz, now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
+  const say = (u, text, image) => core.handle({ channel: "t", userId: u, displayName: u, text, image, reply: (x) => adapters.t.sendUser(u, x) });
+  const last = (id) => (inbox[id] || []).at(-1) || "";
+  const pass = async (u) => {
+    for (let i = 0; i < 10; i++) {
+      const msg = last(u);
+      await say(u, letterOf(msg, "Đúng"));
+    }
+  };
+  core.seedDemo("t");
+  return { ...s, core, say, last, inbox, images, pass, nowRef };
+}
+const PNG = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]), mime: "image/png" };
+
+test("nâng hạng Partner: bài cao cấp + ảnh training đội trưởng duyệt", async () => {
+  const { store, core, say, last, images, pass, dir } = levelSetup();
+  const an = store.member("t:ctv1"); // Connector sẵn trong dữ liệu mẫu
+  await say("ctv1", "nâng hạng");
+  assert.match(last("ctv1"), /Hạng hiện tại của anh\/chị: Connector[\s\S]*Để lên Partner[\s\S]*cao cấp 10 câu, đúng từ 9: chưa làm[\s\S]*training[\s\S]*chưa gửi/);
+  await say("ctv1", "em muốn lên partner thì làm sao?");
+  assert.match(last("ctv1"), /Để lên Partner/);
+
+  // gửi ảnh training trước khi làm bài: vẫn nhận, đội trưởng nhận ảnh kèm lệnh duyệt
+  await say("ctv1", "", PNG);
+  assert.match(last("ctv1"), /đã nhận ảnh tham gia training và chuyển đội trưởng duyệt rồi ạ \(mã A1\)/);
+  assert.match(images.dt1.at(-1).caption, /CTV Nguyễn Văn An .* gửi ảnh tham gia training \(mã A1\)[\s\S]*DUYỆT ẢNH A1 · Từ chối: TỪ CHỐI ẢNH A1/);
+  assert.ok(fs.existsSync(path.join(dir, "proofs", "A1.png")));
+  await say("ctv1", "", PNG);
+  assert.match(last("ctv1"), /đang chờ đội trưởng duyệt/);
+  // đội trưởng khác không duyệt được; từ chối cần lý do
+  await say("dt2", "DUYỆT ẢNH A1");
+  assert.match(last("dt2"), /Không tìm thấy ảnh này/);
+  await say("dt1", "ảnh");
+  assert.match(last("dt1"), /A1 · Nguyễn Văn An/);
+  await say("dt1", "từ chối ảnh A1");
+  assert.match(last("dt1"), /ghi lý do từ chối/);
+  await say("dt1", "từ chối ảnh A1 ảnh mờ");
+  assert.match(last("ctv1"), /chưa được duyệt ạ\. Lý do: ảnh mờ/);
+  await say("ctv1", "ảnh training lớp tháng 11", PNG);
+  assert.match(last("ctv1"), /mã A2/);
+  await say("dt1", "duyệt ảnh A2");
+  assert.match(last("dt1"), /Đã duyệt ảnh A2/);
+  assert.equal(an.level, "connector"); // chưa qua bài cao cấp
+  assert.match(last("ctv1"), /Đã duyệt ảnh tham gia training|đã duyệt ảnh tham gia training[\s\S]*cao cấp 10 câu, đúng từ 9: chưa làm/i);
+
+  // bài cao cấp: qua là lên Partner (đã có ảnh training)
+  await say("ctv1", "bài");
+  assert.match(last("ctv1"), /bắt đầu bài cao cấp 10 câu/);
+  await pass("ctv1");
+  assert.equal(an.level, "partner");
+  assert.match(last("ctv1"), /Chúc mừng Nguyễn Văn An đã lên hạng Partner/);
+  assert.match(last("dt1"), /CTV Nguyễn Văn An .* lên hạng Partner/);
+  await say("ctv1", "hạng");
+  assert.match(last("ctv1"), /Hạng hiện tại của anh\/chị: Partner[\s\S]*Để lên Elite[\s\S]*chuyên sâu[\s\S]*0\/4/);
+});
+
+test("nâng hạng Elite: bài chuyên sâu + 4 bài viết duyệt trong tháng; đầu tháng thiếu bài thì về Partner, duyệt muộn đủ bài thì trả lại", async () => {
+  const nowRef = { t: Date.parse("2026-11-10T03:00:00Z") };
+  const { store, core, say, last, pass } = levelSetup(nowRef);
+  const an = store.member("t:ctv1");
+  Object.assign(an, { level: "partner", advancedPassedAt: "2026-11-01T00:00:00Z" });
+  // làm bài chuyên sâu trước: qua nhưng chưa đủ bài viết -> vẫn Partner
+  await say("ctv1", "bài");
+  assert.match(last("ctv1"), /bài chuyên sâu/);
+  await pass("ctv1");
+  assert.equal(an.level, "partner");
+  assert.match(last("ctv1"), /qua bài chuyên sâu[\s\S]*đủ 4 bài viết/);
+  await say("ctv1", "BAI");
+  assert.match(last("ctv1"), /đã qua hết các bài kiểm tra/);
+  // 4 bài viết trong tháng, đội trưởng duyệt
+  for (let i = 0; i < 4; i++) {
+    await say("ctv1", `bài viết tuần ${i + 1}`, PNG);
+    assert.match(last("ctv1"), /ảnh báo cáo bài viết/);
+    const id = last("ctv1").match(/mã (A\d+)/)[1];
+    await say("dt1", `DUYET ANH ${id}`);
+  }
+  assert.equal(an.level, "elite");
+  assert.match(last("ctv1"), /Chúc mừng Nguyễn Văn An đã lên hạng Elite/);
+
+  // sang tháng 12: chưa đủ bài tháng 12 thì vẫn Elite tới đầu tháng 1
+  nowRef.t = Date.parse("2026-12-02T03:00:00Z");
+  assert.equal(await core.monthlyEliteCheck(), 0, "tháng 11 có đủ 4 bài");
+  await say("ctv1", "bài viết tháng 12", PNG); // 1 bài, đội trưởng chưa duyệt
+  // đầu tháng 1: tháng 12 chỉ 0/4 duyệt -> về Partner, báo còn bài chờ duyệt
+  nowRef.t = Date.parse("2027-01-01T03:00:00Z");
+  assert.equal(await core.monthlyEliteCheck(), 1);
+  assert.equal(an.level, "partner");
+  assert.match(last("ctv1"), /về hạng Partner[\s\S]*Tháng 12\/2026 chỉ có 0\/4[\s\S]*còn 1 bài/i);
+  assert.match(last("dt1"), /CTV Nguyễn Văn An .* về hạng Partner/);
+  assert.equal(await core.monthlyEliteCheck(), 0, "mỗi tháng chỉ xét một lần");
+  // đội trưởng duyệt muộn đủ 4 bài của tháng 12 -> trả lại Elite
+  const dec = store.db.proofs.filter((p) => p.createdAt.startsWith("2026-12"));
+  for (let i = dec.length; i < 4; i++) store.db.proofs.push({ ...dec[0], id: `A9${i}`, status: "pending" });
+  for (const p of store.db.proofs.filter((x) => x.createdAt.startsWith("2026-12"))) await say("dt1", `DUYỆT ẢNH ${p.id}`);
+  assert.equal(an.level, "elite");
+  assert.match(last("ctv1"), /lên hạng Elite[\s\S]*duyệt muộn/);
+});
+
+test("ảnh: CTV chưa có hạng được nhắc lên Connector; ảnh trong phiên VÀO chuyển cho người kia", async () => {
+  const { store, say, last, images } = levelSetup();
+  await say("moi", "ĐK D1-111 Lê Mới 0901999111");
+  await say("moi", "", PNG);
+  assert.match(last("moi"), /cần lên Connector trước/);
+  assert.equal(store.db.proofs.length, 0);
+  await say("dt1", "VÀO An");
+  await say("ctv1", "khách gửi ảnh nhà", PNG);
+  assert.match(images.dt1.at(-1).caption, /💬 Nguyễn Văn An .* gửi ảnh: khách gửi ảnh nhà/);
+  assert.equal(store.db.proofs.length, 0, "ảnh trong phiên trò chuyện không tính là ảnh xét hạng");
 });
