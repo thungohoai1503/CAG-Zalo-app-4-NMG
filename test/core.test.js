@@ -759,3 +759,50 @@ test("câu hỏi AI chuyển lên có gợi ý VAO; LS ghi lại cuộc trò chu
   assert.match(ls, /👤 Khách đang ở dự án/);
   assert.match(ls, /🔔 💬 Đội trưởng Trần Thị Lan: Chị tới ngay/);
 });
+
+test("LS / NHAN / VAO nhận cả tên (không dấu) hoặc SĐT, báo khi trùng tên", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1"); // Nguyễn Văn An, đội 1
+  const bich = store.member("t:ctv4"); // Võ Thị Bích, đội 1
+  await say("ctv1", "GIO B");
+  await say("ctv4", "GIO A");
+
+  await say("dt1", "LS bich"); // không dấu
+  assert.match(last("dt1"), /Lịch sử Võ Thị Bích/);
+  await say("dt1", `LS ${bich.phone.replace(/(\d{4})(\d{3})/, "$1 $2 ")}`); // SĐT có dấu cách
+  assert.match(last("dt1"), /Lịch sử Võ Thị Bích/);
+  await say("dt1", "LS Phạm Thu Dung"); // CTV đội khác
+  assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
+
+  // thêm một "An" nữa vào đội 1 (đang chờ duyệt): LS An trùng tên -> liệt kê để chọn
+  await say("an2", "DK D1-111 Trần Văn An 0901999555");
+  await say("dt1", "LS An");
+  assert.match(last("dt1"), /Có 2 người khớp "An"[\s\S]*Nguyễn Văn An[\s\S]*Trần Văn An[\s\S]*Gõ lại bằng số, ví dụ: LS \d+/);
+  await say("dt1", "LS Nguyễn Văn An");
+  assert.match(last("dt1"), /Lịch sử Nguyễn Văn An/);
+
+  // NHAN / VAO chỉ với người đang hoạt động -> "An" chỉ còn Nguyễn Văn An
+  await say("dt1", "NHAN An mai họp đội lúc 3h");
+  assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: mai họp đội lúc 3h/);
+  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VAO ${an.no}`));
+  await say("dt1", "nhắn võ thị bích nhớ gửi ảnh khách");
+  assert.match(last("ctv4"), /💬 Đội trưởng Trần Thị Lan: nhớ gửi ảnh khách/);
+  await say("dt1", "VAO bích");
+  assert.match(last("dt1"), /Đã vào cuộc trò chuyện với Võ Thị Bích/);
+  await say("dt1", "RA");
+});
+
+test("câu thường có chữ 'vào', 'nhắn' của đội trưởng vẫn chuyển cho AI", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  const before = (store.db.history["t:dt1"] || []).length;
+  await say("dt1", "vào lúc nào thì hết hạn giữ chỗ?");
+  assert.doesNotMatch(last("dt1"), /Không tìm thấy|Đã vào cuộc/);
+  await say("dt1", "nhắn giúp anh giá căn B05");
+  assert.doesNotMatch(last("dt1"), /Không tìm thấy|Đã gửi cho|Cú pháp: NHAN/);
+  assert.equal((store.db.history["t:dt1"] || []).length, before + 4); // 2 lượt hỏi đáp với AI
+  // gõ số thì vẫn là lệnh như cũ, kể cả khi không có người đó
+  await say("dt1", "VAO 999");
+  assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
+});

@@ -57,12 +57,12 @@ const HELP = {
     "• TB <nội dung>: thông báo cho cả đội",
     "• CH: câu hỏi CTV đang chờ trả lời",
     "• TL <mã câu hỏi> <nội dung>: trả lời CTV (ví dụ: TL Q3 Căn này còn)",
-    "• NHAN <số CTV> <nội dung>: nhắn riêng cho một CTV",
-    "• VAO <số CTV>: trò chuyện trực tiếp với CTV (AI tạm dừng) · RA: kết thúc",
+    "• NHAN <số hoặc tên CTV> <nội dung>: nhắn riêng cho một CTV (ví dụ NHAN Bích mai họp 3h)",
+    "• VAO <số hoặc tên CTV>: trò chuyện trực tiếp với CTV (AI tạm dừng) · RA: kết thúc",
     "• MA: xem mã đội để phát cho CTV",
     "• QR: link mời + mã QR của đội · TKQR: thống kê lượt quét, số CTV đăng ký qua QR",
     "• BKDOI: booking của cả đội",
-    "• LS <số CTV>: xem 20 tin gần nhất CTV nhắn với trợ lý",
+    "• LS <số, tên hoặc SĐT CTV>: xem 20 tin gần nhất CTV nhắn với trợ lý (ví dụ LS An)",
     "• LSDOI: tóm tắt hôm nay cả đội hỏi trợ lý những gì",
     "• GIO, CAN, GIU, COC, HUY, BK, HH: như CTV",
     "Nhắn tự do thì AI trả lời như trợ lý.",
@@ -442,20 +442,59 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   const RELAY_PREFIX = "/"; // trong phiên, gõ "/BKDOI" để dùng lệnh thay vì gửi cho người kia
   const who = (m) => `${ROLE_LABEL[m.role]} ${m.name}`;
 
-  // đội trưởng: CTV đang hoạt động trong đội mình · admin: CTV hoặc đội trưởng bất kỳ
-  function reachable(ctx, no) {
-    const m = store.memberByNo(String(no || "").replace("#", ""));
-    const me = ctx.member;
-    if (!m || m.key === me.key || m.status !== "active") return null;
-    if (me.role === "admin") return m.role === "ctv" || m.role === "leader" ? m : null;
-    return m.role === "ctv" && m.teamId === me.teamId ? m : null;
-  }
-  const notFoundMsg = (ctx) => (ctx.member.role === "admin" ? "Không tìm thấy người này (CTV hoặc đội trưởng đang hoạt động)." : "Không tìm thấy CTV này trong đội của anh/chị. Gõ DS để xem số CTV.");
+  // ---------- tìm người theo số, tên hoặc SĐT (LS, NHAN, VAO) ----------
+  const digitsOf = (v) => String(v || "").replace(/\D/g, "").replace(/^84/, "0");
+  const words = (v) => ` ${String(v || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim()} `;
+  // LS: đội trưởng xem CTV đội mình (mọi trạng thái), admin xem mọi người
+  const lsScope = (me) => db().members.filter((m) => m.key !== me.key && (me.role === "admin" || (m.role === "ctv" && m.teamId === me.teamId)));
+  // NHAN / VAO: người đang hoạt động; đội trưởng: CTV đội mình · admin: CTV hoặc đội trưởng
+  const chatScope = (me) =>
+    db().members.filter((m) => m.key !== me.key && m.status === "active" && (me.role === "admin" ? m.role === "ctv" || m.role === "leader" : m.role === "ctv" && m.teamId === me.teamId));
 
-  async function cmdNHAN(ctx, args, raw) {
-    const m = reachable(ctx, args[0]);
-    if (!m) return ctx.reply(notFoundMsg(ctx));
-    const body = raw.split(/\s+/).slice(2).join(" ").trim();
+  // "3" / "#3" -> số; >= 9 chữ số -> SĐT; còn lại so tên theo từ, không phân biệt dấu ("bich" khớp "Võ Thị Bích")
+  function findPeople(pool, parts) {
+    const q = parts.join(" ").trim();
+    if (!q) return [];
+    if (/^#?\d{1,6}$/.test(q)) return pool.filter((m) => m.no === Number(q.replace("#", "")));
+    if (/^[\d\s.+()-]+$/.test(q)) {
+      const d = digitsOf(q);
+      return d.length >= 9 ? pool.filter((m) => digitsOf(m.phone) === d) : [];
+    }
+    const nq = normalize(q).replace(/\s+/g, " ");
+    if (nq.length < 2) return [];
+    const loose = pool.filter((m) => ` ${normalize(m.name).replace(/\s+/g, " ")} `.includes(` ${nq} `));
+    if (loose.length < 2) return loose;
+    const full = loose.filter((m) => normalize(m.name).replace(/\s+/g, " ") === nq);
+    if (full.length) return full;
+    // gõ đúng dấu thì ưu tiên ("Ân" không lẫn với "An")
+    const strict = loose.filter((m) => words(m.name).includes(words(q)));
+    return strict.length ? strict : loose;
+  }
+  // NHAN <người> <nội dung>: thử phần đầu dài nhất (tối đa 4 từ) khớp được người, phần còn lại là nội dung
+  function splitTarget(pool, args) {
+    if (/^#?\d+$/.test(args[0])) return { people: findPeople(pool, [args[0]]), rest: args.slice(1).join(" "), byNo: true };
+    for (let k = Math.min(4, args.length - 1); k >= 1; k--) {
+      const people = findPeople(pool, args.slice(0, k));
+      if (people.length) return { people, rest: args.slice(k).join(" ") };
+    }
+    return null;
+  }
+  // 1 người thì trả về; không thấy / trùng thì trả câu báo
+  function pickOne(ctx, people, query, cmd) {
+    if (people.length === 1) return { m: people[0] };
+    if (!people.length) return { msg: notFoundMsg(ctx) };
+    const list = people.slice(0, 8).map((m) => `#${m.no} ${m.name}${m.phone ? " – " + m.phone : ""}`).join("\n");
+    return { msg: `Có ${people.length} người khớp "${query}":\n${list}\nGõ lại bằng số, ví dụ: ${cmd} ${people[0].no}` };
+  }
+  const notFoundMsg = (ctx) =>
+    ctx.member.role === "admin" ? "Không tìm thấy người này (theo số, tên hoặc SĐT)." : "Không tìm thấy CTV này trong đội của anh/chị. Gõ DS để xem số và tên CTV.";
+
+  async function cmdNHAN(ctx, args) {
+    const t = splitTarget(chatScope(ctx.member), args);
+    if (!t || !t.rest) return ctx.reply("Cú pháp: NHAN <số, tên hoặc SĐT CTV> <nội dung>");
+    const { m, msg } = pickOne(ctx, t.people, t.byNo ? args[0] : args.slice(0, args.length - t.rest.split(" ").length).join(" "), "NHAN");
+    if (!m) return ctx.reply(msg);
+    const body = t.rest.trim();
     await sendTo(m, `💬 ${who(ctx.member)}: ${body}`);
     staffNote(m.key, `(${who(ctx.member)} nhắn) ${body}`);
     store.save();
@@ -464,8 +503,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
 
   async function cmdVAO(ctx, args) {
     if (ctx.isGroup) return ctx.reply(PRIVATE_NOTE);
-    const m = reachable(ctx, args[0]);
-    if (!m) return ctx.reply(notFoundMsg(ctx));
+    const { m, msg } = pickOne(ctx, findPeople(chatScope(ctx.member), args), args.join(" "), "VAO");
+    if (!m) return ctx.reply(msg);
     const mine = relays.get(ctx.key);
     if (mine) {
       if (mine.targetKey === m.key) return ctx.reply(`Anh/chị đang trò chuyện với ${label(m)} rồi. Gõ RA để kết thúc.`);
@@ -541,11 +580,8 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   // đội trưởng: CTV trong đội mình. Admin: bất kỳ ai (CTV, đội trưởng).
   async function cmdLS(ctx, args) {
     if (!chatlog) return ctx.reply("Chưa bật lưu lịch sử trò chuyện.");
-    const m = store.memberByNo((args[0] || "").replace("#", ""));
-    const isAdmin = ctx.member.role === "admin";
-    if (!m || (!isAdmin && (m.role !== "ctv" || m.teamId !== ctx.member.teamId))) {
-      return ctx.reply(isAdmin ? "Không tìm thấy người này." : "Không tìm thấy CTV này trong đội của anh/chị. Gõ DS để xem số CTV.");
-    }
+    const { m, msg } = pickOne(ctx, findPeople(lsScope(ctx.member), args), args.join(" "), "LS");
+    if (!m) return ctx.reply(msg);
     const list = chatlog.recent(m.key, LS_LIMIT);
     if (!list.length) return ctx.reply(`${label(m)} chưa nhắn gì cho trợ lý trong ${chatlog.retentionDays} ngày qua.`);
     const lines = list.map((e) => `${timeOf(e.t)} ${ICON[e.d] || ""}${e.g ? " (nhóm)" : ""} ${short(e.x, 200)}`);
@@ -669,11 +705,11 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       CH: [none, (c) => cmdCH(c)],
       TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
       CHUYEN: [(a) => a.length === 2 && /^#?\d+$/.test(a[0]), (c, a) => cmdCHUYEN(c, a)],
-      LS: [memberNo, (c, a) => cmdLS(c, a)],
+      LS: [(a) => a.length > 0 && a.length <= 5, (c, a) => cmdLS(c, a)],
       LSDOI: [(a) => a.length === 1, (c, a) => cmdLSDOI(c, a)],
       TKQR: [none, (c) => cmdTKQR(c)],
-      NHAN: [(a) => a.length >= 2 && /^#?\d+$/.test(a[0]), (c, a, t) => cmdNHAN(c, a, t)],
-      VAO: [memberNo, (c, a) => cmdVAO(c, a)],
+      NHAN: [(a, c) => a.length >= 2 && (/^#?\d+$/.test(a[0]) || !!splitTarget(chatScope(c.member), a)), (c, a) => cmdNHAN(c, a)],
+      VAO: [(a, c) => memberNo(a) || (a.length > 0 && a.length <= 5 && findPeople(chatScope(c.member), a).length > 0), (c, a) => cmdVAO(c, a)],
       RA: [none, (c) => cmdRA(c)],
     },
     leader: {
@@ -685,12 +721,12 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       CH: [none, (c) => cmdCH(c)],
       TL: [tlArgs, (c, a, t) => cmdTL(c, a, t)],
       MA: [none, (c) => cmdMA(c)],
-      LS: [memberNo, (c, a) => cmdLS(c, a)],
+      LS: [(a) => a.length > 0 && a.length <= 5, (c, a) => cmdLS(c, a)],
       LSDOI: [none, (c) => cmdLSDOI(c)],
       QR: [none, (c) => cmdQR(c)],
       TKQR: [none, (c) => cmdTKQR(c)],
-      NHAN: [(a) => a.length >= 2 && /^#?\d+$/.test(a[0]), (c, a, t) => cmdNHAN(c, a, t)],
-      VAO: [memberNo, (c, a) => cmdVAO(c, a)],
+      NHAN: [(a, c) => a.length >= 2 && (/^#?\d+$/.test(a[0]) || !!splitTarget(chatScope(c.member), a)), (c, a) => cmdNHAN(c, a)],
+      VAO: [(a, c) => memberNo(a) || (a.length > 0 && a.length <= 5 && findPeople(chatScope(c.member), a).length > 0), (c, a) => cmdVAO(c, a)],
       RA: [none, (c) => cmdRA(c)],
     },
     ctv: {
@@ -780,7 +816,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
         pub = !bk.priv;
       } else {
         const c = COMMANDS[member.role]?.[cmd];
-        if (c && c[0](args)) run = () => c[1](ctx, args, text);
+        if (c && c[0](args, ctx)) run = () => c[1](ctx, args, text);
       }
     }
     if (run) {

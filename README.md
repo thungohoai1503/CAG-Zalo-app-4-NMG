@@ -52,7 +52,7 @@ Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV
 
 Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự ghi lại cuộc trò chuyện:
 
-- `LS <số CTV>`: 20 tin gần nhất của một CTV, gồm tin CTV nhắn (👤), trợ lý trả lời (🤖) và thông báo hệ thống gửi cho CTV (🔔). Số CTV xem bằng `DS`.
+- `LS <số, tên hoặc SĐT CTV>` (ví dụ `LS 3`, `LS An`, `LS bich`): 20 tin gần nhất của một CTV, gồm tin CTV nhắn (👤), trợ lý trả lời (🤖) và thông báo hệ thống gửi cho CTV (🔔). Số CTV xem bằng `DS`.
 - `LSDOI`: tóm tắt hôm nay cả đội hỏi trợ lý những gì. Có Claude thì AI gom theo chủ đề và nêu câu chưa trả lời được; chế độ offline thì liệt kê các câu hỏi gần nhất.
 - Đội trưởng chỉ xem được CTV trong đội mình. Admin xem được mọi người (`LS <số>`) và mọi đội (`LSDOI <mã đội>`).
 - CTV được báo khi đăng ký và trong phần trợ giúp rằng đội trưởng xem được nội dung trao đổi.
@@ -62,10 +62,11 @@ Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự g
 
 Zalo chỉ có chat 1-1 giữa CTV và bot, nên bot đứng giữa chuyển tin. Đội trưởng vẫn chỉ nhắn với bot.
 
-- `NHAN <số CTV> <nội dung>`: gửi một tin cho CTV ("💬 Đội trưởng Lan: …"). CTV nhắn tiếp thì AI vẫn trả lời như thường.
-- `VAO <số CTV>`: vào thẳng cuộc trò chuyện. **AI tạm dừng** với CTV đó; tin CTV gửi chuyển ngay cho đội trưởng, tin đội trưởng gõ chuyển cho CTV. Hai bên được báo khi bắt đầu và kết thúc.
+- `NHAN <số hoặc tên CTV> <nội dung>` (ví dụ `NHAN Bích mai họp 3h`): gửi một tin cho CTV ("💬 Đội trưởng Lan: …"). CTV nhắn tiếp thì AI vẫn trả lời như thường.
+- `VAO <số hoặc tên CTV>`: vào thẳng cuộc trò chuyện. **AI tạm dừng** với CTV đó; tin CTV gửi chuyển ngay cho đội trưởng, tin đội trưởng gõ chuyển cho CTV. Hai bên được báo khi bắt đầu và kết thúc.
 - `RA`: kết thúc, AI trả lời tiếp. Im lặng quá `RELAY_IDLE_MIN` phút (mặc định 30) thì tự kết thúc. Khởi động lại máy chủ cũng kết thúc mọi phiên.
 - Trong phiên, muốn dùng lệnh thì thêm dấu `/`, ví dụ `/BKDOI`. Chỉ riêng `RA` không cần dấu `/`. CTV gõ "ra" là tin bình thường gửi đội trưởng.
+- Tên gõ có dấu hay không dấu đều được, SĐT có dấu cách cũng được. Trùng tên thì bot liệt kê kèm số để chọn. `VAO` / `NHAN` kèm tên chỉ chạy khi tìm thấy người trong đội, nên câu thường như "vào lúc nào thì hết hạn giữ chỗ?" vẫn chuyển cho AI.
 - Câu hỏi AI chuyển lên có sẵn gợi ý `VAO <số>` để trao đổi qua lại thay vì chỉ `TL` một câu.
 - Đội trưởng chỉ `NHAN` / `VAO` được CTV đội mình. Admin được cả CTV lẫn đội trưởng. Mỗi người chỉ ở một phiên một lúc; CTV đang trả lời CÓ / KHÔNG cho đề xuất của AI thì phải chờ xác nhận xong.
 - Lời đội trưởng được ghi vào trí nhớ AI của CTV, nên sau `RA` AI biết đội trưởng đã dặn gì. Mọi tin đều có trong `LS`.
