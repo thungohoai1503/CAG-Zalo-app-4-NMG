@@ -655,3 +655,107 @@ test("bài kiểm tra cơ bản: chưa đủ 10 câu thì quay về đội trư�
   await say("dt1", `DUYET ${store.member("t:moi").no}`);
   assert.equal(store.member("t:moi").status, "active");
 });
+
+test("đội trưởng NHAN: gửi một tin cho CTV đội mình, AI vẫn trả lời như thường", async () => {
+  const { store, core, say, last, inbox } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1");
+  await say("dt1", `NHAN ${an.no} Chiều nay 3h họp đội nhé`);
+  assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: Chiều nay 3h họp đội nhé/);
+  assert.match(last("dt1"), new RegExp(`Đã gửi cho Nguyễn Văn An[\\s\\S]*VAO ${an.no}`));
+  await say("dt1", `NHAN ${store.member("t:ctv2").no} tin cho đội khác`);
+  assert.match(last("dt1"), /Không tìm thấy CTV này trong đội/);
+  // AI nhớ tin đội trưởng nhắn; CTV nhắn tiếp thì vẫn là AI xử lý, không chuyển cho đội trưởng
+  assert.ok(store.db.history["t:ctv1"].some((h) => /Đội trưởng Trần Thị Lan nhắn\) Chiều nay 3h/.test(h.content)));
+  const leaderCount = (inbox.dt1 || []).length;
+  await say("ctv1", "GIO B");
+  assert.match(last("ctv1"), /B\d\d/);
+  assert.equal((inbox.dt1 || []).length, leaderCount);
+});
+
+test("đội trưởng VAO/RA: chuyển tin hai chiều, AI tạm dừng, lệnh dùng bằng dấu /", async () => {
+  const { store, core, say, last, inbox } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1");
+  await say("dt1", `VAO ${an.no}`);
+  assert.match(last("dt1"), /Đã vào cuộc trò chuyện với Nguyễn Văn An/);
+  assert.match(last("ctv1"), /Đội trưởng Trần Thị Lan đang trò chuyện trực tiếp/);
+
+  const ctvInbox = (inbox.ctv1 || []).length;
+  await say("ctv1", "Chị ơi khách muốn giảm thêm được không?");
+  assert.match(last("dt1"), /💬 Nguyễn Văn An \(#\d+\): Chị ơi khách muốn giảm thêm được không\?/);
+  assert.equal((inbox.ctv1 || []).length, ctvInbox); // AI không trả lời CTV
+  await say("dt1", "Em báo khách tối đa 1% nhé");
+  assert.match(last("ctv1"), /💬 Đội trưởng Trần Thị Lan: Em báo khách tối đa 1% nhé/);
+  // CTV gõ "RA" chỉ là tin bình thường gửi đội trưởng
+  await say("ctv1", "ra");
+  assert.match(last("dt1"), /💬 Nguyễn Văn An \(#\d+\): ra/);
+  // đội trưởng dùng lệnh trong phiên bằng dấu /
+  await say("dt1", "/BKDOI");
+  assert.match(last("dt1"), /BK\d+/);
+  assert.doesNotMatch(last("ctv1"), /BKDOI/);
+  // trong phiên, "VAO 4" không có dấu / là tin chat gửi CTV; "/VAO 4" mới là lệnh và bị chặn vì đang trong phiên
+  await say("dt1", `/VAO ${store.member("t:ctv4").no}`);
+  assert.match(last("dt1"), /Gõ RA trước/);
+
+  await say("dt1", "RA");
+  assert.match(last("dt1"), /Đã kết thúc trò chuyện với Nguyễn Văn An/);
+  assert.match(last("ctv1"), /đã kết thúc cuộc trò chuyện trực tiếp\. Trợ lý AI tiếp tục/);
+  // AI nhớ đội trưởng đã nói gì
+  assert.ok(store.db.history["t:ctv1"].some((h) => h.role === "assistant" && /Đội trưởng Trần Thị Lan nói\) Em báo khách tối đa 1%/.test(h.content)));
+  // sau RA: CTV nhắn thì AI trả lời lại, không chuyển cho đội trưởng nữa
+  const leaderCount = (inbox.dt1 || []).length;
+  await say("ctv1", "GIO A");
+  assert.match(last("ctv1"), /A\d\d/);
+  assert.equal((inbox.dt1 || []).length, leaderCount);
+  await say("dt1", "RA");
+  assert.match(last("dt1"), /không ở trong cuộc trò chuyện trực tiếp nào/);
+});
+
+test("VAO: không vào khi CTV đang xác nhận CÓ, admin vào được đội trưởng, tự kết thúc khi im lặng", async () => {
+  const nowRef = { t: Date.now() };
+  const { store, core, say, last } = setup(nowRef);
+  core.seedDemo("t");
+  const an = store.member("t:ctv1");
+  await say("ctv1", "giữ căn B06 cho khách Trần Quốc Bảo 0938555777");
+  assert.match(last("ctv1"), /trả lời CÓ/);
+  await say("dt1", `VAO ${an.no}`);
+  assert.match(last("dt1"), /đang xác nhận một thao tác/);
+  await say("ctv1", "không");
+
+  await say("dt1", `VAO ${an.no}`);
+  await say("dt2", `VAO ${an.no}`); // khác đội
+  assert.match(last("dt2"), /Không tìm thấy CTV này trong đội/);
+  // admin vào được đội trưởng đang không bận
+  await say("admin", `VAO ${store.member("t:dt2").no}`);
+  assert.match(last("admin"), /Đã vào cuộc trò chuyện với Lê Văn Hùng/);
+  await say("dt2", "Dạ em nghe");
+  assert.match(last("admin"), /💬 Lê Văn Hùng \(#\d+\): Dạ em nghe/);
+  // admin không vào được CTV đang trong phiên với đội trưởng khác
+  await say("admin", "RA");
+  await say("admin", `VAO ${an.no}`);
+  assert.match(last("admin"), /đang trò chuyện với Đội trưởng Trần Thị Lan/);
+
+  nowRef.t += 31 * 60000;
+  await core.expireRelays();
+  assert.match(last("ctv1"), /tự kết thúc\. Trợ lý AI tiếp tục/);
+  assert.match(last("dt1"), /tự kết thúc vì im lặng quá 30 phút/);
+  await say("admin", `VAO ${an.no}`);
+  assert.match(last("admin"), /Đã vào cuộc trò chuyện với Nguyễn Văn An/);
+});
+
+test("câu hỏi AI chuyển lên có gợi ý VAO; LS ghi lại cuộc trò chuyện trực tiếp", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  const an = store.member("t:ctv1");
+  await say("ctv1", "GAP khách cần gặp chị gấp");
+  assert.match(last("dt1"), new RegExp(`Trò chuyện trực tiếp: VAO ${an.no}`));
+  await say("dt1", `VAO ${an.no}`);
+  await say("ctv1", "Khách đang ở dự án");
+  await say("dt1", "Chị tới ngay");
+  await say("dt1", "RA");
+  await say("dt1", `LS ${an.no}`);
+  const ls = last("dt1");
+  assert.match(ls, /👤 Khách đang ở dự án/);
+  assert.match(ls, /🔔 💬 Đội trưởng Trần Thị Lan: Chị tới ngay/);
+});

@@ -29,8 +29,8 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 |---|---|
 | Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `BAI`) · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
-| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · các lệnh giỏ hàng như CTV |
-| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` |
+| Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · `NHAN <số> <nội dung>` · `VAO <số>` / `RA` · các lệnh giỏ hàng như CTV |
+| Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` · `NHAN` · `VAO` / `RA` |
 
 Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
 
@@ -57,6 +57,18 @@ Zalo chỉ có chat 1-1 giữa CTV và tài khoản AI, nên hệ thống tự g
 - Đội trưởng chỉ xem được CTV trong đội mình. Admin xem được mọi người (`LS <số>`) và mọi đội (`LSDOI <mã đội>`).
 - CTV được báo khi đăng ký và trong phần trợ giúp rằng đội trưởng xem được nội dung trao đổi.
 - Nhật ký nằm trong `data/chatlog/`, mỗi ngày một file, tự xoá sau `CHATLOG_DAYS` ngày (mặc định 90). Đây là nhật ký riêng, không ảnh hưởng phần AI nhớ ngữ cảnh (12 tin gần nhất).
+
+## Đội trưởng nói chuyện trực tiếp với CTV
+
+Zalo chỉ có chat 1-1 giữa CTV và bot, nên bot đứng giữa chuyển tin. Đội trưởng vẫn chỉ nhắn với bot.
+
+- `NHAN <số CTV> <nội dung>`: gửi một tin cho CTV ("💬 Đội trưởng Lan: …"). CTV nhắn tiếp thì AI vẫn trả lời như thường.
+- `VAO <số CTV>`: vào thẳng cuộc trò chuyện. **AI tạm dừng** với CTV đó; tin CTV gửi chuyển ngay cho đội trưởng, tin đội trưởng gõ chuyển cho CTV. Hai bên được báo khi bắt đầu và kết thúc.
+- `RA`: kết thúc, AI trả lời tiếp. Im lặng quá `RELAY_IDLE_MIN` phút (mặc định 30) thì tự kết thúc. Khởi động lại máy chủ cũng kết thúc mọi phiên.
+- Trong phiên, muốn dùng lệnh thì thêm dấu `/`, ví dụ `/BKDOI`. Chỉ riêng `RA` không cần dấu `/`. CTV gõ "ra" là tin bình thường gửi đội trưởng.
+- Câu hỏi AI chuyển lên có sẵn gợi ý `VAO <số>` để trao đổi qua lại thay vì chỉ `TL` một câu.
+- Đội trưởng chỉ `NHAN` / `VAO` được CTV đội mình. Admin được cả CTV lẫn đội trưởng. Mỗi người chỉ ở một phiên một lúc; CTV đang trả lời CÓ / KHÔNG cho đề xuất của AI thì phải chờ xác nhận xong.
+- Lời đội trưởng được ghi vào trí nhớ AI của CTV, nên sau `RA` AI biết đội trưởng đã dặn gì. Mọi tin đều có trong `LS`.
 
 ## Bài kiểm tra cơ bản khi vào đội (giống web app)
 

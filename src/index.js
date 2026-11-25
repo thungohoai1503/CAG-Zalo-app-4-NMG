@@ -24,7 +24,7 @@ const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "i
 const publicUrl = (env.PUBLIC_URL || "").trim();
 // bài kiểm tra cơ bản: câu hỏi chép từ web app (npm run import-quiz). Chưa đủ 10 câu thì đội trưởng duyệt như cũ.
 const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });
-const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, adminCode: env.ADMIN_CODE || "" });
+const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -49,6 +49,7 @@ if (env.ZALO_ENABLED === "1") {
 
 setInterval(() => chatlog.prune(), 6 * 3600 * 1000);
 setInterval(() => core.expireHolds().catch(console.error), 60000);
+setInterval(() => core.expireRelays().catch(console.error), 60000);
 setInterval(() => core.remindOpenQuestions(Number(env.REMIND_AFTER_MIN || 120) * 60000).catch(console.error), 10 * 60000);
 
 console.log(`[app] AI: ${ai.mode}${ai.mode === "claude" ? " (" + ai.model + ")" : " – chưa có ANTHROPIC_API_KEY, dùng tìm kiếm tài liệu đơn giản"}`);

@@ -57,6 +57,8 @@ const HELP = {
     "• TB <nội dung>: thông báo cho cả đội",
     "• CH: câu hỏi CTV đang chờ trả lời",
     "• TL <mã câu hỏi> <nội dung>: trả lời CTV (ví dụ: TL Q3 Căn này còn)",
+    "• NHAN <số CTV> <nội dung>: nhắn riêng cho một CTV",
+    "• VAO <số CTV>: trò chuyện trực tiếp với CTV (AI tạm dừng) · RA: kết thúc",
     "• MA: xem mã đội để phát cho CTV",
     "• QR: link mời + mã QR của đội · TKQR: thống kê lượt quét, số CTV đăng ký qua QR",
     "• BKDOI: booking của cả đội",
@@ -73,6 +75,7 @@ const HELP = {
     "• TBDT <nội dung>: thông báo cho các đội trưởng",
     "• CH: câu hỏi đội trưởng chuyển lên",
     "• TL <mã câu hỏi> <nội dung>: trả lời đội trưởng",
+    "• NHAN <số> <nội dung>: nhắn riêng · VAO <số>: trò chuyện trực tiếp · RA: kết thúc",
     "• CHUYEN <số CTV> <mã đội>: chuyển CTV sang đội khác",
     "• GIO / CAN <mã căn>: giỏ hàng · BKALL: booking đang giữ và đã cọc",
     "• XNCOC <mã booking>: xác nhận đã nhận cọc",
@@ -83,7 +86,7 @@ const HELP = {
   ].join("\n"),
 };
 
-export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", logger = console, now = () => Date.now() }) {
+export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", relayIdleMs = 30 * 60000, logger = console, now = () => Date.now() }) {
   const db = () => store.db;
   // nhật ký trò chuyện cho đội trưởng / admin xem (LS, LSDOI). Không có chatlog thì bỏ qua.
   const logChat = (key, dir, text, group) => chatlog?.add({ key, dir, text, group });
@@ -104,6 +107,12 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   }
   async function sendMany(members, text) {
     for (const m of members) await sendTo(m, text);
+  }
+  // Ghi lời đội trưởng / admin vào trí nhớ AI của người đó. Lịch sử gửi Claude phải bắt đầu bằng lượt "user"
+  // (store.pushHistory tự bỏ lượt "assistant" đứng đầu), nên khi lịch sử còn trống thì ghi thành ghi chú.
+  function staffNote(key, text) {
+    if ((store.db.history[key] || []).length) store.pushHistory(key, "assistant", text);
+    else store.pushHistory(key, "user", `[Ghi chú cho trợ lý, không phải câu hỏi] ${text}`);
   }
   const activeAdmins = () => db().admins.map((k) => store.member(k)).filter(Boolean);
   // thao tác AI đề xuất, chờ người dùng xác nhận: memberKey -> { action: { cmd, args }, expiresAt }
@@ -341,7 +350,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     Object.assign(q, { status: "answered", answer: text, answeredBy: ctx.key, answeredAt: new Date().toISOString() });
     db().faq.push({ teamId: q.teamId, q: q.summary || q.text, a: text, by: ctx.member.name, at: q.answeredAt });
     const asker = store.member(q.fromKey);
-    if (asker) store.pushHistory(asker.key, "assistant", `(${ROLE_LABEL[ctx.member.role]} ${ctx.member.name} trả lời) ${text}`);
+    if (asker) staffNote(asker.key, `(${ROLE_LABEL[ctx.member.role]} ${ctx.member.name} trả lời) ${text}`);
     store.save();
     await sendTo(asker, `💬 ${ROLE_LABEL[ctx.member.role]} ${ctx.member.name} trả lời câu hỏi [${q.id}]:\n${text}`);
     return ctx.reply(`Đã gửi câu trả lời cho ${label(asker)}.`);
@@ -426,6 +435,103 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     return ctx.reply("📈 Thống kê link mời / QR\n" + teams.map(qrStatsText).join("\n\n"));
   }
 
+  // ---------- đội trưởng / admin nói chuyện trực tiếp với CTV qua bot ----------
+  // Zalo chỉ có chat 1-1 với bot, nên bot đứng giữa chuyển tin hai chiều.
+  // Phiên VAO giữ trong bộ nhớ (khởi động lại thì hết phiên), tự kết thúc khi im lặng quá relayIdleMs.
+  const relays = new Map(); // khoá người trong phiên (cả 2 phía) -> { staffKey, targetKey, lastAt }
+  const RELAY_PREFIX = "/"; // trong phiên, gõ "/BKDOI" để dùng lệnh thay vì gửi cho người kia
+  const who = (m) => `${ROLE_LABEL[m.role]} ${m.name}`;
+
+  // đội trưởng: CTV đang hoạt động trong đội mình · admin: CTV hoặc đội trưởng bất kỳ
+  function reachable(ctx, no) {
+    const m = store.memberByNo(String(no || "").replace("#", ""));
+    const me = ctx.member;
+    if (!m || m.key === me.key || m.status !== "active") return null;
+    if (me.role === "admin") return m.role === "ctv" || m.role === "leader" ? m : null;
+    return m.role === "ctv" && m.teamId === me.teamId ? m : null;
+  }
+  const notFoundMsg = (ctx) => (ctx.member.role === "admin" ? "Không tìm thấy người này (CTV hoặc đội trưởng đang hoạt động)." : "Không tìm thấy CTV này trong đội của anh/chị. Gõ DS để xem số CTV.");
+
+  async function cmdNHAN(ctx, args, raw) {
+    const m = reachable(ctx, args[0]);
+    if (!m) return ctx.reply(notFoundMsg(ctx));
+    const body = raw.split(/\s+/).slice(2).join(" ").trim();
+    await sendTo(m, `💬 ${who(ctx.member)}: ${body}`);
+    staffNote(m.key, `(${who(ctx.member)} nhắn) ${body}`);
+    store.save();
+    return ctx.reply(`Đã gửi cho ${label(m)}. Muốn trò chuyện qua lại: VAO ${m.no}`);
+  }
+
+  async function cmdVAO(ctx, args) {
+    if (ctx.isGroup) return ctx.reply(PRIVATE_NOTE);
+    const m = reachable(ctx, args[0]);
+    if (!m) return ctx.reply(notFoundMsg(ctx));
+    const mine = relays.get(ctx.key);
+    if (mine) {
+      if (mine.targetKey === m.key) return ctx.reply(`Anh/chị đang trò chuyện với ${label(m)} rồi. Gõ RA để kết thúc.`);
+      return ctx.reply(`Anh/chị đang trò chuyện với ${label(store.member(mine.targetKey === ctx.key ? mine.staffKey : mine.targetKey))}. Gõ RA trước rồi VAO người khác.`);
+    }
+    const busy = relays.get(m.key);
+    if (busy) return ctx.reply(`${label(m)} đang trò chuyện với ${who(store.member(busy.staffKey === m.key ? busy.targetKey : busy.staffKey))}. Thử lại sau nhé.`);
+    // đang chờ trả lời CÓ/KHÔNG cho đề xuất của AI thì chữ "có" dễ bị chuyển nhầm
+    const pv = pending.get(m.key);
+    if (pv && pv.expiresAt >= now()) return ctx.reply(`${label(m)} đang xác nhận một thao tác với trợ lý (tối đa 10 phút). Anh/chị thử lại sau ít phút, hoặc dùng NHAN ${m.no} <nội dung>.`);
+    pending.delete(m.key);
+    pending.delete(ctx.key); // đề xuất cũ của chính người vào cuộc: bỏ, tránh "có" sau khi RA chạy nhầm
+    const r = { staffKey: ctx.key, targetKey: m.key, lastAt: now() };
+    relays.set(ctx.key, r);
+    relays.set(m.key, r);
+    await sendTo(m, `👋 ${who(ctx.member)} đang trò chuyện trực tiếp với anh/chị. Tin anh/chị nhắn lúc này sẽ gửi thẳng cho ${ctx.member.role === "admin" ? "admin" : "đội trưởng"}, trợ lý AI tạm dừng.`);
+    return ctx.reply(
+      `Đã vào cuộc trò chuyện với ${label(m)}. Tin anh/chị nhắn từ giờ gửi thẳng cho ${m.name}, trợ lý AI tạm dừng với người này.\n` +
+        `Gõ RA để kết thúc (im lặng ${Math.round(relayIdleMs / 60000)} phút thì tự kết thúc). Cần dùng lệnh thì thêm dấu / phía trước, ví dụ /BKDOI`
+    );
+  }
+
+  async function endRelay(r, reason) {
+    relays.delete(r.staffKey);
+    relays.delete(r.targetKey);
+    const staff = store.member(r.staffKey);
+    const target = store.member(r.targetKey);
+    await sendTo(target, `${reason === "idle" ? "⌛ Cuộc trò chuyện trực tiếp đã tự kết thúc." : `${staff ? who(staff) : "Người quản lý"} đã kết thúc cuộc trò chuyện trực tiếp.`} Trợ lý AI tiếp tục hỗ trợ anh/chị.`);
+    if (reason === "idle") await sendTo(staff, `⌛ Cuộc trò chuyện với ${label(target)} đã tự kết thúc vì im lặng quá ${Math.round(relayIdleMs / 60000)} phút.`);
+  }
+
+  async function cmdRA(ctx) {
+    const r = relays.get(ctx.key);
+    if (!r || r.staffKey !== ctx.key) return ctx.reply("Anh/chị không ở trong cuộc trò chuyện trực tiếp nào.");
+    const target = store.member(r.targetKey);
+    await endRelay(r, "ra");
+    return ctx.reply(`Đã kết thúc trò chuyện với ${label(target)}. Trợ lý AI tiếp tục trả lời người này.`);
+  }
+
+  // chuyển một tin trong phiên; trả về true nếu đã chuyển
+  async function relayTurn(ctx, r, text) {
+    r.lastAt = now();
+    const fromStaff = r.staffKey === ctx.key;
+    const other = store.member(fromStaff ? r.targetKey : r.staffKey);
+    if (!other) {
+      await endRelay(r, "ra");
+      return false;
+    }
+    await sendTo(other, fromStaff ? `💬 ${who(ctx.member)}: ${text}` : `💬 ${label(ctx.member)}: ${text}`);
+    // để AI biết đã trao đổi gì khi tiếp tục trả lời sau phiên
+    if (fromStaff) staffNote(r.targetKey, `(${who(ctx.member)} nói) ${text}`);
+    else store.pushHistory(r.targetKey, "user", text);
+    store.save();
+    return true;
+  }
+
+  // gọi định kỳ: kết thúc phiên im lặng quá lâu
+  async function expireRelays() {
+    const done = new Set();
+    for (const r of relays.values()) {
+      if (done.has(r) || now() - r.lastAt < relayIdleMs) continue;
+      done.add(r);
+      await endRelay(r, "idle");
+    }
+  }
+
   // ---------- lịch sử trò chuyện ----------
   const LS_LIMIT = 20;
   const LS_MAX_CHARS = 3500; // tin Zalo quá dài dễ bị cắt / lỗi
@@ -498,7 +604,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     db().questions.push(q);
     store.save();
     const who = m.role === "ctv" ? `CTV ${label(m)}` : `Đội trưởng ${label(m)} (${teamLabel(m.teamId)})`;
-    const msg = `❓ [${q.id}] ${who} hỏi:\n${text}${reason ? `\n(Lý do AI chuyển: ${reason})` : ""}\nTrả lời: TL ${q.id} <nội dung>`;
+    const msg = `❓ [${q.id}] ${who} hỏi:\n${text}${reason ? `\n(Lý do AI chuyển: ${reason})` : ""}\nTrả lời: TL ${q.id} <nội dung> · Trò chuyện trực tiếp: VAO ${m.no}`;
     if (toRole === "leader") {
       const team = store.team(m.teamId);
       await sendTo(store.member(team?.leaderKey), msg);
@@ -566,6 +672,9 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       LS: [memberNo, (c, a) => cmdLS(c, a)],
       LSDOI: [(a) => a.length === 1, (c, a) => cmdLSDOI(c, a)],
       TKQR: [none, (c) => cmdTKQR(c)],
+      NHAN: [(a) => a.length >= 2 && /^#?\d+$/.test(a[0]), (c, a, t) => cmdNHAN(c, a, t)],
+      VAO: [memberNo, (c, a) => cmdVAO(c, a)],
+      RA: [none, (c) => cmdRA(c)],
     },
     leader: {
       DS: [none, (c) => cmdDS(c)],
@@ -580,6 +689,9 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       LSDOI: [none, (c) => cmdLSDOI(c)],
       QR: [none, (c) => cmdQR(c)],
       TKQR: [none, (c) => cmdTKQR(c)],
+      NHAN: [(a) => a.length >= 2 && /^#?\d+$/.test(a[0]), (c, a, t) => cmdNHAN(c, a, t)],
+      VAO: [memberNo, (c, a) => cmdVAO(c, a)],
+      RA: [none, (c) => cmdRA(c)],
     },
     ctv: {
       GAP: [hasText, (c, a, t) => cmdGAP(c, t)],
@@ -607,6 +719,13 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const member = store.member(key);
     if (member && displayName && !member.name) member.name = displayName;
     const ctx = { channel, userId: String(userId), displayName, key, member, reply, isGroup };
+    // đang trong phiên VAO (chỉ tin riêng, người đã vào đội): chuyển cho người kia; "/lệnh" thì chạy lệnh
+    const relay = !isGroup && member?.status === "active" ? relays.get(key) : null;
+    if (relay) {
+      if (text.startsWith(RELAY_PREFIX)) text = text.slice(RELAY_PREFIX.length).trim();
+      else if (!(relay.staffKey === key && normalize(text) === "RA") && (await relayTurn(ctx, relay, text))) return;
+      if (!text) return;
+    }
     const parts = text.split(/\s+/);
     const cmd = normalize(parts[0]);
     const args = parts.slice(1);
@@ -691,6 +810,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   function seedDemo(channel = "sim") {
     store.reset();
     pending.clear();
+    relays.clear();
     chatlog?.clear();
     invites?.clear();
     const iso =(h) => new Date(now() + h * 3600 * 1000).toISOString();
@@ -753,5 +873,5 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     return { ok: true, tx };
   }
 
-  return { handle, remindOpenQuestions, expireHolds: booking.expireHolds, seedDemo, bankMessage, adapters };
+  return { handle, remindOpenQuestions, expireHolds: booking.expireHolds, expireRelays, seedDemo, bankMessage, adapters };
 }
