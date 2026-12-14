@@ -1865,3 +1865,41 @@ test("đăng ký qua QR: Zalo cho xem số thì lưu luôn, không hỏi; Zalo g
   assert.equal(store.member("t:qr4").needPhone, true);
   assert.match(last("qr4"), /vui lòng ghi số điện thoại để hoàn tất/);
 });
+
+test("cổng nội bộ: chỉ máy này mở được; điện thoại gửi tin ngân hàng và trang quản trị có mật khẩu thì cho qua", async () => {
+  const { localGate } = await import("../src/local-gate.js");
+  const call = (path, { ip = "127.0.0.1", opts = {}, ...h } = {}) => {
+    let out = "qua";
+    localGate(opts)({ path, socket: { remoteAddress: ip }, headers: { host: "localhost:3300", ...h } }, { status: (c) => ({ send: () => (out = c) }) }, () => {});
+    return out;
+  };
+  for (const p of ["/", "/api/send", "/api/state", "/api/seed", "/admin"]) {
+    assert.equal(call(p), "qua");
+    assert.equal(call(p, { ip: "192.168.1.50", host: "192.168.1.12:3300" }), 403, p + " từ máy khác");
+  }
+  assert.equal(call("/api/send", { "cf-connecting-ip": "1.2.3.4" }), 403); // qua tunnel
+  assert.equal(call("/api/seed", { origin: "https://trang-la.example" }), 403); // trang web lạ trên máy này
+  assert.equal(call("/api/state", { host: "trang-la.example" }), 403);
+  assert.equal(call("/api/send", { origin: "http://localhost:3300" }), "qua");
+  assert.equal(call("/api/bank", { ip: "192.168.1.50", host: "192.168.1.12:3300" }), "qua");
+  assert.equal(call("/admin", { ip: "192.168.1.50", host: "x", opts: { adminPassword: "mk" } }), "qua"); // admin.js hỏi mật khẩu
+  assert.equal(call("/api/send", { ip: "192.168.1.50", host: "x", opts: { adminPassword: "mk" } }), 403);
+});
+
+test("sao lưu hằng ngày: mỗi ngày một bản, giữ số bản gần nhất, không chép phiên Zalo, file hỏng thì không lưu", async () => {
+  const { dailyBackup } = await import("../src/backup.js");
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "aizalo-bk-"));
+  assert.equal(dailyBackup({ dataDir }), null); // chưa có dữ liệu
+  fs.writeFileSync(path.join(dataDir, "db.json"), '{"a":1}');
+  fs.writeFileSync(path.join(dataDir, "zalo-credentials.json"), "{}");
+  const t0 = Date.parse("2026-12-01T03:00:00Z");
+  const dir = dailyBackup({ dataDir, keep: 3, now: t0 });
+  assert.deepEqual(fs.readdirSync(dir), ["db.json"]);
+  assert.equal(dailyBackup({ dataDir, keep: 3, now: t0 + 3600000 }), null); // cùng ngày
+  fs.mkdirSync(path.join(dataDir, "sao-luu", "giu-lai"));
+  for (let i = 1; i <= 4; i++) dailyBackup({ dataDir, keep: 3, now: t0 + i * 86400000 });
+  assert.deepEqual(fs.readdirSync(path.join(dataDir, "sao-luu")).sort(), ["2026-12-03", "2026-12-04", "2026-12-05", "giu-lai"]);
+  fs.writeFileSync(path.join(dataDir, "db.json"), '{"a":');
+  assert.throws(() => dailyBackup({ dataDir, keep: 3, now: t0 + 6 * 86400000 }));
+  assert.equal(fs.readdirSync(path.join(dataDir, "sao-luu")).length, 4);
+});

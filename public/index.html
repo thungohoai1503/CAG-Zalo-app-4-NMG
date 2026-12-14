@@ -227,6 +227,7 @@ function renderMsgs(log) {
 }
 
 function renderState(s) {
+  document.getElementById("seed").hidden = !!s.realZalo; // chạy Zalo thật thì không cho xoá dữ liệu để dựng mẫu
   const mode = document.getElementById("mode");
   mode.textContent = s.aiMode === "claude" ? `AI: Claude (${s.model})` : "AI: offline (chưa có API key)";
   mode.className = "pill" + (s.aiMode === "claude" ? "" : " off");

@@ -52,7 +52,8 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
         return a;
       } catch (e) {
         console.warn("[zalo] Phiên đã lưu không dùng được:", e.message);
-        if (onlySaved) throw e;
+        // lỗi mạng thì phiên vẫn còn tốt: báo lỗi để thử lại, không bắt quét QR
+        if (onlySaved || /fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|network/i.test(String(e.message))) throw e;
       }
     } else if (onlySaved) throw new Error("chưa có phiên đã lưu");
     console.log("[zalo] Mở http://localhost:3300/zalo và quét mã QR bằng Zalo của tài khoản trợ lý.");

@@ -48,6 +48,20 @@ CTV và đội trưởng không cần nhớ lệnh. Có thể nhắn "giữ căn
 
 Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV cùng đội hỏi câu tương tự, AI trả lời luôn mà không phải hỏi lại đội trưởng.
 
+## Chạy bot hằng ngày (chạy nền)
+
+| Lệnh (mở PowerShell trong thư mục dự án) | Tác dụng |
+|---|---|
+| `node scripts/bot.js bat` | Bật bot, không cần giữ cửa sổ nào mở |
+| `node scripts/bot.js tat` | Tắt hẳn |
+| `node scripts/bot.js khoi-dong-lai` | Chạy lại sau khi sửa code hoặc `.env` |
+| `node scripts/bot.js xem` | Đang chạy không, và các dòng nhật ký cuối |
+
+- Bot lỗi thoát ra thì tự chạy lại. Nhật ký: `data/logs/bot-<ngày>.log`, giữ 30 ngày.
+- Tự bật khi đăng nhập Windows: lối tắt `AI Zalo CTV` trong thư mục Startup (mở bằng `shell:startup`) chạy lệnh `bat`. Xoá lối tắt là thôi tự bật.
+- Sao lưu: mỗi ngày một bản vào `data/sao-luu/<ngày>/`, giữ `BACKUP_DAYS` bản (14). Khôi phục: `tat`, chép `db.json` của ngày cần lấy đè lên `data/db.json`, rồi `bat`. Ảnh CTV gửi và phiên đăng nhập Zalo không nằm trong bản sao lưu.
+- Cổng 3300 chỉ mở được trên máy chạy bot. Từ máy khác chỉ gọi được `POST /api/bank` (phải có `BANK_TOKEN`), và `/admin` khi đã đặt `ADMIN_WEB_PASSWORD`.
+
 ## Trang admin (web)
 
 Mở http://localhost:3300/admin trên máy chạy bot. Chỉ xem, không gửi tin, không sửa dữ liệu. Tự cập nhật 15 giây một lần.

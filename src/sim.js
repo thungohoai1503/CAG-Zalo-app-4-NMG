@@ -2,6 +2,7 @@ import fs from "node:fs";
 // Kênh GIẢ LẬP: mỗi "người" là một khung chat trên trình duyệt, đi qua đúng lõi như Zalo thật.
 import express from "express";
 import { mountAdmin } from "./admin.js";
+import { localGate } from "./local-gate.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,6 +36,7 @@ export function createSimAdapter() {
 
 export function startSimServer({ core, store, sim, ai, port, bank = {}, invite = {}, zalo = null, admin = null }) {
   const app = express();
+  app.use(localGate({ adminPassword: admin?.password })); // chỉ máy này; trừ tin ngân hàng (có khoá) và trang quản trị (có mật khẩu)
   app.use(express.json({ limit: "12mb" })); // ảnh gửi từ khung chat giả lập
   app.use(express.text({ type: "text/*" }));
   app.set("port", port);
@@ -90,6 +92,7 @@ if(s.state==="qr"){q.src="/zalo/qr.png?t="+s.at;q.style.display="block"}else q.s
       inviteBase: invite.publicUrl || (invite.port ? `${req.protocol}://${req.hostname}:${invite.port}` : ""),
       aiMode: ai.mode,
       model: ai.model,
+      realZalo: !bank.allowSim,
       teams: db.teams.map((t) => ({
         ...t,
         leader: store.member(t.leaderKey),
@@ -133,7 +136,9 @@ if(s.state==="qr"){q.src="/zalo/qr.png?t="+s.at;q.style.display="block"}else q.s
     res.json({ ok: r.ok, reason: r.reason, tx: r.tx && { id: r.tx.id, status: r.tx.status, bookingId: r.tx.bookingId } });
   });
 
+  // xoá hết rồi dựng dữ liệu mẫu: chỉ khi chưa chạy Zalo thật, tránh bấm nhầm mất CTV và giỏ hàng thật
   app.post("/api/seed", (_req, res) => {
+    if (!bank.allowSim) return res.status(403).json({ error: "Đang chạy Zalo thật, không dựng dữ liệu mẫu được" });
     core.seedDemo("sim");
     sim.clear();
     res.json({ ok: true });

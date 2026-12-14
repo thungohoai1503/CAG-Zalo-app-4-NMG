@@ -6,6 +6,7 @@ import { createAI } from "./ai.js";
 import { createChatLog } from "./chatlog.js";
 import { createInvites, startInviteServer } from "./invite.js";
 import { createQuiz } from "./quiz.js";
+import { dailyBackup } from "./backup.js";
 import { readWebapp } from "./webapp-sync.js";
 import { createSimAdapter, startSimServer } from "./sim.js";
 
@@ -51,12 +52,16 @@ if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin 
 if (zaloInfo) {
   const { startZaloPersonal, zaloStatus } = await import("./zalo-personal.js");
   zaloInfo.status = zaloStatus;
-  startZaloPersonal({ core, root, env })
-    .then((a) => (adapters.zalo = a))
-    .catch((e) => {
-      Object.assign(zaloStatus, { state: "closed", note: "Lỗi: " + e.message, at: Date.now() });
-      console.error("[zalo] không nối được:", e.message);
-    });
+  // máy vừa bật có thể chưa có mạng: chưa nối được thì thử lại, giãn dần 15 giây -> 5 phút
+  const connectZalo = (wait = 15000) =>
+    startZaloPersonal({ core, root, env })
+      .then((a) => (adapters.zalo = a))
+      .catch((e) => {
+        Object.assign(zaloStatus, { state: "closed", note: `Lỗi: ${e.message}. Tự thử lại sau ${Math.round(wait / 1000)} giây`, at: Date.now() });
+        console.error(`[zalo] không nối được: ${e.message}, thử lại sau ${Math.round(wait / 1000)} giây`);
+        setTimeout(() => connectZalo(Math.min(wait * 2, 5 * 60000)), wait);
+      });
+  connectZalo();
 }
 
 if (catalog) {
@@ -66,6 +71,17 @@ if (catalog) {
   setInterval(syncNow, Math.max(1, Number(env.WEBAPP_SYNC_MIN || 5)) * 60000);
 } else console.log("[webapp] Chưa đặt WEBAPP_DB: dùng giỏ hàng mẫu.");
 setInterval(() => chatlog.prune(), 6 * 3600 * 1000);
+// sao lưu dữ liệu mỗi ngày một bản (kiểm tra lúc bật và mỗi giờ), giữ BACKUP_DAYS bản
+const backupNow = () => {
+  try {
+    const dir = dailyBackup({ dataDir: path.join(root, env.DATA_DIR || "data"), keep: Math.max(1, Number(env.BACKUP_DAYS || 14)) });
+    if (dir) console.log("[sao-luu] đã lưu bản hôm nay: " + path.relative(root, dir));
+  } catch (e) {
+    console.error("[sao-luu] lỗi:", e.message);
+  }
+};
+backupNow();
+setInterval(backupNow, 3600 * 1000);
 // xét Elite đầu tháng (chạy mỗi giờ, mỗi tháng chỉ xét một lần)
 core.monthlyEliteCheck().catch(console.error);
 setInterval(() => core.monthlyEliteCheck().catch(console.error), 3600 * 1000);
