@@ -96,21 +96,21 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     const now_ = monthKey(now());
     const head = `Hạng hiện tại của anh/chị: ${m.level ? LEVEL_NAME[m.level] : "chưa có hạng"}.`;
     if (!m.level) {
-      return `${head}\nĐể lên Connector (giữ chỗ cho khách, nhận hoa hồng):\n• Bài kiểm tra cơ bản 10 câu, đúng từ 9: ${q("basic")}\nGõ BAI để làm bài nhé.`;
+      return `${head}\nĐể lên Connector (giữ chỗ cho khách, nhận hoa hồng):\n• Bài kiểm tra cơ bản 10 câu (sai được chọn lại): ${q("basic")}\nGõ LAM BAI để bắt đầu nhé.`;
     }
     if (m.level === "connector") {
       const tr = hasTraining(m.key) ? "✅ đã duyệt" : hasTraining(m.key, "pending") ? "đang chờ đội trưởng duyệt" : "chưa gửi";
       return (
-        `${head}\nĐể lên Partner cần đủ 2 điều kiện:\n• Bài kiểm tra cao cấp 10 câu, đúng từ 9: ${q("advanced")}\n• Ảnh tham gia training được đội trưởng duyệt: ${tr}\n` +
-        `${m.advancedPassedAt ? "" : "Gõ BAI để làm bài cao cấp. "}${hasTraining(m.key) || hasTraining(m.key, "pending") ? "" : "Ảnh training anh/chị gửi thẳng vào khung chat này là em chuyển đội trưởng duyệt."}`
+        `${head}\nĐể lên Partner cần đủ 2 điều kiện:\n• Bài kiểm tra cao cấp 10 câu (sai được chọn lại): ${q("advanced")}\n• Ảnh tham gia training được đội trưởng duyệt: ${tr}\n` +
+        `${m.advancedPassedAt ? "" : "Gõ LAM BAI để làm bài cao cấp. "}${hasTraining(m.key) || hasTraining(m.key, "pending") ? "" : "Ảnh training anh/chị gửi thẳng vào khung chat này là em chuyển đội trưởng duyệt."}`
       ).trim();
     }
     if (m.level === "partner") {
       const n = approvedPosts(m.key);
       const wait = pendingPosts(m.key, now_);
       return (
-        `${head}\nĐể lên Elite cần đủ 2 điều kiện:\n• Bài kiểm tra chuyên sâu 10 câu, đúng từ 9: ${q("expert")}\n• Bài viết được đội trưởng duyệt trong tháng ${monthLabel(now_)}: ${n}/${ELITE_POSTS_PER_MONTH}${wait ? ` (còn ${wait} bài chờ duyệt)` : ""}\n` +
-        `${m.expertPassedAt ? "" : "Gõ BAI để làm bài chuyên sâu. "}Mỗi tuần anh/chị gửi ảnh chụp bài viết vào khung chat này, em chuyển đội trưởng duyệt.`
+        `${head}\nĐể lên Elite cần đủ 2 điều kiện:\n• Bài kiểm tra chuyên sâu 10 câu (sai được chọn lại): ${q("expert")}\n• Bài viết được đội trưởng duyệt trong tháng ${monthLabel(now_)}: ${n}/${ELITE_POSTS_PER_MONTH}${wait ? ` (còn ${wait} bài chờ duyệt)` : ""}\n` +
+        `${m.expertPassedAt ? "" : "Gõ LAM BAI để làm bài chuyên sâu. "}Mỗi tuần anh/chị gửi ảnh chụp bài viết vào khung chat này, em chuyển đội trưởng duyệt.`
       ).trim();
     }
     const n = approvedPosts(m.key);

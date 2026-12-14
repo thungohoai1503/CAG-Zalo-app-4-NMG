@@ -70,8 +70,9 @@ export function createInvites({ file, store, now = () => Date.now(), logger = co
     return true;
   }
 
-  function stats(teamId) {
-    const all = read().filter((e) => e.teamId === teamId);
+  // since: chỉ tính lượt quét / đăng ký từ thời điểm này (0 = toàn bộ)
+  function stats(teamId, since = 0) {
+    const all = read().filter((e) => e.teamId === teamId && (e.t || 0) >= since);
     const visits = all.filter((e) => e.type === "visit");
     const today = dayOf(now());
     const claimed = new Map(); // memberKey -> lúc nhận

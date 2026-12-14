@@ -23,6 +23,7 @@ const emptyDb = () => ({
   webSync: null,
   // ảnh CTV gửi để xét hạng: { id, memberKey, teamId, kind: 'training'|'post', file, note, status: 'pending'|'approved'|'rejected', reviewerKey, reviewNote, createdAt, reviewedAt }
   proofs: [],
+  catalogOwned: false, // true = giỏ hàng nhập trên trang quản trị, không đồng bộ web app
   eliteCheckedMonth: null,
   syncAlerts: [],
   // phiên VAO đang mở: { staffKey, targetKey, lastAt }

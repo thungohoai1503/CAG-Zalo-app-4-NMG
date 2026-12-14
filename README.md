@@ -27,7 +27,7 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 
 | Ai | Lệnh |
 |---|---|
-| Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `BAI`) · `DT <mã mời> <tên đội>` để làm đội trưởng |
+| Người mới | `DK <mã đội> <họ tên> <SĐT>` để làm CTV, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `LÀM BÀI`) · `DT <mã mời> <tên đội>` để làm đội trưởng |
 | CTV | Nhắn tự do thì AI trả lời (AI đọc được giỏ hàng trực tiếp) · `GIO` / `GIO B` · `CAN <mã căn>` · `GIU <mã căn> <tên khách> <SĐT khách>` · `COC <mã booking>` · `HUY <mã booking>` · `BK` · `HH` · `GAP <nội dung>` · `TOI` |
 | Đội trưởng | `DS` · `CHO` · `DUYET <số>` / `TUCHOI <số>` · `TB <nội dung>` · `CH` · `TL <mã> <nội dung>` · `MA` · `BKDOI` · `LS <số CTV>` · `LSDOI` · `QR` · `TKQR` · `NHAN <số> <nội dung>` · `VAO <số>` / `RA` · các lệnh giỏ hàng như CTV |
 | Admin | `ADMIN <mã admin>` (lần đầu) · `MOI` · `DSDOI` · `TBALL` · `TBDT` · `CH` · `TL` · `CHUYEN <số CTV> <mã đội>` · `GIO` · `BKALL` · `XNCOC <mã>` · `BAN <mã>` · `TRAHH <mã>` · `HUY <mã>` · `LS <số>` · `LSDOI <mã đội>` · `TKQR` · `NHAN` · `VAO` / `RA` · `DONGBO` |
@@ -40,13 +40,24 @@ Luồng booking giống web app: giữ tạm 24 giờ (nhắc trước 2 giờ, 
 
 CTV và đội trưởng không cần nhớ lệnh. Có thể nhắn "giữ căn B06 cho khách Trần Quốc Bảo 0938555777", "khách căn B05 chuyển cọc rồi" hoặc "huỷ giữ căn A03 giúp anh".
 
-- AI chỉ **đề xuất**. Hệ thống kiểm tra trước (căn còn trống không, booking có phải của mình hoặc đội mình không), nhắc lại thông tin rồi hỏi CÓ / KHÔNG. Trả lời CÓ thì mới chạy đúng lệnh GIU / COC / HUY, với đủ kiểm tra và thông báo như khi tự gõ lệnh.
+- **Giữ chỗ và báo cọc** bằng câu thường: hệ thống kiểm tra (căn còn nhận giữ không, đủ tên và SĐT khách, booking có phải của mình không) rồi chạy luôn lệnh GIU / COC, kết quả nhắc lại căn, khách, SĐT. **Huỷ booking** thì nhắc lại rồi hỏi CÓ / KHÔNG, trả lời CÓ mới huỷ. Nói muốn xem giỏ hàng, căn, booking, hoa hồng thì chạy luôn GIỎ / CĂN / BK / HH.
 - Thiếu tên hoặc SĐT khách thì AI hỏi lại. Thông tin có thể gửi qua nhiều tin. Chỉ nói tên căn thì AI tự tìm mã booking.
 - Đề xuất hết hạn sau 10 phút. Nếu nhắn chuyện khác thì đề xuất cũ bị bỏ, nên một chữ "ok" sau đó không chạy nhầm.
 - Trong nhóm Zalo, AI không đặt chỗ.
 - AI không làm các việc liên quan đến tiền: xác nhận cọc, chốt bán, chi hoa hồng vẫn do phòng kinh doanh làm.
 
 Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV cùng đội hỏi câu tương tự, AI trả lời luôn mà không phải hỏi lại đội trưởng.
+
+## Trang admin (web)
+
+Mở http://localhost:3300/admin trên máy chạy bot. Chỉ xem, không gửi tin, không sửa dữ liệu. Tự cập nhật 15 giây một lần.
+
+- **Cột trái**: các đội, đội trưởng, CTV (hạng, cách vào đội, lần nhắn gần nhất), ô tìm theo tên / SĐT / mã đội.
+- **Hội thoại**: chọn một người để xem toàn bộ tin theo ngày, phân loại màu: CTV hỏi trợ lý, trợ lý trả lời, **đội trưởng ↔ CTV** (NHẮN, trò chuyện trực tiếp VÀO, trả lời câu hỏi), thông báo hệ thống. Lọc "AI ↔ CTV" / "Đội trưởng ↔ CTV", xem 7 / 30 / 90 ngày (nhật ký giữ `CHATLOG_DAYS` ngày).
+- **CTV gia nhập đội**: ngày vào, đội, **qua đội trưởng nào**, cách vào (quét QR / link mời, gõ mã đội, gõ SĐT đội trưởng, admin chuyển đội), hạng, còn trong đội hay đã rời.
+- **Câu hỏi chuyển lên**: các câu AI chuyển đội trưởng / admin và câu trả lời.
+- Mã admin (`ADMIN <mã>`) không được ghi vào nhật ký.
+- **Xem từ xa**: đặt `ADMIN_WEB_PASSWORD` (mật khẩu dài) trong `.env`, đăng nhập bằng tên `admin`. Chưa đặt mật khẩu thì mọi truy cập đi qua Cloudflare / mạng khác đều bị chặn. Lưu ý: cổng 3300 còn có trang giả lập (gửi tin với tư cách bất kỳ ai), nên khi đưa ra Internet phải tách trang admin sang cổng riêng hoặc tắt trang giả lập, không mở thẳng cổng 3300.
 
 ## Đội trưởng xem CTV đã hỏi gì
 
@@ -77,12 +88,13 @@ CTV gửi `ĐK <mã đội> <họ tên> <SĐT>` (hoặc quét QR) là **vào đ�
 
 | Hạng | Điều kiện |
 |---|---|
-| Connector | Bài cơ bản 10 câu, đúng từ 9 |
-| Partner | Connector + bài cao cấp (đúng từ 9/10) + ảnh tham gia training được đội trưởng duyệt |
-| Elite | Partner + bài chuyên sâu (đúng từ 9/10) + 4 bài viết được đội trưởng duyệt trong tháng |
+| Connector | Bài cơ bản 10 câu, trả lời đúng hết (sai được chọn lại) |
+| Partner | Connector + bài cao cấp (đúng hết 10 câu) + ảnh tham gia training được đội trưởng duyệt |
+| Elite | Partner + bài chuyên sâu (đúng hết 10 câu) + 4 bài viết được đội trưởng duyệt trong tháng |
 
-- `BÀI`: làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot hỏi từng câu, CTV trả lời A, B, C hoặc D, bot ghi nhận rồi ra câu mới. `DỪNG` để tạm dừng, `LÀM TIẾP` để làm tiếp. Đang làm dở vẫn hỏi AI được. 10 câu bốc ngẫu nhiên, đáp án xáo thứ tự; chấm xong chỉ báo số câu đúng; trượt thì làm lại đúng 10 câu đó.
-- `NÂNG HẠNG` (hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
+- `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết 10 câu là qua; đội trưởng thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
+- **Lệnh tắt 2 chữ cái cho CTV** (chữ cái đầu của lệnh nhiều chữ, hoa / thường đều được): `LB` làm bài · `LT` làm tiếp · `LL` làm lại · `NH` nâng hạng · `XA` / `XC` xưng anh / chị. Đội trưởng chỉ có một lệnh tắt: `TC <số CTV>` để từ chối CTV (mời rời đội); còn lại đội trưởng và admin gõ lệnh đầy đủ (DUYỆT ẢNH, TỪ CHỐI ẢNH, DUYỆT TẤT CẢ, ĐỒNG BỘ…) để tránh nhầm. Lệnh đầy đủ vẫn dùng được cho mọi người.
+- `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
 - **Ảnh**: CTV gửi ảnh vào khung chat. Connector gửi là ảnh training, Partner trở lên gửi là ảnh bài viết (ghi "training" / "bài viết" kèm ảnh để chọn rõ). Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho đội trưởng kèm mã (A1, A2…).
 - Đội trưởng: `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Đủ điều kiện là tự lên hạng, CTV và đội trưởng đều được báo.
 - **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; đội trưởng duyệt muộn đủ bài tháng đó thì tự trả lại Elite.

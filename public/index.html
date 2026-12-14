@@ -87,7 +87,7 @@
       Bấm tên một người ở "Cơ cấu đội" để mở khung chat của họ.<br>
       CTV: GIO B · CAN B04 · GIU B04 Nguyễn Văn Khách 0909123456 · COC BK8 · BK · HH<br>
       CTV hỏi tự do: "còn căn nào block C hướng Nam dưới 4,8 tỷ không"<br>
-      CTV đặt chỗ bằng lời: "giữ căn B06 cho khách Trần Quốc Bảo 0938555777" → trả lời CÓ<br>
+      CTV đặt chỗ bằng lời: "giữ căn B06 cho khách Trần Quốc Bảo 0938555777" (giữ ngay) · "huỷ BK8 giúp em" → trả lời CÓ<br>
       CTV: "khách xin chiết khấu thêm 2% được không" → đội trưởng nhận, trả lời TL Q1 …<br>
       Đội trưởng: DS, CHO, DUYET 9, BKDOI, TB …<br>
       Admin: BKALL, XNCOC BK4, BAN BK3, TRAHH BK5, DSDOI<br>
@@ -106,7 +106,7 @@ function loadOpen() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || D
 function saveOpen() { try { localStorage.setItem(LS_KEY, JSON.stringify(Object.keys(panes))); } catch {} }
 const msgHistory = {}; // userId -> tin đã nhận, để mở lại khung không mất tin
 const ROLE = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
-let since = 0, state = null;
+let since = 0, state = null, shown = new Set();
 const panes = {};
 
 // chỉ vẽ lại khi nội dung đổi, để không làm mất cú bấm đang dở
@@ -114,6 +114,25 @@ function setHtml(id, html) { const el = document.getElementById(id); if (el._htm
 function who(m) { return m ? `<button class="who" data-uid="${esc(m.userId)}">${esc(m.name)}</button>` : "?"; }
 document.addEventListener("click", e => { const b = e.target.closest(".who"); if (b) openPane(b.dataset.uid); });
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ảnh chụp điện thoại thường vài MB: thu cạnh dài về tối đa 1600px, lưu JPEG ~85% (như Zalo nén ảnh) cho nhẹ khi gửi
+async function shrinkImage(file, maxSide = 1600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
+    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; // ảnh PNG nền trong suốt -> nền trắng khi đổi sang JPEG
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 function addPane(p) {
   if (panes[p.userId]) return;
@@ -127,11 +146,18 @@ function addPane(p) {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    const imageBase64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    let imageBase64;
+    try {
+      imageBase64 = await shrinkImage(f);
+    } catch {
+      alert("Không đọc được ảnh này, anh/chị thử ảnh khác (PNG, JPG) nhé.");
+      return;
+    }
     const input = el.querySelector('input:not([type="file"])');
     const text = input.value.trim();
     input.value = "";
-    await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: p.userId, name: p.name, text, imageBase64 }) });
+    const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: p.userId, name: p.name, text, imageBase64 }) });
+    if (!r.ok) alert(r.status === 413 ? "Ảnh vẫn quá lớn, anh/chị chọn ảnh nhỏ hơn nhé." : "Gửi ảnh chưa được, anh/chị thử lại nhé.");
     poll();
   });
   el.querySelector("form").addEventListener("submit", async (e) => {
@@ -150,6 +176,11 @@ function addPane(p) {
   saveOpen();
   return el;
 }
+// [[b,big,green]]chữ[[/]] -> HTML (chữ được thoát ký tự trước, chỉ thêm thẻ span)
+const RICH_CSS = { b: "font-weight:700", i: "font-style:italic", u: "text-decoration:underline", big: "font-size:1.2em", small: "font-size:.85em", red: "color:#db342e", orange: "color:#f27806", yellow: "color:#c99400", green: "color:#15a85f" };
+function richHtml(t) {
+  return esc(t).replace(/\[\[([a-z,]+)\]\]([\s\S]*?)\[\[\/\]\]/g, (_, names, inner) => `<span style="${names.split(",").map((n) => RICH_CSS[n]).filter(Boolean).join(";")}">${inner}</span>`);
+}
 function appendMsg(userId, m) {
   const box = panes[userId]?.el.querySelector(".msgs");
   if (!box) return;
@@ -162,7 +193,7 @@ function appendMsg(userId, m) {
     im.className = "mimg";
     d.appendChild(im);
   }
-  if (m.text) d.appendChild(document.createTextNode((m.img ? "\n" : "") + m.text));
+  if (m.text) { const sp = document.createElement("span"); sp.innerHTML = richHtml((m.img ? "\n" : "") + m.text); d.appendChild(sp); }
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
 }
@@ -173,9 +204,21 @@ function openPane(userId) {
   el.querySelector('input:not([type="file"])').focus();
 }
 
+let boot = null;
 function renderMsgs(log) {
+  // máy chủ vừa khởi động lại: số thứ tự tin đếm lại từ đầu -> giữ tin đang hiện, nhận tin mới từ đầu
+  if (log._boot && boot !== null && log._boot !== boot) {
+    boot = log._boot;
+    since = 0;
+    shown = new Set(); // máy chủ đánh số tin lại từ đầu
+    return;
+  }
+  boot = log._boot ?? boot;
   for (const [userId, list] of Object.entries(log)) {
+    if (userId === "_boot") continue;
     for (const m of list) {
+      if (shown.has(m.id)) continue; // đã hiện rồi (hai lượt hỏi trả về trùng tin)
+      shown.add(m.id);
       since = Math.max(since, m.id);
       (msgHistory[userId] ||= []).push(m);
       appendMsg(userId, m);
@@ -202,7 +245,7 @@ function renderState(s) {
   setHtml("bks", s.bookings.slice(0, 10).map(b =>
     `<div class="q"><b>${b.id}</b> ${esc(b.unitCode)} · ${BKS[b.status]}${b.depositReported && b.status === "holding" ? ' · <span class="st-open">chờ XN cọc</span>' : ""}<br>${esc(nameOf(b.ctvKey))} · khách ${esc(b.customerName)}</div>`).join("") || "<i>Chưa có</i>");
   setHtml("banktx", (s.bankTx || []).slice(0, 5).map(t =>
-    `<div class="q"><b>${t.id}</b> +${(t.amount / 1e6).toLocaleString("vi-VN")} triệu · ${esc(t.bookingId || "?")} · ${TX[t.status] || t.status}</div>`).join("") || "<i>Chưa có tin</i>");
+    `<div class="q"><b>${t.id}</b> +${t.amount < 1e6 ? t.amount.toLocaleString("vi-VN") + "đ" : (t.amount / 1e6).toLocaleString("vi-VN") + " triệu"} · ${esc(t.bookingId || "?")} · ${TX[t.status] || t.status}</div>`).join("") || "<i>Chưa có tin</i>");
   const byKey = Object.fromEntries(s.members.map(m => [m.key, m]));
   setHtml("qs", s.questions.map(q => `
     <div class="q"><b>${q.id}</b> <span class="st-${q.status}">${q.status === "open" ? "chờ" : "đã trả lời"}</span> · ${esc(byKey[q.fromKey]?.name)} → ${q.toRole === "leader" ? "đội trưởng" : "admin"}<br>${esc(q.summary)}</div>`).join("") || "<i>Chưa có</i>");
@@ -213,11 +256,15 @@ function renderState(s) {
   }
 }
 
+let polling = false;
 async function poll() {
+  if (polling) return; // lượt trước chưa xong (tin có ảnh nặng hơn) thì không hỏi chồng, tránh hiện một tin 2 lần
+  polling = true;
   try {
     const [log, s] = await Promise.all([fetch("/api/log?since=" + since).then(r => r.json()), fetch("/api/state").then(r => r.json())]);
     renderMsgs(log); state = s; renderState(s);
   } catch (e) { console.error(e); }
+  finally { polling = false; }
 }
 
 const TX = { matched: "đã tự xác nhận", waiting: "chờ CTV báo cọc", short: "thiếu tiền", unmatched: "không rõ booking", late: "booking không còn giữ", duplicate: "tin lặp" };

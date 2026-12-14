@@ -1,7 +1,7 @@
-// Bài kiểm tra cơ bản qua chat, cùng luật web app booking (server/levels.js):
+// Bài kiểm tra qua chat (cơ bản / cao cấp / chuyên sâu):
 //  - bốc ngẫu nhiên 10 câu đang bật, đáp án xáo thứ tự theo từng lượt (không đoán theo vị trí A/B/C/D)
-//  - đúng >= 9/10 là qua: CTV vào đội, hạng Connector
-//  - chấm xong chỉ báo số câu đúng, không lộ đáp án; trượt thì làm lại đúng 10 câu đó (đáp án xáo lại)
+//  - chấm từng câu ngay: đúng thì qua câu tiếp, sai thì báo không chính xác và hỏi lại câu đó (không lộ đáp án đúng)
+//  - trả lời đúng đủ 10 câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để đội trưởng xem.
 //
 // Ngân hàng câu hỏi: data/quiz.json, chép từ CSDL web app bằng `npm run import-quiz` (chỉ đọc web app).
 // Dạng: [{ id, tier: 'basic'|'advanced'|'expert', question, options: [4 đáp án], correct: 0-3, active }]
@@ -9,7 +9,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 
 export const QUIZ_SIZE = 10;
-export const PASS_SCORE = 9;
+export const PASS_SCORE = 10; // sai được chọn lại nên phải đúng đủ cả 10 câu
 export const LETTERS = ["A", "B", "C", "D"];
 
 const shuffle = (a) => {
@@ -81,19 +81,23 @@ export function createQuiz({ file, store, now = () => Date.now(), logger = conso
     return `Câu ${i + 1}/${a.ids.length}: ${q.question}\n${opts.join("\n")}\nTrả lời A, B, C hoặc D.`;
   }
 
-  // ghi một câu trả lời; đủ câu thì chấm
+  // chấm câu đang hỏi: sai thì giữ nguyên câu (hỏi lại), đúng thì ghi nhận và sang câu tiếp; đúng đủ câu thì xong bài
   function answer(a, letter) {
     const pos = LETTERS.indexOf(letter);
     if (pos < 0 || a.submittedAt) return null;
+    const id = a.ids[a.answers.length];
+    const q = byId(id);
+    // câu bị gỡ khỏi ngân hàng giữa chừng: coi như đúng để không kẹt bài
+    const correct = !q || a.orders[id][pos] === q.correct;
+    if (!correct) {
+      a.wrong = (a.wrong || 0) + 1;
+      return { correct: false, done: false };
+    }
     a.answers.push(pos);
-    if (a.answers.length < a.ids.length) return { done: false };
-    let score = 0;
-    a.ids.forEach((id, i) => {
-      const q = byId(id);
-      if (q && a.orders[id][a.answers[i]] === q.correct) score++;
-    });
+    if (a.answers.length < a.ids.length) return { correct: true, done: false };
+    const score = a.ids.length;
     Object.assign(a, { score, passed: score >= PASS_SCORE, submittedAt: new Date(now()).toISOString() });
-    return { done: true, score, passed: a.passed, size: a.ids.length };
+    return { correct: true, done: true, score, passed: a.passed, size: a.ids.length, wrong: a.wrong || 0 };
   }
 
   function summary(memberKey, tier = "basic") {

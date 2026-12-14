@@ -1,10 +1,12 @@
 import fs from "node:fs";
 // Kênh GIẢ LẬP: mỗi "người" là một khung chat trên trình duyệt, đi qua đúng lõi như Zalo thật.
 import express from "express";
+import { mountAdmin } from "./admin.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const BOOT = Date.now(); // mã lần khởi động máy chủ
 
 export function createSimAdapter() {
   const logs = new Map(); // userId -> [{ id, dir, text, ts }]
@@ -16,6 +18,7 @@ export function createSimAdapter() {
   };
   return {
     name: "sim",
+    rich: true, // giao diện tự đổi dấu đánh kiểu chữ thành HTML
     logs,
     push,
     clear: () => logs.clear(),
@@ -30,10 +33,13 @@ export function createSimAdapter() {
   };
 }
 
-export function startSimServer({ core, store, sim, ai, port, bank = {}, invite = {}, zalo = null }) {
+export function startSimServer({ core, store, sim, ai, port, bank = {}, invite = {}, zalo = null, admin = null }) {
   const app = express();
   app.use(express.json({ limit: "12mb" })); // ảnh gửi từ khung chat giả lập
   app.use(express.text({ type: "text/*" }));
+  app.set("port", port);
+  // trang admin xem hội thoại / gia nhập đội (có mật khẩu hoặc chỉ máy này), đặt trước trang tĩnh
+  if (admin) mountAdmin(app, { store, core, ...admin });
   app.use(express.static(path.join(here, "..", "public")));
 
   // đăng nhập Zalo trợ lý: quét QR tại http://localhost:<PORT>/zalo
@@ -72,7 +78,8 @@ if(s.state==="qr"){q.src="/zalo/qr.png?t="+s.at;q.style.display="block"}else q.s
 
   app.get("/api/log", (req, res) => {
     const since = Number(req.query.since || 0);
-    const out = {};
+    // _boot: mã lần khởi động; trang thấy mã đổi (máy chủ vừa chạy lại, số thứ tự tin đếm lại) thì tự tải lại
+    const out = { _boot: BOOT };
     for (const [userId, list] of sim.logs) out[userId] = list.filter((m) => m.id > since);
     res.json(out);
   });

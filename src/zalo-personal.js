@@ -8,6 +8,7 @@
 // - Mất kết nối thì tự nối lại, giãn cách tăng dần (15 giây → tối đa 10 phút). Phiên đăng nhập hỏng hẳn thì hiện mã QR mới ở /zalo.
 import fs from "node:fs";
 import path from "node:path";
+import { parseRich } from "./rich.js";
 
 const GROUP_TRIGGER = /^\s*(@\s*AI\b|AI\s+ơi\b|AI\s+oi\b)[\s,:]*/i;
 
@@ -81,6 +82,8 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
 
   // ---------- hàng đợi gửi tin (giữ nguyên qua các lần nối lại; đang mất kết nối thì chờ) ----------
   const delay = Number(env.ZALO_SEND_DELAY_MS || 4000);
+  // phần tiếp theo của cùng một câu trả lời (cùng người, xếp hàng gần như cùng lúc): chờ ngắn như người đang gõ tiếp
+  const partDelay = Number(env.ZALO_PART_DELAY_MS || 1500);
   const queue = [];
   let running = false;
   let online = false;
@@ -88,22 +91,25 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
     if (running || !online) return;
     running = true;
     while (queue.length && online) {
-      const { threadId, type, text, image } = queue[0];
+      const { threadId, type, text, image, at } = queue[0];
       try {
         const attachments = image ? [{ data: image.data, filename: image.filename, metadata: { totalSize: image.data.length, width: image.width, height: image.height } }] : undefined;
-        await api.sendMessage(attachments ? { msg: text, attachments } : { msg: text }, threadId, type);
+        const { text: msg, styles } = parseRich(text);
+        await api.sendMessage({ msg, ...(styles.length ? { styles } : {}), ...(attachments ? { attachments } : {}) }, threadId, type);
         queue.shift();
       } catch (e) {
         console.error("[zalo] gửi lỗi:", e.message);
         if (!online) break; // mất kết nối giữa chừng: giữ tin lại, nối lại xong gửi tiếp
         queue.shift();
       }
-      await new Promise((r) => setTimeout(r, delay));
+      const next = queue[0];
+      const sameReply = next && next.threadId === threadId && Math.abs((next.at || 0) - (at || 0)) < 3000;
+      await new Promise((r) => setTimeout(r, sameReply ? partDelay : delay));
     }
     running = false;
   }
   const enqueue = (threadId, type, text, image) => {
-    queue.push({ threadId: String(threadId), type, text, image });
+    queue.push({ threadId: String(threadId), type, text, image, at: Date.now() });
     pump();
   };
 
@@ -215,28 +221,37 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
   online = true;
   console.log(`[zalo] Đang nghe tin nhắn Zalo cá nhân${me ? " (" + me + ")" : ""}.`);
 
-  // giới tính trong hồ sơ Zalo (người dùng tự chọn): 0 nam, 1 nữ. Không đọc được thì null.
-  const genderCache = new Map();
-  async function gender(userId) {
+  // hồ sơ Zalo của người nhắn: giới tính (người dùng tự chọn: 0 nam, 1 nữ) và số điện thoại.
+  // Zalo thường giấu số của người chưa kết bạn / đã tắt hiện số, khi đó phone = "".
+  const profileCache = new Map();
+  async function profile(userId) {
     const id = String(userId);
-    if (genderCache.has(id)) return genderCache.get(id);
-    let g = null;
+    if (profileCache.has(id)) return profileCache.get(id);
+    let out = { gender: null, phone: "" };
     try {
       const r = await api.getUserInfo(id);
       const profiles = { ...(r?.unchanged_profiles || {}), ...(r?.changed_profiles || {}) };
       const p = profiles[id] || profiles[`${id}_0`] || Object.values(profiles)[0];
-      if (p && (p.gender === 0 || p.gender === 1)) g = p.gender === 1 ? "female" : "male";
+      if (p && (p.gender === 0 || p.gender === 1)) out.gender = p.gender === 1 ? "female" : "male";
+      // số dạng 84xxxxxxxxx hoặc 0xxxxxxxxx -> 0xxxxxxxxx; không hợp lệ thì bỏ
+      const digits = String(p?.phoneNumber || "").replace(/\D/g, "").replace(/^84(?=\d{9,10}$)/, "0");
+      if (/^0\d{9,10}$/.test(digits)) out.phone = digits;
+      console.log(`[zalo] hồ sơ ${id}: ${out.phone ? "có số điện thoại" : "Zalo không cho xem số"}`);
     } catch (e) {
       console.warn("[zalo] không đọc được hồ sơ:", e.message);
       return null; // lỗi tạm thời (vd đang mất kết nối): không nhớ kết quả để lần sau thử lại
     }
-    genderCache.set(id, g);
-    return g;
+    profileCache.set(id, out);
+    return out;
   }
+  const gender = async (userId) => (await profile(userId))?.gender ?? null;
+  const phone = async (userId) => (await profile(userId))?.phone || "";
 
   return {
     name: "zalo",
+    rich: true, // hiểu dấu đánh kiểu chữ [[b]]…[[/]] (src/rich.js)
     gender,
+    phone,
     async sendUser(userId, text) {
       enqueue(userId, ThreadType.User, text);
     },
