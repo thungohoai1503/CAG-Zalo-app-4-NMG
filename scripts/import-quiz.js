@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { CUSTOM_ID, mergeBank } from "./nap-cau-hoi.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = path.resolve(process.argv[2] || process.env.WEBAPP_DB || path.join(root, "..", "Web app booking", "data", "app.db"));
@@ -20,7 +21,10 @@ const db = new DatabaseSync(src, { readOnly: true });
 const rows = db.prepare("SELECT id, tier, question, options, correct, active FROM quiz_questions ORDER BY tier, id").all();
 db.close();
 
-const list = rows.map((r) => ({ id: r.id, tier: r.tier, question: r.question, options: JSON.parse(r.options), correct: r.correct, active: r.active === 1 }));
+const imported = rows.map((r) => ({ id: r.id, tier: r.tier, question: r.question, options: JSON.parse(r.options), correct: r.correct, active: r.active === 1 }));
+// giữ câu soạn riêng (scripts/nap-cau-hoi.js); hạng nào đã có câu riêng thì câu chép từ web app để tắt
+const custom = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).filter((q) => q.id > CUSTOM_ID) : [];
+const list = mergeBank(imported, custom);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(list, null, 2));
 const count = {};
