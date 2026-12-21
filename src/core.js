@@ -9,7 +9,7 @@ import path from "node:path";
 import { createLevels, LEVEL_NAME, TIER_NAME, KIND_NAME, LEVEL_LIMIT } from "./levels.js";
 import { createNmg, namePhone } from "./nmg.js";
 import { stripRich } from "./rich.js";
-import { createBooking, seedCart, UNIT_STATUS, BK_STATUS, xung, adaptPronoun } from "./booking.js";
+import { createBooking, seedCart, UNIT_STATUS, BK_STATUS, xung, adaptPronoun, selfGender } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
 import { timeOf } from "./chatlog.js";
 import { VISIT_RE, qrPng } from "./invite.js";
@@ -1211,6 +1211,11 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     } catch (e) {
       logger.error("[core] AI lỗi:", e.message);
       result = { text: "", escalate: { reason: "AI đang gặp lỗi kỹ thuật", summary: text } };
+    }
+    // chưa biết gọi anh hay chị: nhớ theo cách người đó tự xưng, để tin tự động cũng gọi đúng (đổi lại: XUNG ANH / XUNG CHI)
+    if (!m.gender && m.genderSource !== "self" && !ctx.isGroup) {
+      const g = selfGender(m, [...history.filter((h) => h.role === "user").slice(-3).map((h) => h.content), text], result.text);
+      if (g) Object.assign(m, { gender: g, genderSource: "chat" });
     }
     store.pushHistory(m.key, "user", text);
     // muốn xem (giỏ hàng, căn, booking, hoa hồng): chạy luôn lệnh như người dùng tự gõ, không hỏi xác nhận

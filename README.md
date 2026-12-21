@@ -206,6 +206,8 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 - Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
 - Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
 
+Cách gọi anh / chị: lấy từ hồ sơ Zalo; Zalo không có thì nhớ theo cách người đó tự xưng khi trò chuyện; gõ `XUNG ANH` / `XUNG CHI` để chọn lại.
+
 ## Cập nhật từ Tablen SSOT
 
 Nguồn chính của Villa Ny'ah là bàn Tablen "Villa Ny'ah SSOT". `node scripts/ssot.js` cho biết bàn có gì mới so với lần đọc trước (chỉ đọc, cần Google Drive for Desktop); cập nhật bot xong thì `node scripts/ssot.js luu`. Bot không tự đọc Tablen.

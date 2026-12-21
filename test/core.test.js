@@ -2293,3 +2293,29 @@ test("trang mời tĩnh: mã lượt do trang tự sinh vẫn tính là qua QR, 
   assert.doesNotMatch(s.last("dt1"), /lượt mở/);
   assert.equal(ext.claim("QR1", "t:y", "T1"), false);
 });
+
+test("tự nhớ cách gọi khi CTV tự xưng anh / chị lúc trò chuyện", async () => {
+  const { selfGender } = await import("../src/booking.js");
+  const m = { name: "Lê Thu" };
+  assert.equal(selfGender(m, ["giờ a có thể giữ chỗ chưa e"], "Dạ được rồi anh Thu ạ."), "male");
+  assert.equal(selfGender(m, ["chị muốn hỏi giá"], "Dạ chị Thu cho em xin mã căn."), "female");
+  assert.equal(selfGender(m, ["căn A02, A-05 giá nhiêu em, để chị báo khách"], "Dạ chị Thu, căn A-02 giá 2 tỷ."), "female", "mã căn không phải xưng a");
+  assert.equal(selfGender(m, ["em giữ căn cho anh Tân"], "Dạ anh/chị Thu cho em xin SĐT."), null, "đang nói về khách");
+  assert.equal(selfGender(m, ["khách là anh Thu"], "Dạ khách anh Thu ạ."), null, "khách trùng tên");
+  assert.equal(selfGender(m, ["anh hỏi giúp chị khách"], "Dạ anh Thu ạ."), null, "lẫn cả hai");
+  assert.equal(selfGender(m, ["giá bao nhiêu em"], "Dạ anh Thu ạ."), null, "không tự xưng thì không đoán");
+
+  const s = setup();
+  s.core.seedDemo("t");
+  const me = s.store.member("t:ctv1");
+  Object.assign(me, { name: "Lê Thu", gender: undefined, genderSource: undefined });
+  s.ai.answer = async () => ({ text: "Dạ vâng anh Thu ạ.", escalate: null, action: null, view: null });
+  await s.say("ctv1", "có gì a nhắn em sau nha");
+  assert.equal(me.gender, "male");
+  await s.say("ctv1", "XUNG CHI");
+  await s.say("ctv1", "có gì a nhắn em sau nha");
+  assert.equal(me.gender, "female", "đã chọn bằng lệnh thì không tự đổi");
+  await s.say("ctv1", "XUNG ANH CHI");
+  await s.say("ctv1", "có gì a nhắn em sau nha");
+  assert.equal(me.gender, null);
+});

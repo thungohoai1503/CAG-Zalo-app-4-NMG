@@ -20,6 +20,24 @@ export const UNIT_STATUS = { available: "còn trống", held: "đang giữ", dep
 export const pronoun = (m) => (m?.gender === "male" ? "anh" : m?.gender === "female" ? "chị" : "anh/chị");
 // "Nguyễn Văn An" -> "anh An" / "chị An" / "anh/chị An"
 export const xung = (m) => (m?.name ? `${pronoun(m)} ${String(m.name).trim().split(/\s+/).at(-1)}` : pronoun(m));
+// Đoán cách gọi khi người đó tự xưng "anh" / "a" hay "chị" / "c" lúc trò chuyện. Chỉ nhận khi CẢ HAI khớp:
+// lời người đó chỉ có một cách xưng, và AI (đọc cả ngữ cảnh) cũng gọi "anh <tên>" / "chị <tên>" trong câu trả lời.
+// Mã căn / booking (A02, A-02, BK11) không tính là chữ xưng hô. Lời có nhắc tên trùng tên mình ("khách là anh Thu") thì bỏ qua, có thể đang nói về khách.
+export function selfGender(m, saidTexts, reply) {
+  const name = String(m?.name || "").trim().split(/\s+/).at(-1)?.toLowerCase();
+  if (!name) return null;
+  const words = (t) => String(t || "").normalize("NFC").toLowerCase().replace(/\p{L}+-?\d+/gu, " ").split(/[^\p{L}]+/u).filter(Boolean);
+  const said = new Set(saidTexts.flatMap(words));
+  if (said.has(name)) return null;
+  const male = said.has("anh") || said.has("a");
+  const female = said.has("chị") || said.has("c");
+  if (male === female) return null;
+  const r = words(reply);
+  const calls = (p) => r.some((w, i) => w === p && r[i + 1] === name);
+  if (male && calls("anh") && !calls("chị")) return "male";
+  if (female && calls("chị") && !calls("anh")) return "female";
+  return null;
+}
 // đổi "anh/chị" trong tin gửi cho một người thành đúng cách gọi người đó
 export function adaptPronoun(text, m) {
   const p = pronoun(m);
