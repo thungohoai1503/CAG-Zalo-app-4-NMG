@@ -8,7 +8,7 @@ Villa Ny'ah là khu nhà ở ven sông tại 835B, xã Phước Lý, tỉnh Tây
 
 # Villa Ny'ah: quy mô và số lượng căn
 
-Toàn khu 10,89 ha (108.916 m2), 700 lô nhà ở, dân số quy hoạch 2.800 người, mật độ xây dựng khoảng 47%. Giai đoạn 1 có 273 căn: 178 căn Metro, 32 căn Villa, 63 căn Shophouse. Đợt 1 có 89 căn: 48 căn Metro, 24 căn Villa, 17 căn Shophouse. Đây là số lượng theo kế hoạch, không phải số căn còn trống.
+Toàn khu 10,89 ha (108.916 m2), trong đó đất ở 53.555,7 m2 (49,17%). Theo quy hoạch 1/500 có 700 lô nhà ở: 208 lô liên kế 4 tầng, 481 lô liên kế 3 tầng, 11 lô tái định cư; dân số quy hoạch 2.800 người, mật độ xây dựng khoảng 47%. Giai đoạn 1 rộng 57.322 m2, có 273 căn: 178 căn Metro, 32 căn Villa, 63 căn Shophouse. Đợt 1 có 89 căn: 48 căn Metro, 24 căn Villa, 17 căn Shophouse. Đây là số lượng theo kế hoạch, không phải số căn còn trống.
 
 # Villa Ny'ah: pháp lý và bàn giao
 
@@ -16,7 +16,7 @@ Quy hoạch chi tiết 1/500 được duyệt theo Quyết định 3488/QĐ-UBND
 
 # Villa Ny'ah: tiện ích và mảng xanh
 
-Tiện ích giai đoạn 1: hồ bơi, nhà thuyền, sales gallery, đình (Đình Club), sân bóng rổ, đường dạo ven sông. Công viên cây xanh 12.702,2 m2, chiếm 11,66% toàn khu. Quy hoạch toàn khu còn có trường tiểu học, nhà trẻ – mẫu giáo, y tế, thương mại, dịch vụ và sân thể thao, tổng 9.786,9 m2.
+Tiện ích giai đoạn 1: hồ bơi, nhà thuyền, sales gallery, đình (Đình Club), sân bóng rổ, đường dạo ven sông. Công viên cây xanh 12.702,2 m2, chiếm 11,66% toàn khu. Quy hoạch toàn khu còn có trường tiểu học, nhà trẻ – mẫu giáo, y tế, thương mại, dịch vụ và sân thể thao, tổng 9.786,9 m2. Cộng cả công viên và công trình công cộng là 22.489 m2 tiện ích.
 
 # Villa Ny'ah: vị trí
 
@@ -28,7 +28,9 @@ Lô chuẩn 6 x 12 m, 1 trệt 2 lầu, 4 phòng ngủ, 4 phòng vệ sinh. Tầ
 
 # Villa Ny'ah: đơn vị thực hiện
 
-Thiết kế kiến trúc: Codinachs Architects (Barcelona, Tây Ban Nha). Nội thất, cảnh quan và quản lý vận hành: Công ty Cổ phần Nhã Đạt. Tổng thầu thi công: SD92; san lấp: Quảng Phong. Ngân hàng tài trợ chính: OCB.
+Thiết kế kiến trúc: Codinachs Architects (Barcelona, Tây Ban Nha). Nội thất, cảnh quan và quản lý vận hành: Công ty Cổ phần Nhã Đạt. Tổng thầu thi công: Công ty TNHH Thiết kế và Xây dựng Kiến trúc SD92; san lấp: Quảng Phong. Ngân hàng tài trợ chính của dự án: OCB (Ngân hàng Phương Đông). Tài liệu chưa có chính sách vay cho khách mua nhà.
+
+(Dặn riêng trợ lý, không đọc ra: hỏi ngân hàng, vay, trả góp thì nói dự án có OCB là ngân hàng tài trợ chính, rồi chuyển người phụ trách phần vay cụ thể. Không hứa OCB cho khách vay, không nói công ty đang cập nhật chính sách. Ví dụ: "Dạ dự án có OCB (Ngân hàng Phương Đông) là ngân hàng tài trợ chính ạ. Phần vay cho khách, em xin chính sách cụ thể để anh tư vấn cho chắc nhé.")
 
 # Villa Ny'ah: ý chính khi giới thiệu với khách
 
