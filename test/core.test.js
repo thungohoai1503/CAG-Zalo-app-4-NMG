@@ -2319,3 +2319,38 @@ test("tự nhớ cách gọi khi CTV tự xưng anh / chị lúc trò chuyện",
   await s.say("ctv1", "có gì a nhắn em sau nha");
   assert.equal(me.gender, null);
 });
+
+test("câu chào người chưa đăng ký tách thành 4 tin ngắn", async () => {
+  const s = setup();
+  const sent = [];
+  const core = createCore({ store: s.store, ai: s.ai, adapters: { t: { async sendUser() {} } }, splitReplies: true, logger: { warn() {}, error() {}, log() {} } });
+  await core.handle({ channel: "t", userId: "khach-la", text: "hi", reply: async (t) => sent.push(t) });
+  assert.equal(sent.length, 4);
+  assert.match(sent[0], /^Dạ em chào anh\/chị/);
+  assert.match(sent[1], /ĐK <mã đội> <họ tên> <số điện thoại>\nVí dụ: ĐK D2-482/);
+  assert.match(sent[3], /ĐT <mã mời> <tên đội>$/);
+  assert.ok(sent.every((t) => t.length < 160), "tin nào cũng ngắn");
+});
+
+test("AI trả lời quyền lợi: thay bằng tin có định dạng, kể cả khi AI chép chữ trơn", async () => {
+  const { fillBenefits } = await import("../src/core.js");
+  const a = fillBenefits("Dạ quyền lợi của anh đây ạ:\n[QUYEN_LOI connector]\nAnh cần gì cứ nhắn em nhé.");
+  assert.match(a, /\n\n\[\[b,big,green\]\]🥉 Ny’ah Connector[\s\S]*nâng hạng Partner\[\[\/\]\]\.\n\nAnh cần gì/);
+  const doc = fs.readFileSync(path.join(root, "knowledge", "hang-ctv.md"), "utf8").replace(/\r\n/g, "\n");
+  for (const [lv, color] of [["Connector", "green"], ["Partner", "orange"], ["Elite", "red"]]) {
+    const plain = doc.split(`# Quyền lợi hạng ${lv}\n\n`)[1].split("\n\n#")[0].trim();
+    const b = fillBenefits(`Dạ đây ạ:\n${plain}\n\nGiờ anh giữ chỗ được rồi.`);
+    assert.ok(b.includes(`[[b,big,${color}]]`), lv);
+    assert.doesNotMatch(b, /^- |Quyền lợi:/m, lv);
+    assert.match(b, /^Dạ đây ạ:[\s\S]*\n\nGiờ anh giữ chỗ được rồi\.$/);
+  }
+  assert.equal(fillBenefits("Ny’ah Partner cần 2 khách.\n- A\n- B\n- C"), "Ny’ah Partner cần 2 khách.\n- A\n- B\n- C");
+
+  const s = setup();
+  s.core.seedDemo("t");
+  s.ai.answer = async () => ({ text: "[QUYEN_LOI partner]", escalate: null, action: null, view: null });
+  await s.say("ctv1", "lên partner được gì em");
+  const h = s.store.db.history["t:ctv1"].at(-1).content;
+  assert.match(h, /Ny’ah Partner – Bứt phá/);
+  assert.doesNotMatch(h, /\[\[|QUYEN_LOI/);
+});

@@ -53,6 +53,30 @@ const BENEFITS = {
     "📲 Được giao [[b]]data khách hàng quảng cáo[[/]] của Villa Ny’ah để chăm sóc.",
   ].join("\n"),
 };
+// Câu AI trả lời về quyền lợi: thay dấu [QUYEN_LOI connector] bằng đúng tin quyền lợi có màu, in đậm như lúc lên hạng,
+// đứng thành tin riêng. AI lỡ chép khối chữ trơn trong tài liệu thì cũng thay.
+export function fillBenefits(text) {
+  const block = (lv) => `\n\n${BENEFITS[lv]}\n\n`;
+  const t = String(text || "").replace(/\[\s*QUYEN_LOI[\s:_]+(connector|partner|elite)\s*\]/gi, (_, lv) => block(lv.toLowerCase()));
+  const out = [];
+  const lines = t.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const h = lines[i].match(/^\W*Ny.ah (Connector|Partner|Elite) [–-] (?:Kết nối cơ hội|Bứt phá thu nhập|Khẳng định vị thế)\W*$/);
+    let end = i + 1;
+    let bullets = 0;
+    if (h && !lines[i].includes("[[")) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const l = lines[j].trim();
+        if (/^[-•] /.test(l)) { bullets++; end = j + 1; }
+        else if (l && !/^Quyền lợi:$/.test(l) && bullets) break;
+        else if (l && j > i + 3) break;
+      }
+    }
+    if (bullets >= 3) { out.push(block(h[1].toLowerCase())); i = end - 1; }
+    else out.push(lines[i]);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
 // tin ngắn khơi gợi hạng tiếp theo, gửi sau tin quyền lợi (Elite là hạng cao nhất nên không có)
 const NEXT_TIER = {
   connector: "[[b,orange]]⏭ Hạng tiếp theo: Ny’ah Partner[[/]]\nĐộc quyền 1 căn Villa Ny’ah, nhận thêm [[b,orange]]0,5%[[/]] khi căn bán được. Gõ NANG HANG để xem điều kiện.",
@@ -131,12 +155,16 @@ const CONFIRM_ASK = {
 
 const HELP = {
   guest: [
-    "Dạ em chào anh/chị ạ! Em là trợ lý hỗ trợ đội ngũ cộng tác viên bất động sản 😊",
-    "Để em hỗ trợ được, anh/chị đăng ký vào đội giúp em nhé:",
-    "• CTV: DK <mã đội> <họ tên> <số điện thoại>",
-    "   ví dụ: DK D2-482 Nguyễn Văn An 0901234567",
-    "• Đội trưởng nhận đội: DT <mã mời> <tên đội>",
-    "Mã đội anh/chị xin đội trưởng của mình nhé. Đăng ký xong mình trả lời 5 câu hỏi ngắn ngay trên Zalo là bắt đầu được ạ.",
+    // dòng trống = tách thành tin riêng (splitMessage)
+    "Dạ em chào anh/chị 😊 Em là trợ lý hỗ trợ NMG bất động sản ạ.",
+    "",
+    "Anh/chị đăng ký giúp em theo mẫu này nhé:",
+    "DK <mã đội> <họ tên> <số điện thoại>",
+    "Ví dụ: DK D2-482 Nguyễn Văn An 0901234567",
+    "",
+    "Chưa có mã đội thì anh/chị xin đội trưởng của mình ạ.",
+    "",
+    "Còn anh/chị là đội trưởng thì nhắn: DT <mã mời> <tên đội>",
   ].join("\n"),
   ctv: [
     "Anh/chị cứ nhắn em như nói chuyện bình thường, cần giá, căn trống, chính sách hay giữ chỗ cho khách em đều hỗ trợ ạ. Hoặc gõ nhanh:",
@@ -1230,7 +1258,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
         return v.fn({ ...ctx, reply: replyAndLog }, result.view.args, [result.view.cmd, ...result.view.args].join(" "));
       }
     }
-    let reply = (result.text || "").trim();
+    let reply = fillBenefits((result.text || "").trim());
     const proofAction = result.action && PROOF_CMDS.has(result.action.cmd);
     if (result.action && (allowActions || proofAction) && !result.escalate) {
       // giữ chỗ / báo cọc: kiểm tra rồi chạy luôn như người dùng tự gõ lệnh (kết quả đã nhắc lại căn, khách, SĐT).
@@ -1267,7 +1295,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
       reply = `${reply ? reply + "\n\n" : ""}Dạ vâng, em đã chuyển câu này cho ${target} (mã ${q.id}), có trả lời em báo ngay ạ.`;
     }
     if (!reply) reply = "Dạ em chưa có thông tin này ạ. Anh/chị nhắn GAP <câu hỏi> để em chuyển đội trưởng nhé.";
-    store.pushHistory(m.key, "assistant", reply);
+    store.pushHistory(m.key, "assistant", stripRich(reply));
     store.save();
     return ctx.reply(reply);
   }
