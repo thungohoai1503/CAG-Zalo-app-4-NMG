@@ -19,7 +19,8 @@ const qrcode = createRequire(import.meta.url)("qrcode-generator");
 export const VISIT_RE = /\bQR(\d{5})\b/i;
 const digits = (s) => String(s || "").replace(/\D/g, "").replace(/^84/, "0");
 
-export function createInvites({ file, store, now = () => Date.now(), logger = console }) {
+export function createInvites({ file, store, external = false, now = () => Date.now(), logger = console }) {
+  // external: trang mời là trang tĩnh ở ngoài (web-moi/, Vercel). Trang tự sinh mã lượt, máy này không thấy lượt mở
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
   // theo mã đội, hoặc SĐT đội trưởng (giống findTeamByRef của web app)
@@ -65,7 +66,7 @@ export function createInvites({ file, store, now = () => Date.now(), logger = co
   function claim(visitId, memberKey, teamId) {
     const id = String(visitId || "").toUpperCase();
     const v = read().filter((e) => e.type === "visit" && e.id === id && e.teamId === teamId).at(-1);
-    if (!v) return false;
+    if (!v && !(external && /^QR\d{5}$/.test(id))) return false;
     append({ type: "claim", id, t: now(), teamId, memberKey });
     return true;
   }
@@ -85,7 +86,7 @@ export function createInvites({ file, store, now = () => Date.now(), logger = co
     };
   }
 
-  return { findTeam, visit, claim, stats, clear: () => fs.rmSync(file, { force: true }) };
+  return { external, findTeam, visit, claim, stats, clear: () => fs.rmSync(file, { force: true }) };
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

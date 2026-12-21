@@ -887,7 +887,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     if (!l) return ctx.reply(`Chưa cài địa chỉ công khai (PUBLIC_URL) nên chưa có link mời. Tạm thời CTV nhắn: DK ${team.code} <họ tên> <SĐT>`);
     const sent = !ctx.isGroup && (await sendTeamQr(ctx.member, team));
     return ctx.reply(
-      `${sent ? "📷 Ảnh mã QR của đội em vừa gửi ở trên, anh/chị lưu lại để gửi CTV hoặc in ra nhé.\n\n" : ""}Link mời "${team.name}" (gửi cho CTV hoặc đăng lên nhóm):\n${l.page}\n\nTrang mã QR để mở trên điện thoại hoặc in ra:\n${l.qr}\nẢnh QR: ${l.img}\n\nCTV quét xong, máy sẽ sao chép sẵn câu đăng ký và mở Zalo trợ lý. Xem lượt quét: TKQR`
+      `${sent ? "📷 Ảnh mã QR của đội em vừa gửi ở trên, anh/chị lưu lại để gửi CTV hoặc in ra nhé.\n\n" : ""}Link mời "${team.name}" (gửi cho CTV hoặc đăng lên nhóm):\n${l.page}\n\nTrang mã QR để mở trên điện thoại hoặc in ra:\n${l.qr}${invites?.external ? "" : `\nẢnh QR: ${l.img}`}\n\nCTV quét xong, máy sẽ sao chép sẵn câu đăng ký và mở Zalo trợ lý. Xem ${invites?.external ? "số CTV đăng ký qua QR" : "lượt quét"}: TKQR`
     );
   }
 
@@ -898,7 +898,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const by = (st) => viaQr.filter((m) => m.status === st).length;
     const f = qrFunnel({ store, invites, team });
     const lines = [
-      `${team.name} (${team.code}): ${s.opens} lượt mở link / quét QR từ ${s.devices} máy, hôm nay ${s.today}.`,
+      invites.external ? `${team.name} (${team.code}):` : `${team.name} (${team.code}): ${s.opens} lượt mở link / quét QR từ ${s.devices} máy, hôm nay ${s.today}.`,
       `Đăng ký qua QR: ${viaQr.length} (đã vào đội ${by("active")}, đang chờ ${by("pending")}, từ chối ${by("rejected")}). Gõ mã trực tiếp: ${ctvs.length - viaQr.length}.`,
       `Người vào qua QR đã lên hạng: Connector trở lên ${f.connectorUp} (${pct(f.connectorUp, f.registered)}%), Partner trở lên ${f.partnerUp}, Elite ${f.elite}. Chưa có hạng ${f.qrLevels.none}.`,
       `Cả đội ${f.teamTotal} CTV: chưa có hạng ${f.teamLevels.none} · Connector ${f.teamLevels.connector} · Partner ${f.teamLevels.partner} · Elite ${f.teamLevels.elite}.`,

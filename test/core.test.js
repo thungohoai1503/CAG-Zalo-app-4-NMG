@@ -2270,3 +2270,18 @@ test("so SSOT: báo tin thêm, tin sửa, file mới; không đổi thì im", as
   fs.writeFileSync(path.join(dir, "NMG", "gia.pdf"), "x");
   assert.deepEqual(compare(a, scan(dir)), ["== NMG", "- phí 2,5%", "+ phí 3%", "+ thêm", "file mới: NMG/gia.pdf"]);
 });
+
+test("trang mời tĩnh: mã lượt do trang tự sinh vẫn tính là qua QR, TKQR không ghi lượt mở", async () => {
+  const s = setup();
+  s.core.seedDemo("t");
+  assert.equal(s.invites.claim("QR54321", "t:x", "T1"), false); // trang của máy này: mã lạ không tính
+  const ext = createInvites({ file: path.join(s.dir, "ext.jsonl"), store: s.store, external: true });
+  Object.assign(s.invites, { external: true, claim: ext.claim, stats: ext.stats });
+  await s.say("tinh1", "dk d1-111 qr54321 Lê Trang Tĩnh 0901999777");
+  assert.equal(s.store.member("t:tinh1").joinedVia, "qr");
+  assert.equal(s.store.member("t:tinh1").name, "Lê Trang Tĩnh");
+  await s.say("dt1", "TKQR");
+  assert.match(s.last("dt1"), /Đăng ký qua QR: 1/);
+  assert.doesNotMatch(s.last("dt1"), /lượt mở/);
+  assert.equal(ext.claim("QR1", "t:y", "T1"), false);
+});

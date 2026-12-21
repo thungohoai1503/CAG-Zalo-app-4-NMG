@@ -22,7 +22,7 @@ const adapters = {};
 const chatlog = createChatLog({ dir: path.join(root, env.DATA_DIR || "data", "chatlog"), retentionDays: Number(env.CHATLOG_DAYS || 90) });
 chatlog.prune();
 // link mời + mã QR từng đội: lượt quét ghi vào data/invites.jsonl
-const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store });
+const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store, external: env.INVITE_STATIC === "1" });
 const publicUrl = (env.PUBLIC_URL || "").trim();
 // bài kiểm tra: câu hỏi soạn riêng (scripts/nap-cau-hoi.js) và chép từ web app. Chưa đủ câu cơ bản thì đội trưởng duyệt như cũ.
 const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });

@@ -1,0 +1,15 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR mời CTV</title><link rel="stylesheet" href="/style.css"></head><body><main>
+<div class="card" id="card" style="text-align:center"><h1 id="t">Link không đúng</h1><div id="qr"></div>
+<p id="p1" hidden>Quét mã bằng Zalo hoặc camera để đăng ký CTV</p><p class="muted" id="p2"></p></div></main>
+<script src="/qrcode.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const code = decodeURIComponent(location.pathname.split("/")[2] || "").toUpperCase();
+if (/^D\d+-\d{3}$/.test(code)) {
+  const q = qrcode(0, "M"); q.addData(location.origin + "/moi/" + code); q.make();
+  $("qr").innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
+  $("t").textContent = "Đội " + code; $("p1").hidden = false;
+  $("p2").textContent = "Hoặc nhắn trợ lý: DK " + code + " <họ tên> <SĐT>";
+}
+</script></body></html>

@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "cp node_modules/qrcode-generator/dist/qrcode.js public/qrcode.js",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/moi/:code", "destination": "/moi.html" },
+    { "source": "/qr/:code", "destination": "/qr.html" }
+  ],
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }]
+}

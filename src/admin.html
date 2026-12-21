@@ -405,16 +405,16 @@ async function renderQr() {
   const note = d.publicUrl ? "" : `<div class="note">Chưa đặt PUBLIC_URL nên chưa có link mời và ảnh QR. Thống kê vẫn tính bình thường.</div>`;
   const teams = d.teams.map((t) => {
     const f = t.funnel;
-    const max = Math.max(f.opens, 1);
+    const max = Math.max(f.external ? f.registered : f.opens, 1);
     return `<div class="qrteam">
       <div>${t.links ? `<img src="/api/admin/qr.png?team=${encodeURIComponent(t.code)}" alt="Mã QR mời CTV vào ${esc(t.name)}">` : `<div class="empty">Chưa có ảnh QR</div>`}
         ${t.links ? `<div class="qrlinks"><a href="/api/admin/qr.png?team=${encodeURIComponent(t.code)}" download="qr-${esc(t.code)}.png">Tải ảnh QR</a><a href="${esc(t.links.print)}" target="_blank" rel="noopener">Trang in</a></div>` : ""}</div>
       <div><h3>${esc(t.name)} <span class="tag">${esc(t.code)}</span></h3>
         <div class="meta" style="color:var(--muted);font-size:13px">Đội trưởng ${esc(t.leader)}${t.links ? ` · link mời: <a href="${esc(t.links.page)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(t.links.page)}</a>` : ""}</div>
         <div class="funnel">
-          ${step("Lượt quét / mở link", f.opens, max, f.today ? `hôm nay ${f.today}` : "")}
-          ${step("Máy khác nhau", f.devices, max, "")}
-          ${step("Đăng ký qua QR", f.registered, max, `${pctOf(f.registered, f.devices)}% số máy`)}
+          ${f.external ? "" : step("Lượt quét / mở link", f.opens, max, f.today ? `hôm nay ${f.today}` : "")}
+          ${f.external ? "" : step("Máy khác nhau", f.devices, max, "")}
+          ${step("Đăng ký qua QR", f.registered, max, f.external ? "" : `${pctOf(f.registered, f.devices)}% số máy`)}
           ${step("Lên Connector trở lên", f.connectorUp, max, `${pctOf(f.connectorUp, f.registered)}%`)}
           ${step("Lên Partner trở lên", f.partnerUp, max, `${pctOf(f.partnerUp, f.registered)}%`)}
           ${step("Elite", f.elite, max, `${pctOf(f.elite, f.registered)}%`)}

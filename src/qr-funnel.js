@@ -16,6 +16,7 @@ export function qrFunnel({ store, invites, team, since = 0 }) {
   });
   const activeTeam = ctvs.filter((m) => m.status === "active");
   return {
+    external: !!invites.external, // trang mời ở ngoài: không có số lượt mở
     opens: s.opens,
     devices: s.devices,
     today: s.today,

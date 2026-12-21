@@ -146,6 +146,8 @@ Mã QR của tài khoản Zalo cá nhân không mang được mã đội, nên m
 - Điền `PUBLIC_URL` (địa chỉ trên) và `ZALO_BOT_PHONE` (số Zalo của trợ lý) trong `.env`, rồi khởi động lại.
 - Lượt quét lưu ở `data/invites.jsonl`.
 
+**Trang mời tĩnh trên Vercel (đang dùng).** `web-moi/` là bản trang mời không cần máy này: đặt `PUBLIC_URL` là địa chỉ Vercel và `INVITE_STATIC=1`. Trang chỉ có mã đội lấy từ link, không có tên đội hay dữ liệu, nên đội mới dùng được ngay không phải đưa lên lại. Đổi lại không đếm được lượt mở, `TKQR` chỉ đếm CTV đăng ký qua QR. Số Zalo của trợ lý nằm ở `web-moi/public/config.js` (không lên git): `window.ZALO_BOT = "<số>";`
+
 ## Tự xác nhận cọc từ điện thoại giữ tài khoản
 
 Điện thoại đăng nhập tài khoản ngân hàng công ty sẽ chuyển tiếp tin báo tiền vào (SMS hoặc thông báo của app ngân hàng) tới `POST /api/bank`. Hệ thống đối chiếu tin đó với booking.
