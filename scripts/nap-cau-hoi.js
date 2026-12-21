@@ -14,14 +14,19 @@ export function parseBank(src) {
   const out = [];
   const seen = new Set();
   for (const [t, tier] of TIERS.entries()) {
-    for (const [i, row] of (src[tier] || []).entries()) {
+    for (const [i, item] of (src[tier] || []).entries()) {
       const where = `${tier} câu ${i + 1}`;
+      // { cau, dap_an, dung: "A" }: giữ đúng thứ tự như ghi, bot không xáo (fixed)
+      const fixed = !!item && !Array.isArray(item) && Array.isArray(item.dap_an);
+      const row = fixed ? [item.cau, ...item.dap_an] : item;
+      const correct = fixed ? "ABCD".indexOf(item.dung || "?") : 0;
+      if (correct < 0) throw new Error(`${where}: "dung" phải là A, B, C hoặc D`);
       if (!Array.isArray(row) || row.length !== 5 || row.some((x) => typeof x !== "string" || !x.trim())) throw new Error(`${where}: cần 1 câu hỏi và 4 đáp án`);
       const [question, ...options] = row.map((x) => x.trim());
       if (new Set(options.map((o) => o.toLowerCase())).size !== 4) throw new Error(`${where}: có đáp án trùng nhau`);
       if (seen.has(question.toLowerCase())) throw new Error(`${where}: câu hỏi bị lặp`);
       seen.add(question.toLowerCase());
-      out.push({ id: CUSTOM_ID * (t + 1) + i + 1, tier, question, options, correct: 0, active: true });
+      out.push({ id: CUSTOM_ID * (t + 1) + i + 1, tier, question, options, correct, active: true, ...(fixed ? { fixed: true } : {}) });
     }
   }
   for (const tier of TIERS) {

@@ -4,6 +4,7 @@
 //  - trả lời đúng đủ mọi câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để đội trưởng xem.
 //
 // Ngân hàng câu hỏi: data/quiz.json, chép từ CSDL web app bằng `npm run import-quiz` (chỉ đọc web app).
+// Câu có fixed: true thì giữ đúng thứ tự câu và đáp án như trong ngân hàng, không xáo.
 // Dạng: [{ id, tier: 'basic'|'advanced'|'expert', question, options: [4 đáp án], correct: 0-3, active }]
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -60,12 +61,13 @@ export function createQuiz({ file, store, sizes = QUIZ_SIZES, now = () => Date.n
     let ids = prev && !prev.passed ? prev.ids : null;
     if (ids && (ids.length !== size(tier) || !ids.every((id) => active.has(id)))) ids = null;
     if (!ids) ids = shuffle([...active]).slice(0, size(tier));
+    if (ids.every((id) => byId(id).fixed)) ids = [...ids].sort((x, y) => x - y);
     const a = {
       id: `BT${store.next("quiz")}`,
       memberKey,
       tier,
       ids,
-      orders: Object.fromEntries(ids.map((id) => [id, shuffle([0, 1, 2, 3])])),
+      orders: Object.fromEntries(ids.map((id) => [id, byId(id).fixed ? [0, 1, 2, 3] : shuffle([0, 1, 2, 3])])),
       answers: [], // vị trí đáp án CTV chọn (theo thứ tự hiển thị)
       createdAt: new Date(now()).toISOString(),
       submittedAt: null,

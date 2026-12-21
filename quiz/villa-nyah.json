@@ -1,11 +1,11 @@
 {
-  "ghi_chu": "Câu hỏi theo bàn Tablen Villa Ny'ah SSOT (trích 21/12/2026). basic: 5 câu quy trình, đúng hết là lên Connector. advanced: 10 câu khó, một điều kiện lên Partner. du_phong: 15 câu dễ về dự án, chưa dùng (bot không đọc). Đáp án ĐẦU TIÊN là đáp án đúng; bot tự xáo khi hỏi. Sửa xong chạy: node scripts/nap-cau-hoi.js",
+  "ghi_chu": "Câu hỏi theo bàn Tablen Villa Ny'ah SSOT (trích 21/12/2026). basic: 5 câu quy trình NGUYÊN VĂN thread Lộ trình NMG 19/12/2026, giữ đúng thứ tự câu và đáp án, đúng hết là lên Connector. advanced: 10 câu khó, một điều kiện lên Partner. du_phong: 15 câu dễ về dự án, chưa dùng (bot không đọc). Dạng [câu hỏi, 4 đáp án]: đáp án ĐẦU TIÊN là đúng, bot tự xáo. Dạng {cau, dap_an, dung}: bot hỏi đúng thứ tự như ghi. Sửa xong chạy: node scripts/nap-cau-hoi.js",
   "basic": [
-    ["\"Giữ chỗ\" một căn nghĩa là gì?", "Căn được giữ tạm cho khách trong một số giờ để chờ chuyển cọc", "Khách đã ký hợp đồng mua bán", "Căn bị chủ đầu tư khoá vĩnh viễn", "Căn đã bán xong"],
-    ["Khách đổi ý, không mua căn đang giữ chỗ nữa. CTV nên làm gì?", "Huỷ giữ chỗ để trả căn cho người khác", "Gia hạn giữ chỗ mãi", "Chuyển căn sang tên mình", "Im lặng, không báo ai"],
-    ["Hết thời gian giữ chỗ mà khách chưa chuyển cọc thì điều gì xảy ra?", "Căn tự trở lại giỏ hàng", "Khách bị phạt tiền", "Căn chuyển sang đã bán", "Căn vẫn được giữ như cũ"],
-    ["Khách vừa chuyển tiền cọc xong, CTV cần làm gì?", "Báo cọc cho trợ lý kèm mã booking", "Không cần làm gì", "Huỷ booking rồi giữ chỗ lại", "Nhờ khách chuyển thêm lần nữa"],
-    ["Hoa hồng của CTV được ghi nhận khi nào?", "Khi căn được xác nhận đã bán", "Khi giữ chỗ", "Khi đăng ký tài khoản", "Khi khách đến xem nhà"]
+    {"cau":"Trong app, \"giữ chỗ\" một căn có nghĩa là gì?","dap_an":["Căn được khoá tạm cho khách của bạn trong một số giờ để chờ chuyển cọc","Khách đã ký hợp đồng mua bán","Căn bị chủ đầu tư khoá vĩnh viễn","Căn đã bán xong"],"dung":"A"},
+    {"cau":"Khi khách đổi ý, không mua căn đang giữ chỗ, CTV nên làm gì?","dap_an":["Tiếp tục gia hạn mãi","Chuyển căn sang tên mình","Huỷ giữ chỗ trong app để trả căn cho người khác","Để booking tự hết hạn mà không báo ai"],"dung":"C"},
+    {"cau":"Nếu hết thời gian giữ chỗ mà khách chưa chuyển cọc, điều gì xảy ra?","dap_an":["Căn tự động trả về trạng thái \"Còn trống\"","Không có gì thay đổi","Khách bị phạt tiền","Căn chuyển sang \"Đã bán\""],"dung":"A"},
+    {"cau":"Hoa hồng của CTV trong app được ghi nhận khi nào?","dap_an":["Khi booking được admin xác nhận \"Đã bán\"","Khi giữ chỗ","Khi đăng ký tài khoản","Khi khách xem nhà"],"dung":"A"},
+    {"cau":"Sau khi khách chuyển tiền cọc, CTV cần làm gì trong app?","dap_an":["Bấm \"Báo đã chuyển cọc\" kèm thông tin chuyển khoản để admin xác nhận","Không cần làm gì","Huỷ booking rồi giữ chỗ lại","Tự đổi trạng thái căn sang \"Đã bán\""],"dung":"A"}
   ],
   "advanced": [
     ["Tên của Villa Ny'ah trong hồ sơ pháp lý là gì?", "Khu dân cư Nhã Đạt", "Khu dân cư Phước Lý", "Khu biệt thự Villa Sông", "Khu đô thị Ny'ah"],

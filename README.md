@@ -113,7 +113,7 @@ CTV gửi `ĐK <mã đội> <họ tên> <SĐT>` (hoặc quét QR) là **vào đ�
 - **Data quảng cáo:** admin `DATA <số CTV> <tên khách> <SĐT>` (chỉ Elite). CTV gọi xong gõ `ĐÃ GỌI <mã>` trong 15 phút; lỡ 3 lần liên tiếp thì khoá, admin `MỞ KHOÁ <số CTV>`.
 - **Khách quan tâm:** CTV gõ `KH <tên> <SĐT>` hoặc nhắn câu thường. **Thưởng 500k:** duyệt ảnh "kick-off" là vào danh sách chờ chi; công ty chi tay rồi admin gõ `TRẢ THƯỞNG <số CTV>`, bot không chuyển tiền.
 - Trang admin có thẻ **Cơ chế NMG** để theo dõi: suất từng hạng, tiến độ từng người, căn độc quyền, data, thưởng.
-- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
+- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector, nguyên văn Tablen, không xáo; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
 - `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết là qua; đội trưởng thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
 - **Lệnh tắt 2 chữ cái cho CTV** (chữ cái đầu của lệnh nhiều chữ, hoa / thường đều được): `LB` làm bài · `LT` làm tiếp · `LL` làm lại · `NH` nâng hạng · `XA` / `XC` xưng anh / chị. Đội trưởng chỉ có một lệnh tắt: `TC <số CTV>` để từ chối CTV (mời rời đội); còn lại đội trưởng và admin gõ lệnh đầy đủ (DUYỆT ẢNH, TỪ CHỐI ẢNH, DUYỆT TẤT CẢ, ĐỒNG BỘ…) để tránh nhầm. Lệnh đầy đủ vẫn dùng được cho mọi người.
 - `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
@@ -203,6 +203,10 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 - Căn đang có booking trên Zalo không bị dữ liệu web app ghi đè. Nếu web app cũng giữ, cọc, bán hoặc khoá đúng căn đó, admin và đội trưởng của CTV nhận cảnh báo "⚠️ Căn … web app đang ghi …" (mỗi trường hợp báo một lần).
 - Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
 - Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
+
+## Cập nhật từ Tablen SSOT
+
+Nguồn chính của Villa Ny'ah là bàn Tablen "Villa Ny'ah SSOT". `node scripts/ssot.js` cho biết bàn có gì mới so với lần đọc trước (chỉ đọc, cần Google Drive for Desktop); cập nhật bot xong thì `node scripts/ssot.js luu`. Bot không tự đọc Tablen.
 
 ## Kiến thức cho AI
 

@@ -1989,7 +1989,10 @@ test("bộ câu hỏi Villa Ny'ah: 5 câu quy trình lên Connector, 10 câu kh�
   store.db.quizAttempts.push({ id: "BT0", memberKey: "t:q1", tier: "basic", ids: Array.from({ length: 10 }, (_, i) => 1001 + i), orders: {}, answers: [], createdAt: new Date().toISOString(), submittedAt: null });
   await say("q1", "LB");
   assert.match(last("q1"), /bài cơ bản 5 câu[\s\S]*Câu 1\/5/);
-  const right = new Map(added.map((q) => [q.question, q.options[0]]));
+  // 5 câu nguyên văn Tablen: đúng thứ tự câu và đáp án, không xáo
+  assert.match(last("q1"), /Câu 1\/5: Trong app, "giữ chỗ" một căn có nghĩa là gì\?\nA\. Căn được khoá tạm cho khách của bạn trong một số giờ để chờ chuyển cọc\nB\. Khách đã ký hợp đồng mua bán\nC\. /);
+  assert.deepEqual(store.db.quizAttempts.at(-1).ids, [1001, 1002, 1003, 1004, 1005]);
+  const right = new Map(added.map((q) => [q.question, q.options[q.correct]]));
   for (let i = 0; i < 5; i++) {
     const m = last("q1").match(/Câu \d+\/5: ([^\n]+)\n([\s\S]+)/);
     await say("q1", m[2].split("\n").find((l) => l.slice(3) === right.get(m[1]))[0]);
@@ -2198,4 +2201,72 @@ test("AI ghi khách quan tâm: câu trả lời vào lịch sử để câu sau 
   const h = store.db.history["t:ctv4"].at(-1);
   assert.equal(h.role, "assistant");
   assert.match(JSON.stringify(h), /đã ghi khách Lê Bình/);
+});
+
+test("lệnh không phân biệt chữ hoa / thường: thường có dấu, thường không dấu, hoa thường lẫn lộn", async () => {
+  const { store, say, last, m, inbox } = nmgSetup();
+  const b = () => store.db.bookings.at(-1).id.toLowerCase();
+  const steps = [
+    // đăng ký và học
+    ["moi1", "đk d1-111 Lê Mới 0901999001", /đăng ký thành công/],
+    ["moi1", "làm bài", /Câu 1\/5/], ["moi1", "Dừng", /tạm dừng/], ["moi1", "lt", /Câu 1\/5/],
+    ["ctv4", "nâng hạng", /Để lên Partner/], ["ctv4", "Nang Hang", /Để lên Partner/],
+    ["ctv4", "Kh Trần Tâm 0911222333", /đã ghi khách Trần Tâm/], ["ctv4", "kh", /khách của anh\/chị/i],
+    // giỏ hàng, giữ chỗ
+    ["ctv4", "giỏ b", /Giỏ hàng/], ["ctv4", "căn a01", /Căn A01/],
+    // độc quyền
+    ["dt1", () => `độc quyền a01 ${m("ctv1").no}`, /Đã giao độc quyền căn A01/], ["dt1", "doc quyen", /đang giao độc quyền/], ["ctv1", "Độc Quyền", /Căn A01/],
+    ["ctv4", "giữ a01 Nguyễn Khách 0933111222", null],
+    ["ctv4", () => `cọc ${b()}`, /ghi nhận cọc/],
+    ["admin", () => `xncoc ${b()}`, /Đã xác nhận cọc/],
+    ["ctv4", () => `hỗ trợ ${b()} không`, /ghi nhận rồi/],
+    ["admin", () => `ban ${b()}`, /Đã chốt bán/],
+    ["admin", () => `trả phí ${b()}`, /Đã cho nhận phí/],
+    ["admin", () => `trahh ${b()}`, /Đã ghi chi hoa hồng/],
+    ["ctv4", "hh", /hoa hồng/i], ["ctv4", "bk", /BK/],
+    ["dt1", () => `độc quyền a02 ${m("ctv1").no}`, /Đã giao/], ["dt1", "thu hồi a02 không hỗ trợ", /Đã thu hồi/],
+    // data
+    ["admin", () => `data ${m("ctv5").no} Khách X 0911000001`, /Đã giao data D1/], ["ctv5", "đã gọi d1", /đúng hẹn/],
+    // đội trưởng, admin
+    ["dt1", "lên hạng", /Toàn dự án/], ["dt1", "ds", /Võ Thị Bích/], ["dt1", "chờ", null], ["dt1", "ảnh", /ảnh/i], ["dt1", "mã", /D1-111/i], ["dt1", "ch", /câu hỏi/],
+    ["admin", "dsdoi", /D1-111/i], ["admin", "ch", /câu hỏi/],
+  ];
+  for (const [u, t, re] of steps) {
+    const text = typeof t === "function" ? t() : t;
+    const n = (inbox[u] || []).length;
+    await say(u, text);
+    const got = (inbox[u] || []).slice(n).join("\n");
+    assert.ok(got, `"${text}" không có trả lời`);
+    if (re) assert.match(got, re, `"${text}"`);
+  }
+  await say("ctv4", "Kick-Off", PNG);
+  await say("dt1", `duyệt ảnh ${store.db.proofs.at(-1).id.toLowerCase()}`);
+  assert.match(last("dt1"), /Đã duyệt ảnh/);
+  await say("admin", `trả thưởng ${m("ctv4").no}`);
+  assert.match(last("admin"), /Đã ghi chi thưởng/);
+  await say("ctv4", "bài viết", PNG);
+  await say("dt1", "duyệt tất cả");
+  assert.match(inbox.dt1.join("\n"), /Đã duyệt 1 ảnh/);
+  await say("admin", "mời");
+  const code = store.db.invites.at(-1).code.toLowerCase();
+  await say("dtmoi", `đt ${code} Đội Mới`);
+  assert.equal(store.member("t:dtmoi").role, "leader");
+  // huỷ: xác nhận bằng chữ thường
+  await say("ctv4", "giu a04 Khách Y 0933111333");
+  await say("ctv4", `huỷ ${b()}`);
+  await say("ctv4", "có");
+  assert.equal(store.db.bookings.at(-1).status, "cancelled");
+});
+
+test("so SSOT: báo tin thêm, tin sửa, file mới; không đổi thì im", async () => {
+  const { scan, compare } = await import("../scripts/ssot.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ssot-"));
+  fs.mkdirSync(path.join(dir, "NMG"));
+  const f = path.join(dir, "NMG", "thread_history.md");
+  fs.writeFileSync(f, "phí 2,5%\nM2: 65");
+  const a = scan(dir);
+  assert.deepEqual(compare(a, scan(dir)), []);
+  fs.writeFileSync(f, "phí 3%\nM2: 65\nthêm");
+  fs.writeFileSync(path.join(dir, "NMG", "gia.pdf"), "x");
+  assert.deepEqual(compare(a, scan(dir)), ["== NMG", "- phí 2,5%", "+ phí 3%", "+ thêm", "file mới: NMG/gia.pdf"]);
 });
