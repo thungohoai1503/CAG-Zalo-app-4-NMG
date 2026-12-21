@@ -17,7 +17,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 function setup(nowRef = { t: Date.now() }, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aizalo-"));
   const store = new Store(path.join(dir, "db.json"));
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
   const chatlog = createChatLog({ dir: path.join(dir, "chatlog"), now: () => nowRef.t, logger: { error() {} } });
@@ -575,9 +575,9 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
   await say("moi", "DK D1-111 Lê Văn Mới 0901999888");
   let msg = last("moi");
   assert.match(msg, /đăng ký thành công vào "Đội Quận 7"/);
-  assert.match(msg, /hỏi em bất cứ gì và bất cứ lúc nào![\s\S]*đúng 10 câu hỏi ngắn \(chọn sai thì được chọn lại\) là anh\/chị lên ngay hạng Connector[\s\S]*Gõ LÀM BÀI \(hoặc gõ tắt LB\) để bắt đầu nhé!/);
+  assert.match(msg, /hỏi em bất cứ gì và bất cứ lúc nào![\s\S]*đúng 5 câu hỏi ngắn \(chọn sai thì được chọn lại\) là anh\/chị lên ngay hạng Connector[\s\S]*Gõ LÀM BÀI \(hoặc gõ tắt LB\) để bắt đầu nhé!/);
   assert.doesNotMatch(msg, /Lưu ý nhỏ/);
-  assert.doesNotMatch(msg, /Câu 1\/10/); // chưa tự ra câu hỏi
+  assert.doesNotMatch(msg, /Câu 1\/5/); // chưa tự ra câu hỏi
   assert.match(last("dt1"), /CTV mới: Lê Văn Mới[\s\S]*Hạng: chưa có/);
   const m = store.member("t:moi");
   assert.equal(m.status, "active");
@@ -594,10 +594,10 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
 
   // làm bài: chấm ngay từng câu. Đúng -> khen rồi câu mới; sai -> báo không chính xác rồi hỏi lại câu đó
   await say("moi", "bài");
-  assert.match(last("moi"), /bắt đầu bài cơ bản 10 câu[\s\S]*Câu 1\/10/);
+  assert.match(last("moi"), /bắt đầu bài cơ bản 5 câu[\s\S]*Câu 1\/5/);
   await say("moi", letterOf(last("moi"), "Đúng"));
   assert.equal(inbox.moi.at(-2), "Tuyệt vời quá! Mình trả lời đúng rồi 🎉");
-  assert.match(last("moi"), /^Câu 2\/10/);
+  assert.match(last("moi"), /^Câu 2\/5/);
   const q2 = last("moi");
   await say("moi", wrongLetter(q2));
   assert.equal(inbox.moi.at(-2), "Rất tiếc! Đáp án không chính xác, mình chọn lại nhé.");
@@ -606,27 +606,27 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
   await say("moi", "hoa hồng CTV được chi mấy đợt");
   assert.match(last("moi"), /1,5%/);
   await say("moi", "dừng");
-  assert.match(last("moi"), /tạm dừng ở câu 2\/10/);
+  assert.match(last("moi"), /tạm dừng ở câu 2\/5/);
   await say("moi", "làm tiếp");
-  assert.match(last("moi"), /làm tiếp bài cơ bản từ câu 2[\s\S]*Câu 2\/10/);
+  assert.match(last("moi"), /làm tiếp bài cơ bản từ câu 2[\s\S]*Câu 2\/5/);
   // đội trưởng chưa duyệt tay được khi CTV chưa qua bài
   await say("dt1", `DUYET ${m.no}`);
   assert.match(last("dt1"), /chưa vượt bài kiểm tra cơ bản/);
   assert.equal(m.level, null);
 
-  for (let i = 1; i < 10; i++) {
+  for (let i = 1; i < 5; i++) {
     msg = last("moi");
     const pick = letterOf(msg, "Đúng");
     await say("moi", i % 2 ? pick.toLowerCase() + "." : pick);
   }
   // 2 tin: chúc mừng, rồi quyền lợi
   assert.equal(inbox.moi.at(-4), "Tuyệt vời quá! Mình trả lời đúng rồi 🎉"); // câu cuối đúng
-  assert.match(inbox.moi.at(-3), /^🎉 Dạ chúc mừng anh\/chị! Đúng 10\/10 câu, Lê Văn Mới đã lên hạng Connector\.$/);
-  assert.match(inbox.moi.at(-2), /^🥉 Ny’ah Connector – Kết nối cơ hội\n[\s\S]*💰 Nhận hoa hồng 2%[\s\S]*🚀 Kết nối cơ hội và nâng hạng Partner\.$/);
+  assert.match(inbox.moi.at(-3), /^🎉 Dạ chúc mừng anh\/chị! Đúng 5\/5 câu, Lê Văn Mới đã lên hạng Connector\.$/);
+  assert.match(inbox.moi.at(-2), /^🥉 Ny’ah Connector – Kết nối cơ hội\n[\s\S]*💰 Phí NMG khởi điểm 2,5%[\s\S]*500\.000đ[\s\S]*🚀 Kết nối cơ hội và nâng hạng Partner\.$/);
   assert.match(last("moi"), /^⏭ Hạng tiếp theo: Ny’ah Partner\n[\s\S]*Gõ NÂNG HẠNG để xem điều kiện/);
   assert.equal(m.level, "connector");
   assert.ok(m.basicPassedAt);
-  assert.match(last("dt1"), /lên Connector\nBài cơ bản: đúng 10 câu \(chọn sai 1 lần\)/);
+  assert.match(last("dt1"), /lên Connector\nBài cơ bản: đúng 5 câu \(chọn sai 1 lần\)/);
   await say("moi", "TOI");
   assert.match(last("moi"), /CTV hạng Connector – đội "Đội Quận 7"/);
   await say("moi", "BAI"); // bài kế tiếp là cao cấp, ngân hàng thử chỉ có 1 câu cao cấp
@@ -650,17 +650,17 @@ test("bài kiểm tra: chọn sai thì vẫn ở câu đó, không trượt; đ�
   await say("moi", "BAI");
   const first = store.db.quizAttempts.at(-1);
   await say("dt1", "CHO");
-  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/10\)/);
+  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/5\)/);
 
   // sai 2 lần liền: vẫn ở câu 1, bài không kết thúc, không báo trượt
   await say("moi", wrongLetter(last("moi")));
   await say("moi", wrongLetter(last("moi")));
-  assert.match(last("moi"), /^Câu 1\/10/);
+  assert.match(last("moi"), /^Câu 1\/5/);
   assert.equal(first.wrong, 2);
   assert.equal(first.submittedAt, null);
   assert.equal(m.level, null);
   await say("dt1", "CHO");
-  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/10\)/);
+  assert.match(last("dt1"), /Trần Thi Lại 0901999777 – đang làm bài \(câu 1\/5\)/);
   assert.doesNotMatch(last("dt1"), /trượt/);
 
   // đội trưởng mời rời đội thì hết làm bài, không dùng được AI
@@ -671,13 +671,13 @@ test("bài kiểm tra: chọn sai thì vẫn ở câu đó, không trượt; đ�
   assert.match(last("moi"), /ĐK <mã đội>/);
 });
 
-test("bài kiểm tra: chưa đủ 10 câu thì đăng ký xong là hạng Connector luôn", async () => {
+test("bài kiểm tra: chưa đủ 5 câu thì đăng ký xong là hạng Connector luôn", async () => {
   const { store, core, say, last, dir } = setup();
   core.seedDemo("t");
-  writeQuizBank(dir, { basic: 9 });
+  writeQuizBank(dir, { basic: 4 });
   await say("moi", "DK D1-111 Phạm Cũ 0901999666");
   assert.match(last("moi"), /hạng Connector/);
-  assert.doesNotMatch(last("moi"), /Câu 1\/10|gõ BÀI/);
+  assert.doesNotMatch(last("moi"), /Câu 1\/5|gõ BÀI/);
   assert.match(last("dt1"), /Hạng: Connector/);
   assert.equal(store.member("t:moi").level, "connector");
 });
@@ -846,7 +846,7 @@ test("phiên VAO còn sau khi khởi động lại; quá hạn trong lúc tắt 
   // "khởi động lại": tạo lõi mới từ cùng file dữ liệu
   const store2 = new Store(store.file);
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core2 = createCore({ store: store2, ai, adapters, now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
   const say2 = (userId, text) => core2.handle({ channel: "t", userId, displayName: userId, text, reply: (x) => adapters.t.sendUser(userId, x) });
   await say2("ctv4", "dạ em nghe chị");
@@ -898,7 +898,7 @@ test("đồng bộ web app: chỉ đọc, nhiều dự án, mã căn A-01 / A01,
 
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, catalog: { read: () => readWebapp(file) }, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -922,7 +922,7 @@ test("đồng bộ web app: giữ căn trên Zalo không bị ghi đè; web app 
   const file = fakeWebapp(s.dir);
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, catalog: { read: () => readWebapp(file) }, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -965,7 +965,7 @@ test("admin DUYET duyệt thẳng CTV chưa qua bài kiểm tra; đội trưởn
   const quiz = createQuiz({ file: path.join(s.dir, "quiz.json"), store: s.store, logger: { error() {} } });
   const inbox = {};
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, quiz, adminCode: "secret", logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -1004,7 +1004,7 @@ test("xưng hô theo giới tính hồ sơ Zalo; XUNG tự đổi; tin đội tr
   const inbox = {};
   const genders = { nu1: "female", nam1: "male" };
   const adapters = { t: { sendUser: async (id, text) => (inbox[id] ||= []).push(text), gender: async (id) => genders[id] || null } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -1038,7 +1038,7 @@ test("đội trưởng: QR gửi ảnh mã QR (PNG) vào Zalo; đội trưởng 
       sendImage: async (id, img, caption) => (images[id] ||= []).push({ img, caption }),
     },
   };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, publicUrl: "https://moi.test", adminCode: "secret", logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -1101,7 +1101,7 @@ function levelSetup(nowRef = { t: Date.now() }) {
   const inbox = {};
   const images = {};
   const adapters = { t: { sendUser: async (id, x) => (inbox[id] ||= []).push(x), sendImage: async (id, img, caption) => (images[id] ||= []).push({ img, caption }) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, quiz, now: () => nowRef.t, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text, image) => core.handle({ channel: "t", userId: u, displayName: u, text, image, reply: (x) => adapters.t.sendUser(u, x) });
   const last = (id) => (inbox[id] || []).at(-1) || "";
@@ -1115,8 +1115,10 @@ function levelSetup(nowRef = { t: Date.now() }) {
   return { ...s, core, say, last, inbox, images, pass, nowRef };
 }
 const PNG = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]), mime: "image/png" };
+// thêm thẳng ảnh đã duyệt (khỏi đi qua đội trưởng) cho các test không xét bước đó
+const okProof = (store, m, kind, t, n = 1) => { for (let i = 0; i < n; i++) store.db.proofs.push({ id: `A${900 + store.db.proofs.length}`, memberKey: m.key, teamId: m.teamId, kind, file: "x.png", note: "", status: "approved", createdAt: new Date(t).toISOString() }); };
 
-test("nâng hạng Partner: bài cao cấp + ảnh training đội trưởng duyệt", async () => {
+test("nâng hạng Partner: đủ 4 điều kiện thì báo đội trưởng, đội trưởng duyệt mới lên", async () => {
   const { store, core, say, last, images, pass, dir, inbox } = levelSetup();
   const an = store.member("t:ctv1"); // Connector sẵn trong dữ liệu mẫu
   await say("ctv1", "nâng hạng");
@@ -1151,14 +1153,36 @@ test("nâng hạng Partner: bài cao cấp + ảnh training đội trưởng duy
   await say("ctv1", "bài");
   assert.match(last("ctv1"), /bắt đầu bài cao cấp 10 câu/);
   await pass("ctv1");
+  assert.equal(an.level, "connector");
+  assert.match(last("ctv1"), /✅ Bài kiểm tra cao cấp 10 câu[\s\S]*✅ Ảnh tham gia training[\s\S]*• Đăng tin Villa Ny'ah mỗi tuần[\s\S]*0\/1[\s\S]*• Khách quan tâm[\s\S]*1\/2/);
+  await say("dt1", `LÊN HẠNG ${an.no}`);
+  assert.match(last("dt1"), /chưa đủ điều kiện lên Partner[\s\S]*Khách quan tâm[\s\S]*1\/2/);
+  // đã có ảnh training rồi thì ảnh không ghi chú là ảnh bài viết
+  await say("ctv1", "", PNG);
+  assert.equal(store.db.proofs.at(-1).kind, "post");
+  await say("dt1", `DUYỆT ${store.db.proofs.at(-1).id}`);
+  // khách quan tâm: khách đã giữ chỗ tính sẵn 1; ghi lại đúng số đó không tính thêm, khách khác mới đủ 2
+  await say("ctv1", `KH Tâm ${store.db.bookings.find((b) => b.ctvKey === an.key).customerPhone}`);
+  assert.equal(an.readyFor || null, null);
+  await say("ctv1", "KH Lê Thị Bình 0911 222 444");
+  assert.match(last("ctv1"), /đủ điều kiện lên Partner! Em đã báo đội trưởng duyệt/);
+  assert.match(last("dt1"), /⭐ Nguyễn Văn An .* đủ điều kiện lên Partner[\s\S]*0\/65 người\.\nDuyệt: LÊN HẠNG \d+/);
+  assert.equal(an.level, "connector", "chưa duyệt thì chưa lên");
+  await say("dt2", `LÊN HẠNG ${an.no}`);
+  assert.match(last("dt2"), /Không tìm thấy CTV này/);
+  await say("dt1", "lên hạng");
+  assert.match(last("dt1"), /CTV đủ điều kiện lên hạng:\n#\d+ Nguyễn Văn An · lên Partner/);
+  await say("dt1", `LÊN HẠNG ${an.no}`);
   assert.equal(an.level, "partner");
   assert.match(inbox.ctv1.at(-3), /chúc mừng anh\/chị! .*Nguyễn Văn An đã lên hạng Partner/);
-  assert.match(last("dt1"), /Nguyễn Văn An .* lên Partner/);
+  assert.match(inbox.ctv1.at(-2), /^🥈 Ny’ah Partner – Bứt phá thu nhập\n[\s\S]*2,5%[\s\S]*độc quyền 1 căn[\s\S]*0,5%[\s\S]*3%/);
+  assert.match(last("ctv1"), /^⏭ Hạng tiếp theo: Ny’ah Elite/);
+  assert.match(last("dt1"), /Đã duyệt Nguyễn Văn An .* lên Partner/);
   await say("ctv1", "hạng");
-  assert.match(last("ctv1"), /Hạng hiện tại của anh\/chị: Partner[\s\S]*Để lên Elite[\s\S]*chuyên sâu[\s\S]*0\/4/);
+  assert.match(last("ctv1"), /Hạng hiện tại của anh\/chị: Partner[\s\S]*Để lên Elite[\s\S]*chuyên sâu[\s\S]*1\/4/);
 });
 
-test("nâng hạng Elite: bài chuyên sâu + 4 bài viết duyệt trong tháng; đầu tháng thiếu bài thì về Partner, duyệt muộn đủ bài thì trả lại", async () => {
+test("nâng hạng Elite: bài chuyên sâu + 4 bài viết + 2 lượt khách tham quan, đội trưởng duyệt; đầu tháng thiếu bài thì về Partner, duyệt muộn đủ bài thì trả lại", async () => {
   const nowRef = { t: Date.parse("2026-11-10T03:00:00Z") };
   const { store, core, say, last, pass, inbox } = levelSetup(nowRef);
   const an = store.member("t:ctv1");
@@ -1168,19 +1192,34 @@ test("nâng hạng Elite: bài chuyên sâu + 4 bài viết duyệt trong tháng
   assert.match(last("ctv1"), /bài chuyên sâu/);
   await pass("ctv1");
   assert.equal(an.level, "partner");
-  assert.match(last("ctv1"), /qua bài chuyên sâu[\s\S]*đủ 4 bài viết/);
+  assert.match(last("ctv1"), /✅ Bài kiểm tra chuyên sâu[\s\S]*0\/4[\s\S]*Lượt khách tham quan[\s\S]*0\/2/);
   await say("ctv1", "BAI");
   assert.match(last("ctv1"), /đã qua hết các bài kiểm tra/);
   // 4 bài viết trong tháng, đội trưởng duyệt
   for (let i = 0; i < 4; i++) {
     await say("ctv1", `bài viết tuần ${i + 1}`, PNG);
-    assert.equal(last("ctv1"), "Dạ vâng! Cảm ơn anh/chị đã gửi ảnh.");
+    assert.equal(last("ctv1"), "Dạ vâng! Cảm ơn anh/chị đã gửi ảnh. Em ghi nhận là ảnh báo cáo bài viết.");
     assert.equal(store.db.proofs.at(-1).kind, "post");
     const id = store.db.proofs.at(-1).id;
     await say("dt1", `DUYET ANH ${id}`);
   }
+  assert.equal(an.level, "partner");
+  // khách tham quan: thiếu SĐT thì hỏi lại; đủ thì đội trưởng duyệt, khách được ghi vào danh sách
+  await say("ctv1", "khách tham quan sa bàn", PNG);
+  assert.match(last("ctv1"), /kèm tên và SĐT khách/);
+  for (const ph of ["0911222333", "0911222444"]) {
+    await say("ctv1", `khách tham quan Trần Văn Tâm ${ph}`, PNG);
+    const p = store.db.proofs.at(-1);
+    assert.deepEqual([p.kind, p.customerName, p.customerPhone], ["visit", "Trần Văn Tâm", ph]);
+    await say("dt1", `DUYET ${p.id}`);
+  }
+  assert.equal(store.db.leads.length, 2);
+  assert.match(last("dt1"), /đủ điều kiện lên Elite/);
+  assert.equal(an.level, "partner");
+  await say("dt1", `LÊN HẠNG ${an.no}`);
   assert.equal(an.level, "elite");
   assert.match(inbox.ctv1.at(-2), /chúc mừng anh\/chị! .*Nguyễn Văn An đã lên hạng Elite/);
+  assert.match(last("ctv1"), /^🥇 Ny’ah Elite[\s\S]*3,5%[\s\S]*Villa Sông[\s\S]*4%[\s\S]*data khách hàng quảng cáo/);
 
   // sang tháng 12: chưa đủ bài tháng 12 thì vẫn Elite tới đầu tháng 1
   nowRef.t = Date.parse("2026-12-02T03:00:00Z");
@@ -1328,7 +1367,7 @@ test("tách câu trả lời dài thành nhiều tin ngắn; danh sách và tin 
   const s = setup();
   const inbox = {};
   const adapters = { t: { sendUser: async (id, x) => (inbox[id] ||= []).push(x) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, splitReplies: true, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   core.seedDemo("t");
@@ -1412,7 +1451,7 @@ test("lệnh LÀM BÀI: gõ hoa, thường, có dấu hay không dấu đều ch
     writeQuizBank(dir);
     await say("moi", "ĐK D1-111 Lê Mới 0901999111");
     await say("moi", cmd);
-    assert.match(last("moi"), /bắt đầu bài cơ bản 10 câu[\s\S]*Câu 1\/10/, cmd);
+    assert.match(last("moi"), /bắt đầu bài cơ bản 5 câu[\s\S]*Câu 1\/5/, cmd);
   }
 });
 
@@ -1464,31 +1503,27 @@ test("ảnh chờ duyệt quá 30 phút: nhắc đội trưởng một lần, �
   assert.equal(await core.remindPendingProofs(30 * 60000), 0);
 });
 
-test("lên Partner / Elite: tin chúc mừng rồi tin quyền lợi của hạng mới", async () => {
-  const { store, say, last, inbox, pass } = levelSetup();
+test("đủ điều kiện nhờ ảnh vừa duyệt: CTV nhận một tin báo đủ điều kiện, không nhận tin 'chưa được duyệt'; hết suất thì chờ", async () => {
+  const { store, say, last, inbox, nowRef } = levelSetup();
   const an = store.member("t:ctv1");
-  const PNG4 = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 4]), mime: "image/png" };
-  // lên Partner qua duyệt ảnh (đã qua bài cao cấp): tin báo đi qua đội trưởng duyệt
   Object.assign(an, { advancedPassedAt: "2026-11-01T00:00:00Z" });
-  await say("ctv1", "", PNG4);
-  const id = store.db.proofs.at(-1).id;
+  okProof(store, an, "post", nowRef.t);
+  for (const ph of ["0911222333", "0911222444"]) store.db.leads.push({ id: ph, memberKey: an.key, name: "K", phone: ph, source: "self", createdAt: new Date(nowRef.t).toISOString() });
+  await say("ctv1", "", PNG);
   const before = inbox.ctv1.length;
-  await say("dt1", `Duyệt ${id}`);
-  assert.equal(an.level, "partner");
-  // CTV chỉ nhận 3 tin chúc mừng / quyền lợi / hạng tiếp theo: không có tin "chưa được duyệt" hay "đã duyệt"
+  await say("dt1", `Duyệt ${store.db.proofs.at(-1).id}`);
   const got = inbox.ctv1.slice(before);
-  assert.equal(got.length, 3);
-  assert.ok(got.every((x) => !/chưa được duyệt|đã duyệt/.test(x)));
-  assert.match(inbox.ctv1.at(-3), /chúc mừng anh\/chị! .*Nguyễn Văn An đã lên hạng Partner/);
-  assert.match(inbox.ctv1.at(-2), /^🥈 Ny’ah Partner – Bứt phá thu nhập\n[\s\S]*💰 Hưởng chính sách hoa hồng 2,5%[\s\S]*Ny’ah Elite/);
-  assert.match(last("ctv1"), /^⏭ Hạng tiếp theo: Ny’ah Elite/);
-  // lên Elite qua bài chuyên sâu (đã đủ 4 bài viết duyệt): tin báo ngay khi chấm bài
-  for (let i = 0; i < 4; i++) store.db.proofs.push({ id: `A8${i}`, memberKey: an.key, teamId: an.teamId, kind: "post", file: "x.png", note: "", status: "approved", createdAt: new Date().toISOString() });
-  await say("ctv1", "làm bài");
-  await pass("ctv1");
-  assert.equal(an.level, "elite");
-  assert.match(inbox.ctv1.at(-2), /chúc mừng anh\/chị! Đúng 10\/10 câu, Nguyễn Văn An đã lên hạng Elite/);
-  assert.match(last("ctv1"), /^🥇 Ny’ah Elite – Khẳng định vị thế\n[\s\S]*💰 Hưởng cơ chế hoa hồng 2,5%[\s\S]*0,5% hoa hồng giỏ hàng độc quyền/);
+  assert.equal(got.length, 1);
+  assert.match(got[0], /đủ điều kiện lên Partner/);
+  // qua tuần mới vẫn còn trong danh sách chờ; đủ 65 Partner thì chưa duyệt thêm được
+  nowRef.t += 20 * 86400000;
+  for (let i = 0; i < 65; i++) store.db.members.push({ key: `t:p${i}`, no: 1000 + i, channel: "t", userId: `p${i}`, name: "P", role: "ctv", teamId: "T2", status: "active", level: "partner" });
+  await say("dt1", `LÊN HẠNG ${an.no}`);
+  assert.match(last("dt1"), /Partner đã đủ 65 người/);
+  assert.equal(an.level, "connector");
+  store.db.members.at(-1).status = "rejected";
+  await say("dt1", `LÊN HẠNG ${an.no}`);
+  assert.equal(an.level, "partner");
 });
 
 test("hỏi 'lên Elite được gì' là hỏi quyền lợi (cho AI trả lời), 'lên Elite cần gì' mới là tiến độ", async () => {
@@ -1514,13 +1549,13 @@ test("kiểu chữ: tên hạng to/đậm/màu cho kênh hỗ trợ; kênh khác
   const quiz = createQuiz({ file: path.join(s.dir, "quiz.json"), store: s.store, logger: { error() {} } });
   const inbox = {};
   const adapters = { t: { rich: true, sendUser: async (id, x) => (inbox[id] ||= []).push(x) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, quiz, chatlog: s.chatlog, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   core.seedDemo("t");
   await say("moi", "ĐK D1-111 Lê Mới 0901999111");
   await say("moi", "làm bài");
-  for (let i = 0; i < 10; i++) await say("moi", letterOf(inbox.moi.at(-1), "Đúng"));
+  for (let i = 0; i < 5; i++) await say("moi", letterOf(inbox.moi.at(-1), "Đúng"));
   assert.match(inbox.moi.at(-2), /^\[\[b,big,green\]\]🥉 Ny’ah Connector – Kết nối cơ hội\[\[\/\]\]/);
   assert.match(inbox.moi.at(-1), /^\[\[b,orange\]\]⏭ Hạng tiếp theo/);
   assert.ok(s.chatlog.recent(s.store.member("t:moi").key, 50).every((e) => !e.x.includes("[[")));
@@ -1532,30 +1567,33 @@ test("tin quyền lợi kiểu A (tắt tin hạng tiếp theo): chỉ còn chú
   const quiz = createQuiz({ file: path.join(s.dir, "quiz.json"), store: s.store, logger: { error() {} } });
   const inbox = {};
   const adapters = { t: { sendUser: async (id, x) => (inbox[id] ||= []).push(x) } };
-  const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
+  const ai = createAI({ knowledgeDir: path.join(root, "test", "knowledge"), mode: "offline", logger: { log() {}, error() {} } });
   const core = createCore({ store: s.store, ai, adapters, quiz, nextTierTeaser: false, logger: { warn() {}, error() {}, log() {} } });
   const say = (u, text) => core.handle({ channel: "t", userId: u, displayName: u, text, reply: (x) => adapters.t.sendUser(u, x) });
   core.seedDemo("t");
   await say("moi", "ĐK D1-111 Lê Mới 0901999111");
   await say("moi", "làm bài");
-  for (let i = 0; i < 10; i++) await say("moi", letterOf(inbox.moi.at(-1), "Đúng"));
+  for (let i = 0; i < 5; i++) await say("moi", letterOf(inbox.moi.at(-1), "Đúng"));
   assert.match(inbox.moi.at(-1), /^🥉 Ny’ah Connector/);
   assert.match(inbox.moi.at(-2), /chúc mừng anh\/chị!/);
 });
 
-test("đội trưởng DUYỆT TẤT CẢ: duyệt một lần mọi ảnh đang chờ, đủ 4 bài viết là lên Elite", async () => {
-  const { store, say, last, inbox, pass } = levelSetup();
+test("đội trưởng DUYỆT TẤT CẢ: duyệt một lần mọi ảnh đang chờ, đủ điều kiện Elite thì báo duyệt lên hạng", async () => {
+  const { store, say, last, inbox, pass, nowRef } = levelSetup();
   const an = store.member("t:ctv1");
   Object.assign(an, { level: "partner", advancedPassedAt: "2026-11-01T00:00:00Z" });
   await say("ctv1", "làm bài");
   await pass("ctv1"); // qua bài chuyên sâu
+  okProof(store, an, "visit", nowRef.t, 2);
   const PNG5 = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 5]), mime: "image/png" };
   for (let i = 1; i <= 4; i++) await say("ctv1", `bài viết tuần ${i}`, PNG5);
   await say("ctv4", "", PNG5); // ảnh training của Bích cũng đang chờ
   await say("dt2", "duyệt tất cả");
   assert.match(last("dt2"), /Không có ảnh nào đang chờ/); // đội khác
   await say("dt1", "Duyệt tất cả");
-  assert.match(last("dt1"), /^✅ Đã duyệt 5 ảnh\n[\s\S]*Nguyễn Văn An .*: A\d+, A\d+, A\d+, A\d+ · ⬆️ lên Elite[\s\S]*Võ Thị Bích/);
+  assert.match(inbox.dt1.at(-2), /^✅ Đã duyệt 5 ảnh\n[\s\S]*Nguyễn Văn An .*: A\d+, A\d+, A\d+, A\d+[\s\S]*Võ Thị Bích/);
+  assert.match(last("dt1"), /Nguyễn Văn An .* đủ điều kiện lên Elite/);
+  await say("dt1", `LÊN HẠNG ${an.no}`);
   assert.equal(an.level, "elite");
   assert.ok(store.db.proofs.every((p) => p.status === "approved"));
   // lên hạng: CTV nhận thẳng tin chúc mừng, không có tin "đã duyệt" trước đó
@@ -1838,9 +1876,9 @@ test("đăng ký qua QR chưa có SĐT: xin SĐT, nhận SĐT rồi mới giới
   assert.equal(m.needPhone, false);
   assert.match(last("qr1"), /^Dạ em đã lưu số 0909123456, đăng ký của anh\/chị đã hoàn tất ạ!\n\nEm sẽ giải đáp toàn bộ những thắc mắc[\s\S]*Gõ LÀM BÀI \(hoặc gõ tắt LB\) để bắt đầu nhé!/);
   assert.match(last("dt1"), /bổ sung SĐT: 0909123456/);
-  // gõ tắt LB (thường hay hoa) là bắt đầu bài 10 câu
+  // gõ tắt LB (thường hay hoa) là bắt đầu bài 5 câu
   await say("qr1", "lb");
-  assert.match(last("qr1"), /Câu 1\/10/);
+  assert.match(last("qr1"), /Câu 1\/5/);
   // đăng ký kèm SĐT: không hỏi SĐT, giới thiệu luôn
   await say("qr2", "DK D1-111 Lê Văn Hai 0901999777");
   assert.doesNotMatch(last("qr2"), /vui lòng ghi số điện thoại/);
@@ -1902,4 +1940,262 @@ test("sao lưu hằng ngày: mỗi ngày một bản, giữ số bản gần nh�
   fs.writeFileSync(path.join(dataDir, "db.json"), '{"a":');
   assert.throws(() => dailyBackup({ dataDir, keep: 3, now: t0 + 6 * 86400000 }));
   assert.equal(fs.readdirSync(path.join(dataDir, "sao-luu")).length, 4);
+});
+
+test("dự án tạm ngừng: GIỎ, CĂN, GIỮ và phần giỏ hàng cho AI đều không còn; admin vẫn xem được căn", async () => {
+  const { store, core, say, last } = setup();
+  core.seedDemo("t");
+  for (const p of store.db.projects) p.status = "closed";
+  await say("ctv1", "GIO");
+  assert.match(last("ctv1"), /chưa có căn nào/);
+  await say("ctv1", "CAN B06");
+  assert.match(last("ctv1"), /không thấy căn B06/);
+  assert.doesNotMatch(last("ctv1"), /tỷ/);
+  await say("ctv1", "GIU B06 Khách X 0933000111");
+  assert.notEqual(store.unit("B06").status, "held");
+  await say("admin", "ADMIN secret");
+  await say("admin", "CAN B06");
+  assert.match(last("admin"), /^Căn B06/);
+});
+
+test("tài liệu cho bot thật: không còn số liệu của dự án mẫu", () => {
+  const dir = path.join(root, "knowledge");
+  const all = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
+  assert.doesNotMatch(all, /số liệu giả|Khu nhà phố Mẫu|Riverside|An Phú/i);
+  assert.match(all, /Villa Ny'ah/);
+});
+
+test("bộ câu hỏi Villa Ny'ah: 5 câu quy trình lên Connector, 10 câu khó cho Partner; câu cũ tắt chứ không mất", async () => {
+  const { parseBank, mergeBank } = await import("../scripts/nap-cau-hoi.js");
+  const src = JSON.parse(fs.readFileSync(path.join(root, "quiz", "villa-nyah.json"), "utf8"));
+  const added = parseBank(src);
+  assert.equal(added.filter((q) => q.tier === "basic").length, 5);
+  assert.equal(added.filter((q) => q.tier === "advanced").length, 10);
+  assert.equal(src.du_phong.length, 15);
+  const old = [
+    { id: 1, tier: "basic", question: "cũ", options: ["a", "b", "c", "d"], correct: 1, active: true },
+    { id: 30, tier: "expert", question: "chuyên sâu", options: ["a", "b", "c", "d"], correct: 1, active: true },
+  ];
+  const bank = mergeBank(mergeBank(old, added), added); // nạp hai lần không nhân đôi
+  assert.equal(bank.length, 17);
+  assert.equal(bank.find((q) => q.id === 1).active, false);
+  assert.equal(bank.find((q) => q.id === 30).active, true);
+
+  const { store, core, say, last, dir } = setup();
+  core.seedDemo("t");
+  fs.writeFileSync(path.join(dir, "quiz.json"), JSON.stringify(bank));
+  await say("q1", "DK D1-111 Lê Một 0901999001");
+  // đang làm dở theo bộ 10 câu cũ: bỏ lượt đó, làm lại theo 5 câu mới
+  store.db.quizAttempts.push({ id: "BT0", memberKey: "t:q1", tier: "basic", ids: Array.from({ length: 10 }, (_, i) => 1001 + i), orders: {}, answers: [], createdAt: new Date().toISOString(), submittedAt: null });
+  await say("q1", "LB");
+  assert.match(last("q1"), /bài cơ bản 5 câu[\s\S]*Câu 1\/5/);
+  const right = new Map(added.map((q) => [q.question, q.options[0]]));
+  for (let i = 0; i < 5; i++) {
+    const m = last("q1").match(/Câu \d+\/5: ([^\n]+)\n([\s\S]+)/);
+    await say("q1", m[2].split("\n").find((l) => l.slice(3) === right.get(m[1]))[0]);
+  }
+  assert.equal(store.member("t:q1").level, "connector");
+});
+
+// ---------- cơ chế NMG: phí theo hạng, căn độc quyền, data 15 phút, thưởng 500k ----------
+function nmgSetup() {
+  const nowRef = { t: Date.parse("2026-12-21T02:00:00Z") };
+  const s = levelSetup(nowRef);
+  s.store.db.projects[0].nmg = true;
+  const m = (id) => s.store.member("t:" + id);
+  m("ctv1").level = "partner";
+  m("ctv4").level = "connector";
+  m("ctv5").level = "elite";
+  const sell = async (uid, code, phone) => {
+    await s.say(uid, `GIU ${code} Khách K ${phone}`);
+    const b = s.store.db.bookings.at(-1);
+    assert.equal(b.unitCode, code);
+    await s.say(uid, `COC ${b.id}`);
+    await s.say("admin", `XNCOC ${b.id}`);
+    return b;
+  };
+  const fee = (b, kind) => s.store.db.commissions.find((c) => c.bookingId === b.id && (kind ? c.kind === kind : !c.kind));
+  const price = (code) => s.store.unit(code).price;
+  return { ...s, m, sell, fee, price };
+}
+
+test("NMG: phí theo hạng 2,5 / 2,5 / 3,5%; dự án khác vẫn theo % của dự án", async () => {
+  const { store, say, last, sell, fee, price } = nmgSetup();
+  for (const [uid, code, rate] of [["ctv4", "A01", 2.5], ["ctv1", "A02", 2.5], ["ctv5", "A04", 3.5]]) {
+    const b = await sell(uid, code, "09112220" + code.slice(1));
+    await say("admin", `BAN ${b.id}`);
+    assert.equal(fee(b).rate, rate);
+    assert.equal(fee(b).amount, Math.round((price(code) * rate) / 100));
+    assert.equal(fee(b, "exclusive"), undefined);
+  }
+  await say("ctv5", "CAN B06");
+  assert.match(last("ctv5"), /Hoa hồng 3,5%/);
+  store.db.projects[0].nmg = false;
+  await say("ctv5", "CAN B06");
+  assert.match(last("ctv5"), /Hoa hồng 1,5%/);
+});
+
+test("NMG: giao căn độc quyền đúng người, đúng số căn; Villa Sông chỉ cho Elite", async () => {
+  const { store, say, last, m } = nmgSetup();
+  store.unit("B06").kind = "Villa Sông";
+  store.unit("B07").kind = "Biệt thự song lập"; // "song" ở đây không phải sông
+  const give = async (code, uid, by = "dt1") => { await say(by, `ĐỘC QUYỀN ${code} ${m(uid).no}`); return last(by); };
+  assert.match(await give("A01", "ctv4"), /chưa lên Partner/);
+  assert.match(await give("A01", "ctv1", "dt2"), /Không tìm thấy CTV/);
+  assert.match(await give("B06", "ctv1"), /Villa Sông, chỉ giao độc quyền cho Elite/);
+  assert.match(await give("A01", "ctv1"), /Đã giao độc quyền căn A01/);
+  assert.match(last("ctv1"), /độc quyền căn A01 đến 20\/01[\s\S]*0,5%[\s\S]*2 lượt/);
+  assert.match(await give("A02", "ctv1"), /đang giữ độc quyền căn A01/);
+  assert.match(await give("A01", "ctv5"), /đang giao độc quyền cho/);
+  assert.match(await give("B07", "ctv5"), /Đã giao/);
+  assert.match(await give("B06", "ctv5"), /Đã giao/); // Elite thêm 1 căn Villa Sông
+  assert.match(await give("A02", "ctv5"), /đang giữ độc quyền căn B07/);
+  await say("ctv1", "độc quyền");
+  assert.match(last("ctv1"), /Căn A01 · đến 20\/01 · khách tham quan 0\/2/);
+  await say("dt1", "THU HỒI A01");
+  assert.match(last("dt1"), /ghi lý do/);
+  await say("dt1", "THU HỒI A01 không hỗ trợ CTV khác");
+  assert.match(last("ctv1"), /A01 đã hết quyền độc quyền[\s\S]*không hỗ trợ CTV khác/);
+  // rời đội thì trả căn
+  await say("dt1", `TUCHOI ${m("ctv5").no}`);
+  assert.ok(store.db.exclusives.every((x) => x.status !== "active"));
+});
+
+test("NMG: bán căn độc quyền, tự bán cộng 0,5%; người khác bán thì chủ rổ nhận 0,5%, không hỗ trợ thì admin quyết", async () => {
+  const { store, say, last, m, sell, fee, price, inbox } = nmgSetup();
+  await say("dt1", `ĐỘC QUYỀN A01 ${m("ctv1").no}`);
+  const own = await sell("ctv1", "A01", "0911222001");
+  await say("admin", `BAN ${own.id}`);
+  assert.equal(fee(own).rate + fee(own, "exclusive").rate, 3); // Partner bán căn của mình: tổng 3%
+  assert.equal(fee(own, "exclusive").amount, Math.round(price("A01") * 0.005));
+  assert.equal(store.db.exclusives[0].status, "sold");
+
+  // Connector bán căn của Elite
+  await say("dt1", `ĐỘC QUYỀN A02 ${m("ctv5").no}`);
+  const b = await sell("ctv4", "A02", "0911222002");
+  const note = inbox.ctv5.find((x) => /🤝/.test(x));
+  assert.match(note, /Võ Thị Bích[\s\S]*căn độc quyền A02/);
+  assert.doesNotMatch(note, /0911222002|Khách K/, "không lộ khách của người bán cho chủ rổ");
+  assert.match(last("ctv4"), /có hỗ trợ anh\/chị tư vấn căn A02 không/);
+  await say("ctv4", `HỖ TRỢ ${b.id} KHÔNG`);
+  assert.match(last("admin"), /KHÔNG hỗ trợ khi bán căn độc quyền A02/);
+  await say("admin", `BAN ${b.id}`);
+  assert.equal(fee(b).ctvKey, m("ctv4").key);
+  assert.equal(fee(b, "exclusive").ctvKey, m("ctv5").key);
+  assert.equal(fee(b, "exclusive").status, "review");
+  await say("admin", `TRAHH ${b.id}`);
+  assert.equal(fee(b).status, "paid");
+  assert.equal(fee(b, "exclusive").status, "review", "chi hoa hồng không chi luôn khoản đang chờ kiểm tra");
+  await say("admin", `THU PHÍ ${b.id}`);
+  assert.equal(fee(b, "exclusive").status, "revoked");
+  await say("ctv5", "HH");
+  assert.match(last("ctv5"), /phí độc quyền · .* · đã thu hồi[\s\S]*Chờ chi: 0đ/);
+});
+
+test("NMG: độc quyền 30 ngày, thiếu 2 lượt khách thì tự về rổ chung, đủ thì gia hạn; căn đã cọc thì giữ nguyên", async () => {
+  const { store, core, say, last, m, nowRef, sell } = nmgSetup();
+  await say("dt1", `ĐỘC QUYỀN A01 ${m("ctv1").no}`);
+  await say("dt1", `ĐỘC QUYỀN A02 ${m("ctv5").no}`);
+  nowRef.t += 24 * 86400000;
+  await core.nmgTick();
+  assert.match(last("ctv1"), /A01 còn 6 ngày mà mới có 0\/2/);
+  okProof(store, m("ctv5"), "visit", nowRef.t, 2);
+  nowRef.t += 7 * 86400000;
+  await core.nmgTick();
+  assert.match(last("ctv1"), /A01 đã hết quyền độc quyền[\s\S]*0\/2 lượt khách/);
+  assert.match(last("dt1"), /Căn A01 về rổ chung/);
+  assert.match(last("ctv5"), /A02 thêm 30 ngày/);
+  // có khách cọc: hết hạn cũng chưa thu
+  await sell("ctv4", "A02", "0911222002");
+  nowRef.t += 40 * 86400000;
+  await core.nmgTick();
+  assert.equal(store.db.exclusives.find((x) => x.unitCode === "A02").status, "active");
+});
+
+test("NMG: data quảng cáo chỉ cho Elite, quá 15 phút tính lỡ, 3 lần liên tiếp thì khoá; máy chủ tắt không tính oan", async () => {
+  const { store, core, say, last, m, nowRef, sell, fee } = nmgSetup();
+  const run = async (min) => { for (let i = 0; i < min; i++) { nowRef.t += 60000; await core.nmgTick(); } };
+  await core.nmgTick();
+  await say("admin", `DATA ${m("ctv1").no} Khách X 0911000001`);
+  assert.match(last("admin"), /chưa phải Elite/);
+  const elite = m("ctv5");
+  let n = 1;
+  const data = async () => { await say("admin", `DATA ${elite.no} Khách X 091100010${n++} hỏi Villa Sông`); return store.db.leads.at(-1); };
+  const d1 = await data();
+  assert.match(last("ctv5"), /Khách X – 0911000101[\s\S]*trong 15 phút, gọi xong gõ ĐÃ GỌI D1/);
+  await run(10);
+  await say("ctv5", "đã gọi d1");
+  assert.match(last("ctv5"), /đúng hẹn/);
+  assert.equal(d1.missed, undefined);
+  // máy chủ tắt 1 giờ giữa chừng: không tính lỡ
+  const d2 = await data();
+  nowRef.t += 3600000;
+  await core.nmgTick();
+  assert.equal(d2.missed, undefined);
+  await say("ctv5", "ĐÃ GỌI D2");
+  for (let i = 1; i <= 3; i++) {
+    await data();
+    await run(16);
+    assert.equal(elite.missedData, i);
+  }
+  assert.ok(elite.dataLocked);
+  assert.match(last("ctv5"), /tạm ngưng giao data và khoá phí độc quyền/);
+  await say("admin", `DATA ${elite.no} Khách Y 0911000999`);
+  assert.match(last("admin"), /đang ngưng nhận data/);
+  // đang khoá: phí độc quyền phải chờ admin
+  await say("dt1", `ĐỘC QUYỀN A02 ${elite.no}`);
+  const b = await sell("ctv4", "A02", "0911222002");
+  await say("admin", `BAN ${b.id}`);
+  assert.equal(fee(b, "exclusive").status, "review");
+  await say("admin", `MỞ KHOÁ ${elite.no}`);
+  assert.equal(elite.dataLocked, null);
+  await say("admin", `TRẢ PHÍ ${b.id}`);
+  assert.equal(fee(b, "exclusive").status, "pending");
+});
+
+test("NMG: thưởng 500k khi tin check-in kick-off được duyệt, mỗi người một lần; xoá tài khoản thì gỡ hết", async () => {
+  const { store, core, say, last, m, inbox } = nmgSetup();
+  await say("ctv4", "đăng tin check-in kick-off", PNG);
+  assert.equal(store.db.proofs.at(-1).kind, "kickoff");
+  await say("dt1", `DUYỆT ${store.db.proofs.at(-1).id}`);
+  assert.ok(inbox.ctv4.some((x) => /thưởng 500\.000đ/.test(x)));
+  assert.match(last("admin"), /TRẢ THƯỞNG \d+/);
+  await say("ctv4", "kick-off", PNG);
+  assert.match(last("ctv4"), /chỉ tính một lần/);
+  await say("admin", `TRẢ THƯỞNG ${m("ctv4").no}`);
+  assert.equal(store.db.bonuses[0].status, "paid");
+  await say("ctv4", "KH Lê Bình 0911222444");
+  // câu thường có chữ "kh", "hỗ trợ", "đã gọi" không bị hiểu nhầm là lệnh
+  const n = store.db.leads.length;
+  await say("ctv4", "kh Bình 0911222555 hỏi giá căn góc");
+  await say("ctv4", "hỗ trợ em với");
+  assert.equal(store.db.leads.length, n);
+  core.removeMember(m("ctv4").key);
+  assert.deepEqual([store.db.leads.length, store.db.bonuses.length], [0, 0]);
+});
+
+test("trang admin: thẻ NMG có suất từng hạng, tiến độ, căn độc quyền", async () => {
+  const s = nmgSetup();
+  await s.say("dt1", `ĐỘC QUYỀN A01 ${s.m("ctv1").no}`);
+  const { server, base } = await adminServer(s);
+  try {
+    const d = await (await fetch(base + "/api/admin/nmg")).json();
+    assert.deepEqual(d.quota.map((q) => [q.name, q.limit]), [["Connector", 200], ["Partner", 65], ["Elite", 24]]);
+    assert.equal(d.exclusives[0].unit, "A01");
+    assert.equal(d.progress.find((p) => p.name === "Nguyễn Văn An").target, "Elite");
+  } finally {
+    server.close();
+  }
+});
+
+test("AI ghi khách quan tâm: câu trả lời vào lịch sử để câu sau không ghi lại", async () => {
+  const { store } = nmgSetup();
+  const sent = [];
+  const ai = { answer: async () => ({ reply: "", action: { cmd: "KH", args: ["Lê", "Bình", "0911222444"] } }) };
+  const core = createCore({ store, ai, adapters: { t: { sendUser: async (id, x) => sent.push([id, x]) } }, logger: { warn() {}, error() {}, log() {} } });
+  await core.handle({ channel: "t", userId: "ctv4", displayName: "ctv4", text: "ghi giúp anh khách Bình", reply: (x) => sent.push(["ctv4", x]) });
+  assert.equal(store.db.leads.length, 1);
+  const h = store.db.history["t:ctv4"].at(-1);
+  assert.equal(h.role, "assistant");
+  assert.match(JSON.stringify(h), /đã ghi khách Lê Bình/);
 });

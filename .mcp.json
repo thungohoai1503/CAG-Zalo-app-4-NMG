@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tablen": {
+      "type": "http",
+      "url": "https://gen2.tablen.com/api/mcp"
+    }
+  }
+}

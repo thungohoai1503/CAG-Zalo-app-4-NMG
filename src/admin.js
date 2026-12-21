@@ -11,6 +11,8 @@ import { dayOf, maskSecrets } from "./chatlog.js";
 import { qrPng } from "./invite.js";
 import { qrFunnel } from "./qr-funnel.js";
 import { qrReady } from "./vietqr.js";
+import { LEVEL_LIMIT, LEVEL_NAME } from "./levels.js";
+import { EXCLUSIVE_VISITS, MAX_MISSED } from "./nmg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROLE = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
@@ -195,6 +197,25 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     });
   });
 
+  // ---------- cơ chế NMG: suất từng hạng, căn độc quyền, data quảng cáo, thưởng (chỉ xem) ----------
+  app.get("/api/admin/nmg", guard, (_req, res) => {
+    if (!core?.nmg) return res.json({ enabled: false });
+    const { levels, nmg } = core;
+    const person = (key) => { const m = member(key); return m ? { ...brief(m), level: m.level ? LEVEL[m.level] : null, team: store.team(m.teamId)?.name || "" } : null; };
+    const ctvs = db().members.filter((m) => m.role === "ctv" && m.status === "active");
+    res.json({
+      enabled: true,
+      visitsNeed: EXCLUSIVE_VISITS,
+      maxMissed: MAX_MISSED,
+      quota: ["connector", "partner", "elite"].map((l) => ({ name: LEVEL_NAME[l], count: levels.countLevel(l), limit: LEVEL_LIMIT[l] })),
+      progress: ctvs.filter((m) => m.level === "connector" || m.level === "partner").map((m) => ({ ...person(m.key), target: LEVEL_NAME[m.level === "connector" ? "partner" : "elite"], ready: !!levels.readyFor(m), conditions: levels.conditions(m).map(({ ok, text }) => ({ ok, text })) })),
+      exclusives: (db().exclusives || []).slice().reverse().map((x) => ({ unit: x.unitCode, owner: person(x.memberKey), status: x.status, reason: x.endReason || "", grantedAt: x.grantedAt, expiresAt: x.expiresAt, visits: nmg.visitsOf(x) })),
+      ads: (db().leads || []).filter((l) => l.source === "ads").slice(-100).reverse().map((l) => ({ id: l.id, owner: person(l.memberKey), name: l.name, phone: l.phone, createdAt: l.createdAt, calledAt: l.calledAt || null, missed: !!l.missed })),
+      locked: ctvs.filter((m) => m.dataLocked).map((m) => ({ ...person(m.key), at: m.dataLocked })),
+      bonuses: (db().bonuses || []).slice().reverse().map((b) => ({ owner: person(b.memberKey), amount: b.amount, status: b.status, createdAt: b.createdAt, paidAt: b.paidAt })),
+    });
+  });
+
   // ---------- mã QR của các đội + phễu tuyển CTV ----------
   const base = () => String(publicUrl || "").replace(/\/+$/, "");
   app.get("/api/admin/qr", guard, (req, res) => {
@@ -255,7 +276,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     maxHolds: 3,
     projects: db().projects.map((p) => ({
       id: p.id, name: p.name, location: p.location || "", developer: p.developer || "", description: p.description || "",
-      commissionRate: p.commissionRate || 0, holdHours: p.holdHours || 24, deposit: p.deposit || 0,
+      commissionRate: p.commissionRate || 0, nmg: !!p.nmg, holdHours: p.holdHours || 24, deposit: p.deposit || 0,
       bankName: p.bank?.name || "", bankAccount: p.bank?.account || "", bankHolder: p.bank?.holder || "",
       status: p.status === "closed" ? "closed" : "open", source: p.source || "", qrReady: qrReady(p.bank),
     })),

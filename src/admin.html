@@ -143,6 +143,7 @@
       <button role="tab" id="t-chat" aria-selected="true" aria-controls="p-chat">Hội thoại</button>
       <button role="tab" id="t-join" aria-selected="false" aria-controls="p-join">CTV gia nhập đội</button>
       <button role="tab" id="t-bk" aria-selected="false" aria-controls="p-bk">Booking</button>
+      <button role="tab" id="t-nmg" aria-selected="false" aria-controls="p-nmg">Cơ chế NMG</button>
       <button role="tab" id="t-cart" aria-selected="false" aria-controls="p-cart">Giỏ hàng</button>
       <button role="tab" id="t-qr" aria-selected="false" aria-controls="p-qr">Mã QR & hiệu quả</button>
       <button role="tab" id="t-q" aria-selected="false" aria-controls="p-q">Câu hỏi chuyển lên</button>
@@ -150,6 +151,7 @@
     <div class="pane" id="p-chat" role="tabpanel" aria-labelledby="t-chat"><div class="empty">Chọn một CTV hoặc đội trưởng ở cột bên trái để xem hội thoại.</div></div>
     <div class="pane" id="p-join" role="tabpanel" aria-labelledby="t-join" hidden></div>
     <div class="pane" id="p-bk" role="tabpanel" aria-labelledby="t-bk" hidden></div>
+    <div class="pane" id="p-nmg" role="tabpanel" aria-labelledby="t-nmg" hidden></div>
     <div class="pane" id="p-cart" role="tabpanel" aria-labelledby="t-cart" hidden></div>
     <div class="pane" id="p-qr" role="tabpanel" aria-labelledby="t-qr" hidden></div>
     <div class="pane" id="p-q" role="tabpanel" aria-labelledby="t-q" hidden></div>
@@ -278,6 +280,26 @@ async function renderBookings() {
 }
 
 
+// ---------- cơ chế NMG (chỉ xem) ----------
+async function renderNmg() {
+  const d = await api("/api/admin/nmg");
+  const box = $("#p-nmg");
+  if (!d.enabled) { box.innerHTML = '<div class="empty">Chưa bật.</div>'; return; }
+  const who = (p) => p ? `<button class="linkbtn" data-key="${esc(p.key)}">${esc(p.name)}</button> <span class="tag">#${p.no}</span><br><span class="tag">${esc(p.level || "chưa có hạng")} · ${esc(p.team)}</span>` : "?";
+  const card = (title, hint, head, rows, empty) => `<div class="card"><h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}${rows.length ? `<div class="tablewrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<p class="hint">${empty}</p>`}</div>`;
+  const EX = { active: "Đang giao", ended: "Đã về rổ chung", sold: "Đã bán" };
+  box.innerHTML =
+    `<div class="levels" style="margin:0 0 12px">${d.quota.map((q) => `<span class="tag lv">${esc(q.name)} ${q.count}/${q.limit}</span>`).join("")}${d.locked.map((p) => `<span class="tag off">Đang khoá data: ${esc(p.name)}</span>`).join("")}</div>` +
+    card("Tiến độ lên hạng", "Đủ điều kiện thì bot báo đội trưởng, đội trưởng duyệt trên Zalo bằng LÊN HẠNG &lt;số&gt;.", ["CTV", "Lên hạng", "Điều kiện"],
+      d.progress.sort((a, b) => b.ready - a.ready || b.conditions.filter((c) => c.ok).length - a.conditions.filter((c) => c.ok).length).map((p) => `<tr><td>${who(p)}</td><td>${esc(p.target)}${p.ready ? '<br><span class="tag lv">Chờ đội trưởng duyệt</span>' : ""}</td><td>${p.conditions.map((c) => `<div>${c.ok ? "✅" : "▫️"} ${esc(c.text)}</div>`).join("")}</td></tr>`), "Chưa có Connector hoặc Partner nào.") +
+    card("Căn độc quyền", `Mỗi kỳ 30 ngày cần ${d.visitsNeed} lượt khách tham quan, thiếu thì căn tự về rổ chung.`, ["Căn", "Người giữ", "Trạng thái", "Khách tham quan", "Hạn"],
+      d.exclusives.map((x) => `<tr><td><b>${esc(x.unit)}</b></td><td>${who(x.owner)}</td><td>${EX[x.status] || esc(x.status)}${x.reason ? `<br><span class="tag">${esc(x.reason)}</span>` : ""}</td><td>${x.visits}/${d.visitsNeed}</td><td>${esc(fmt(x.expiresAt))}</td></tr>`), "Chưa giao căn nào.") +
+    card("Data khách từ quảng cáo", `Elite phải gọi trong 15 phút. Lỡ ${d.maxMissed} lần liên tiếp thì ngưng data và khoá phí độc quyền.`, ["Mã", "Khách", "Giao cho", "Lúc giao", "Kết quả"],
+      d.ads.map((l) => `<tr><td>${esc(l.id)}</td><td>${esc(l.name)}<br><span class="tag">${esc(l.phone)}</span></td><td>${who(l.owner)}</td><td>${esc(fmt(l.createdAt))}</td><td>${l.missed ? '<span class="tag off">Quá 15 phút</span> ' : ""}${l.calledAt ? "đã gọi " + esc(fmt(l.calledAt)) : "chưa gọi"}</td></tr>`), "Chưa giao data nào.") +
+    card("Thưởng kick-off 500.000đ", "", ["CTV", "Đủ điều kiện lúc", "Trạng thái"],
+      d.bonuses.map((b) => `<tr><td>${who(b.owner)}</td><td>${esc(fmt(b.createdAt))}</td><td>${b.status === "paid" ? "đã chi " + esc(fmt(b.paidAt)) : '<span class="tag off">chờ chi</span>'}</td></tr>`), "Chưa có ai đủ điều kiện.");
+}
+
 // ---------- giỏ hàng ----------
 let cart = null, cartProject = null, cartMsg = "";
 const money = (v) => !v ? "–" : v < 1e6 ? v.toLocaleString("vi-VN") + "đ" : v >= 1e9 ? (v / 1e9).toLocaleString("vi-VN", { maximumFractionDigits: 3 }) + " tỷ" : (v / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " triệu";
@@ -299,11 +321,12 @@ async function renderCart(reload = true) {
   cartMsg = "";
   const src = editable ? "" : '<div class="note">Giỏ hàng đang <b>lấy từ web app</b> (tự đồng bộ vài phút một lần), nên chưa sửa ở đây được.<br>Chuyển sang nhập trên trang này: bot giữ nguyên danh sách hiện có và thôi đồng bộ web app.<div style="margin-top:8px"><button class="btn primary" data-cart="own">Chuyển sang nhập trên trang này</button></div></div>';
   const tabsP = '<div class="filters" role="group" aria-label="Chọn dự án">' + cart.projects.map((p) => '<button class="chip" data-cp="' + esc(p.id) + '" aria-pressed="' + (cartProject === p.id) + '">' + esc(p.name) + (p.status === "closed" ? " (ngừng)" : "") + " · " + cart.units.filter((u) => u.projectId === p.id).length + " căn</button>").join("") + (editable ? '<button class="chip" data-cp="new" aria-pressed="' + (cartProject === "new") + '">+ Dự án mới</button>' : "") + "</div>";
-  const p = cart.projects.find((x) => x.id === cartProject) || { id: "", name: "", holdHours: 24, commissionRate: 0, deposit: 0, status: "open" };
+  const p = cart.projects.find((x) => x.id === cartProject) || { id: "", name: "", holdHours: 24, commissionRate: 0, deposit: 0, status: "open", nmg: true };
   const dis = editable ? "" : "disabled";
   const form = '<form id="pform" class="card"><h3>' + (p.id ? "Thông tin dự án " + esc(p.id) : "Dự án mới") + '</h3><div class="grid">' +
     field("pName", "Tên dự án *", p.name, "required " + dis) + field("pLoc", "Vị trí", p.location || "", dis) + field("pDev", "Chủ đầu tư", p.developer || "", dis) +
-    field("pRate", "Hoa hồng (%)", p.commissionRate, 'inputmode="decimal" ' + dis) + field("pHours", "Giữ chỗ (giờ)", p.holdHours, 'inputmode="numeric" ' + dis) + field("pDep", "Tiền cọc mặc định", p.deposit ? money(p.deposit) : "", 'placeholder="vd 2000 hoặc 50 triệu" ' + dis) +
+    '<label class="fld"><span>Cách tính hoa hồng</span><select id="pNmg" ' + dis + '><option value="1"' + (p.nmg ? " selected" : "") + '>Theo hạng NMG (2,5 / 2,5 / 3,5%)</option><option value="0"' + (p.nmg ? "" : " selected") + '>Cố định theo dự án</option></select></label>' +
+    field("pRate", "Hoa hồng cố định (%)", p.commissionRate, 'inputmode="decimal" title="Chỉ dùng khi chọn Cố định theo dự án" ' + dis) + field("pHours", "Giữ chỗ (giờ)", p.holdHours, 'inputmode="numeric" ' + dis) + field("pDep", "Tiền cọc mặc định", p.deposit ? money(p.deposit) : "", 'placeholder="vd 2000 hoặc 50 triệu" ' + dis) +
     field("pBankName", "Ngân hàng nhận cọc", p.bankName || "", dis) + field("pBankAcc", "Số tài khoản", p.bankAccount || "", 'inputmode="numeric" ' + dis) + field("pBankHolder", "Chủ tài khoản", p.bankHolder || "", dis) +
     '<label class="fld"><span>Trạng thái</span><select id="pStatus" ' + dis + '><option value="open"' + (p.status !== "closed" ? " selected" : "") + '>Đang mở bán</option><option value="closed"' + (p.status === "closed" ? " selected" : "") + '>Tạm ngừng (ẩn khỏi giỏ hàng)</option></select></label>' +
     '</div>' + (p.id ? '<p class="hint" style="margin:0 0 8px">' + (p.qrReady ? "✅ Đủ thông tin tạo mã QR chuyển cọc: CTV giữ chỗ xong nhận ảnh QR qua Zalo." : "⚠️ Chưa tạo được mã QR chuyển cọc: cần tên ngân hàng (vd BIDV, Vietcombank, MB…) và số tài khoản.") + "</p>" : "") + '<label class="fld"><span>Mô tả ngắn (AI dùng để tư vấn)</span><textarea id="pDesc" rows="2" ' + dis + '>' + esc(p.description || "") + '</textarea></label>' +
@@ -357,7 +380,7 @@ document.addEventListener("submit", async (e) => {
     e.preventDefault();
     const v = (id) => $("#" + id).value;
     try {
-      const j = await post("/api/admin/catalog/project", { id: cartProject === "new" ? "" : cartProject, name: v("pName"), location: v("pLoc"), developer: v("pDev"), commissionRate: v("pRate"), holdHours: v("pHours"), deposit: v("pDep"), bankName: v("pBankName"), bankAccount: v("pBankAcc"), bankHolder: v("pBankHolder"), status: v("pStatus"), description: v("pDesc") });
+      const j = await post("/api/admin/catalog/project", { id: cartProject === "new" ? "" : cartProject, name: v("pName"), location: v("pLoc"), developer: v("pDev"), commissionRate: v("pRate"), nmg: v("pNmg"), holdHours: v("pHours"), deposit: v("pDep"), bankName: v("pBankName"), bankAccount: v("pBankAcc"), bankHolder: v("pBankHolder"), status: v("pStatus"), description: v("pDesc") });
       cartProject = j.result.id; cartMsg = "Đã lưu dự án."; renderCart(false);
     } catch (err) { alert(err.message); }
   }
@@ -406,7 +429,7 @@ async function renderQr() {
 
 function showTab(name) {
   tab = name;
-  for (const [t, p] of [["chat", "#p-chat"], ["join", "#p-join"], ["bk", "#p-bk"], ["cart", "#p-cart"], ["qr", "#p-qr"], ["q", "#p-q"]]) {
+  for (const [t, p] of [["chat", "#p-chat"], ["join", "#p-join"], ["bk", "#p-bk"], ["nmg", "#p-nmg"], ["cart", "#p-cart"], ["qr", "#p-qr"], ["q", "#p-q"]]) {
     $(`#t-${t}`).setAttribute("aria-selected", String(t === name));
     $(p).hidden = t !== name;
   }
@@ -414,6 +437,7 @@ function showTab(name) {
   if (name === "q") renderQuestions().catch(showError);
   if (name === "qr") renderQr().catch(showError);
   if (name === "bk") renderBookings().catch(showError);
+  if (name === "nmg") renderNmg().catch(showError);
   if (name === "cart") renderCart().catch(showError);
   if (name === "chat") renderChat().catch(showError);
 }
@@ -451,6 +475,7 @@ $("#t-q").onclick = () => showTab("q");
 $("#t-qr").onclick = () => showTab("qr");
 $("#t-bk").onclick = () => showTab("bk");
 $("#t-cart").onclick = () => showTab("cart");
+$("#t-nmg").onclick = () => showTab("nmg");
 $("#q").addEventListener("input", renderTree);
 
 async function refresh() {
@@ -460,6 +485,7 @@ async function refresh() {
     if (tab === "join") renderJoin();
     if (tab === "qr") await renderQr();
     if (tab === "bk") await renderBookings();
+    if (tab === "nmg") await renderNmg();
     if (tab === "chat" && current) await renderChat();
   } catch (e) { showError(e); }
 }

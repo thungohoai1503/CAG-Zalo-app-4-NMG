@@ -23,6 +23,10 @@ const emptyDb = () => ({
   webSync: null,
   // ảnh CTV gửi để xét hạng: { id, memberKey, teamId, kind: 'training'|'post', file, note, status: 'pending'|'approved'|'rejected', reviewerKey, reviewNote, createdAt, reviewedAt }
   proofs: [],
+  // cơ chế NMG: khách quan tâm / data, căn độc quyền, thưởng 500k (dạng dữ liệu xem src/nmg.js)
+  leads: [],
+  exclusives: [],
+  bonuses: [],
   catalogOwned: false, // true = giỏ hàng nhập trên trang quản trị, không đồng bộ web app
   eliteCheckedMonth: null,
   syncAlerts: [],

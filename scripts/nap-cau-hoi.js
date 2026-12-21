@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { QUIZ_SIZES } from "../src/quiz.js";
 
 export const CUSTOM_ID = 1000; // câu soạn riêng có id từ 1001, không trùng id câu chép từ web app
 const TIERS = ["basic", "advanced", "expert"];
@@ -25,7 +26,7 @@ export function parseBank(src) {
   }
   for (const tier of TIERS) {
     const n = out.filter((q) => q.tier === tier).length;
-    if (n && n < 10) throw new Error(`${tier}: cần ít nhất 10 câu, mới có ${n}`);
+    if (n && n < QUIZ_SIZES[tier]) throw new Error(`${tier}: cần ít nhất ${QUIZ_SIZES[tier]} câu, mới có ${n}`);
   }
   return out;
 }

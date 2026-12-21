@@ -1,21 +1,6 @@
 {
-  "ghi_chu": "30 câu hỏi theo bàn Tablen Villa Ny'ah SSOT (trích 21/12/2026). basic: 20 câu dễ, mỗi lượt bốc ngẫu nhiên 10 câu, qua là lên Connector. advanced: 10 câu khó, qua thì đủ điều kiện bài thi lên Partner. Đáp án ĐẦU TIÊN là đáp án đúng; bot tự xáo khi hỏi. Sửa xong chạy: node scripts/nap-cau-hoi.js",
+  "ghi_chu": "Câu hỏi theo bàn Tablen Villa Ny'ah SSOT (trích 21/12/2026). basic: 5 câu quy trình, đúng hết là lên Connector. advanced: 10 câu khó, một điều kiện lên Partner. du_phong: 15 câu dễ về dự án, chưa dùng (bot không đọc). Đáp án ĐẦU TIÊN là đáp án đúng; bot tự xáo khi hỏi. Sửa xong chạy: node scripts/nap-cau-hoi.js",
   "basic": [
-    ["Villa Ny'ah nằm ở đâu?", "Xã Phước Lý, tỉnh Tây Ninh (Long An cũ)", "Phường Phú Định, TP.HCM", "TP. Biên Hoà, tỉnh Đồng Nai", "TP. Thủ Đức, TP.HCM"],
-    ["Villa Ny'ah giáp khu vực nào của TP.HCM?", "Bình Chánh", "Củ Chi", "Thủ Đức", "Cần Giờ"],
-    ["Đi từ Quận 5 về Villa Ny'ah mất khoảng bao lâu?", "Khoảng 35 phút", "Khoảng 10 phút", "Khoảng 1 giờ 30 phút", "Khoảng 2 giờ"],
-    ["Chủ đầu tư của Villa Ny'ah là ai?", "Công ty TNHH Đầu tư Nhã Đạt", "Ngân hàng OCB", "Codinachs Architects", "Công ty SD92"],
-    ["Cảnh quan đặc trưng của Villa Ny'ah là gì?", "Khu nhà ở ven sông", "Khu nghỉ dưỡng ven biển", "Khu nhà ở trên đồi thông", "Khu cao ốc giữa trung tâm"],
-    ["Hình thức sở hữu tại Villa Ny'ah là gì?", "Sở hữu lâu dài", "Sở hữu 50 năm", "Thuê dài hạn 30 năm", "Sở hữu theo kỳ nghỉ"],
-    ["Toàn khu Villa Ny'ah rộng bao nhiêu?", "10,89 ha", "1,89 ha", "50,89 ha", "108,9 ha"],
-    ["Theo quy hoạch, toàn khu Villa Ny'ah có bao nhiêu lô nhà ở?", "700 lô", "89 lô", "273 lô", "2.800 lô"],
-    ["Giai đoạn 1 của Villa Ny'ah gồm những dòng sản phẩm nào?", "Metro, Villa, Shophouse", "Studio, Officetel, Penthouse", "Đất nền, nhà xưởng, kho bãi", "Căn hộ, khách sạn, văn phòng"],
-    ["Tiện ích nào có trong giai đoạn 1 của Villa Ny'ah?", "Hồ bơi và nhà thuyền", "Sân golf 18 lỗ", "Bệnh viện quốc tế", "Ga tàu điện ngầm"],
-    ["Đợt 1 của Villa Ny'ah dự kiến bàn giao khi nào?", "Quý 2/2028", "Quý 1/2027", "Quý 4/2026", "Quý 4/2030"],
-    ["Đơn vị nào thiết kế kiến trúc cho Villa Ny'ah?", "Codinachs Architects (Barcelona, Tây Ban Nha)", "Quảng Phong", "Công ty SD92", "Ngân hàng OCB"],
-    ["Ngân hàng tài trợ chính của Villa Ny'ah là ngân hàng nào?", "OCB", "Vietcombank", "BIDV", "Techcombank"],
-    ["Lô đất chuẩn của nhà mẫu Villa Sông có kích thước bao nhiêu?", "6 x 12 m", "5 x 20 m", "4 x 15 m", "10 x 20 m"],
-    ["Ngoài ngôi nhà riêng, chữ \"Villa\" trong tên Villa Ny'ah còn gợi hình ảnh gì?", "Một ngôi làng, nơi các gia đình gắn kết", "Một khách sạn 5 sao", "Một toà nhà cao tầng", "Một khu công nghiệp"],
     ["\"Giữ chỗ\" một căn nghĩa là gì?", "Căn được giữ tạm cho khách trong một số giờ để chờ chuyển cọc", "Khách đã ký hợp đồng mua bán", "Căn bị chủ đầu tư khoá vĩnh viễn", "Căn đã bán xong"],
     ["Khách đổi ý, không mua căn đang giữ chỗ nữa. CTV nên làm gì?", "Huỷ giữ chỗ để trả căn cho người khác", "Gia hạn giữ chỗ mãi", "Chuyển căn sang tên mình", "Im lặng, không báo ai"],
     ["Hết thời gian giữ chỗ mà khách chưa chuyển cọc thì điều gì xảy ra?", "Căn tự trở lại giỏ hàng", "Khách bị phạt tiền", "Căn chuyển sang đã bán", "Căn vẫn được giữ như cũ"],
@@ -33,5 +18,22 @@
     ["Xã Phước Lý hiện nay được thành lập từ 1/7/2025 bằng cách gộp những xã nào?", "Phước Lý, Long Thượng và Phước Hậu", "Phước Lý, Long Hậu và Phước Hậu", "Phước Lý, Long Thượng và Tân Kim", "Phước Lý, Mỹ Lộc và Long Hậu"],
     ["Khách hỏi: \"Chắc chắn quý 2/2028 nhận nhà đúng không em?\". Trả lời thế nào là đúng?", "Đó là mốc dự kiến của đợt 1, chưa phải cam kết; cần chắc thì để em hỏi người phụ trách", "Dạ chắc chắn, chủ đầu tư đã cam kết mốc này với mọi khách mua của toàn khu", "Dạ có thể nhận sớm hơn, anh cứ đặt cọc trước rồi em xin cho nhận nhà sớm", "Dạ em không rõ, anh tự tìm hiểu thêm trên mạng rồi quyết định nhé"],
     ["Khách nói: \"Nghe đâu dự án đang bán 700 căn\". Đính chính thế nào là đúng?", "700 là số lô quy hoạch toàn khu; đợt 1 có 89 căn, còn căn trống thì xem giỏ hàng", "Đúng rồi ạ, hiện đang mở bán cả 700 căn nên anh cứ thoải mái chọn", "700 là số căn của giai đoạn 1, còn toàn khu có tất cả 2.800 căn", "700 là số căn đã bán, hiện dự án chỉ còn lại 89 căn cuối cùng"]
+  ],
+  "du_phong": [
+    ["Villa Ny'ah nằm ở đâu?", "Xã Phước Lý, tỉnh Tây Ninh (Long An cũ)", "Phường Phú Định, TP.HCM", "TP. Biên Hoà, tỉnh Đồng Nai", "TP. Thủ Đức, TP.HCM"],
+    ["Villa Ny'ah giáp khu vực nào của TP.HCM?", "Bình Chánh", "Củ Chi", "Thủ Đức", "Cần Giờ"],
+    ["Đi từ Quận 5 về Villa Ny'ah mất khoảng bao lâu?", "Khoảng 35 phút", "Khoảng 10 phút", "Khoảng 1 giờ 30 phút", "Khoảng 2 giờ"],
+    ["Chủ đầu tư của Villa Ny'ah là ai?", "Công ty TNHH Đầu tư Nhã Đạt", "Ngân hàng OCB", "Codinachs Architects", "Công ty SD92"],
+    ["Cảnh quan đặc trưng của Villa Ny'ah là gì?", "Khu nhà ở ven sông", "Khu nghỉ dưỡng ven biển", "Khu nhà ở trên đồi thông", "Khu cao ốc giữa trung tâm"],
+    ["Hình thức sở hữu tại Villa Ny'ah là gì?", "Sở hữu lâu dài", "Sở hữu 50 năm", "Thuê dài hạn 30 năm", "Sở hữu theo kỳ nghỉ"],
+    ["Toàn khu Villa Ny'ah rộng bao nhiêu?", "10,89 ha", "1,89 ha", "50,89 ha", "108,9 ha"],
+    ["Theo quy hoạch, toàn khu Villa Ny'ah có bao nhiêu lô nhà ở?", "700 lô", "89 lô", "273 lô", "2.800 lô"],
+    ["Giai đoạn 1 của Villa Ny'ah gồm những dòng sản phẩm nào?", "Metro, Villa, Shophouse", "Studio, Officetel, Penthouse", "Đất nền, nhà xưởng, kho bãi", "Căn hộ, khách sạn, văn phòng"],
+    ["Tiện ích nào có trong giai đoạn 1 của Villa Ny'ah?", "Hồ bơi và nhà thuyền", "Sân golf 18 lỗ", "Bệnh viện quốc tế", "Ga tàu điện ngầm"],
+    ["Đợt 1 của Villa Ny'ah dự kiến bàn giao khi nào?", "Quý 2/2028", "Quý 1/2027", "Quý 4/2026", "Quý 4/2030"],
+    ["Đơn vị nào thiết kế kiến trúc cho Villa Ny'ah?", "Codinachs Architects (Barcelona, Tây Ban Nha)", "Quảng Phong", "Công ty SD92", "Ngân hàng OCB"],
+    ["Ngân hàng tài trợ chính của Villa Ny'ah là ngân hàng nào?", "OCB", "Vietcombank", "BIDV", "Techcombank"],
+    ["Lô đất chuẩn của nhà mẫu Villa Sông có kích thước bao nhiêu?", "6 x 12 m", "5 x 20 m", "4 x 15 m", "10 x 20 m"],
+    ["Ngoài ngôi nhà riêng, chữ \"Villa\" trong tên Villa Ny'ah còn gợi hình ảnh gì?", "Một ngôi làng, nơi các gia đình gắn kết", "Một khách sạn 5 sao", "Một toà nhà cao tầng", "Một khu công nghiệp"]
   ]
 }

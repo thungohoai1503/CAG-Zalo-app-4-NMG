@@ -1,15 +1,15 @@
 // Bài kiểm tra qua chat (cơ bản / cao cấp / chuyên sâu):
-//  - bốc ngẫu nhiên 10 câu đang bật, đáp án xáo thứ tự theo từng lượt (không đoán theo vị trí A/B/C/D)
+//  - bốc ngẫu nhiên các câu đang bật (cơ bản 5 câu, cao cấp và chuyên sâu 10 câu), đáp án xáo thứ tự theo từng lượt (không đoán theo vị trí A/B/C/D)
 //  - chấm từng câu ngay: đúng thì qua câu tiếp, sai thì báo không chính xác và hỏi lại câu đó (không lộ đáp án đúng)
-//  - trả lời đúng đủ 10 câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để đội trưởng xem.
+//  - trả lời đúng đủ mọi câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để đội trưởng xem.
 //
 // Ngân hàng câu hỏi: data/quiz.json, chép từ CSDL web app bằng `npm run import-quiz` (chỉ đọc web app).
 // Dạng: [{ id, tier: 'basic'|'advanced'|'expert', question, options: [4 đáp án], correct: 0-3, active }]
 import fs from "node:fs";
 import crypto from "node:crypto";
 
-export const QUIZ_SIZE = 10;
-export const PASS_SCORE = 10; // sai được chọn lại nên phải đúng đủ cả 10 câu
+// số câu mỗi bài: Connector 5 câu quy trình (theo Tablen), hai bài sau 10 câu. Sai được chọn lại nên phải đúng đủ mọi câu.
+export const QUIZ_SIZES = { basic: 5, advanced: 10, expert: 10 };
 export const LETTERS = ["A", "B", "C", "D"];
 
 const shuffle = (a) => {
@@ -20,7 +20,7 @@ const shuffle = (a) => {
   return a;
 };
 
-export function createQuiz({ file, store, now = () => Date.now(), logger = console }) {
+export function createQuiz({ file, store, sizes = QUIZ_SIZES, now = () => Date.now(), logger = console }) {
   let cache = { mtime: -1, list: [] };
   // đọc lại khi file đổi (chạy import-quiz lúc đang chạy cũng nhận)
   function bank() {
@@ -40,12 +40,15 @@ export function createQuiz({ file, store, now = () => Date.now(), logger = conso
   const byId = (id) => bank().find((q) => q.id === id);
   const attempts = () => (store.db.quizAttempts ||= []);
 
-  // chưa đủ 10 câu thì tắt bài kiểm tra, quay về đội trưởng duyệt như cũ
-  const enabled = (tier = "basic") => activeIds(tier).length >= QUIZ_SIZE;
+  const size = (tier = "basic") => sizes[tier] || 10;
+  // chưa đủ câu thì tắt bài kiểm tra, quay về đội trưởng duyệt như cũ
+  const enabled = (tier = "basic") => activeIds(tier).length >= size(tier);
+  // lượt làm dở theo bộ câu cũ (khác số câu, hoặc có câu đã gỡ khỏi ngân hàng): bỏ, làm lượt mới
+  const stale = (a) => a.ids.length !== size(a.tier) || !a.ids.every((id) => byId(id));
   const latest = (memberKey, tier = "basic") => attempts().filter((a) => a.memberKey === memberKey && a.tier === tier).at(-1) || null;
   const current = (memberKey, tier = "basic") => {
     const a = latest(memberKey, tier);
-    return a && !a.submittedAt ? a : null;
+    return a && !a.submittedAt && !stale(a) ? a : null;
   };
 
   // lượt mới: trượt lần trước thì làm lại đúng các câu đó (nếu câu vẫn còn bật), không thì bốc ngẫu nhiên
@@ -55,8 +58,8 @@ export function createQuiz({ file, store, now = () => Date.now(), logger = conso
     const prev = latest(memberKey, tier);
     const active = new Set(activeIds(tier));
     let ids = prev && !prev.passed ? prev.ids : null;
-    if (ids && !ids.every((id) => active.has(id))) ids = null;
-    if (!ids) ids = shuffle([...active]).slice(0, QUIZ_SIZE);
+    if (ids && (ids.length !== size(tier) || !ids.every((id) => active.has(id)))) ids = null;
+    if (!ids) ids = shuffle([...active]).slice(0, size(tier));
     const a = {
       id: `BT${store.next("quiz")}`,
       memberKey,
@@ -96,7 +99,7 @@ export function createQuiz({ file, store, now = () => Date.now(), logger = conso
     a.answers.push(pos);
     if (a.answers.length < a.ids.length) return { correct: true, done: false };
     const score = a.ids.length;
-    Object.assign(a, { score, passed: score >= PASS_SCORE, submittedAt: new Date(now()).toISOString() });
+    Object.assign(a, { score, passed: true, submittedAt: new Date(now()).toISOString() });
     return { correct: true, done: true, score, passed: a.passed, size: a.ids.length, wrong: a.wrong || 0 };
   }
 
@@ -105,5 +108,5 @@ export function createQuiz({ file, store, now = () => Date.now(), logger = conso
     return { tries: done.length, best: done.length ? Math.max(...done.map((a) => a.score)) : null, doing: current(memberKey, tier) };
   }
 
-  return { enabled, current, start, questionText, answer, summary };
+  return { size, enabled, current, start, questionText, answer, summary };
 }

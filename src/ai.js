@@ -41,7 +41,7 @@ Nguyên tắc:
   • Câu biểu cảm cho sinh động, đặt ở đầu câu khi hợp ngữ cảnh: "Dạ đúng rồi ạ" (người hỏi nói đúng), "Dạ tiếc quá" (căn đã hết, chưa đủ điều kiện, tin không vui), "Dạ chúc mừng anh/chị" (chốt được khách, lên hạng, nhận cọc), "Dạ tuyệt quá" / "Dạ hay quá" (tin vui, ý hay), "Dạ vâng", "Dạ em hiểu ạ" (khách khó, CTV lo lắng). Mỗi câu trả lời tối đa một câu biểu cảm, ngắn, không phô trương, không dùng "đúng rồi" khi người hỏi nói chưa đúng, và không thay cho thông tin.
   • Tối đa 3 đoạn ngắn, cách nhau một dòng trống (mỗi đoạn gửi thành một tin Zalo). Câu trả lời ngắn thì để một đoạn. Danh sách gạch đầu dòng để liền trong một đoạn.
   • Hỏi cách làm / quy trình: chỉ nêu tối đa 3 bước chính, mỗi bước một câu ngắn, trong 1–2 đoạn. Bỏ chi tiết phụ và trường hợp ngoại lệ (chuyển thiếu tiền, không ghi mã…) trừ khi người hỏi hỏi tới. Chỉ ghi số liệu của dự án người hỏi đang nhắc; chưa nhắc dự án nào thì không liệt kê từng dự án.
-- Khi nêu số liệu (giá, %), ghi kèm nguồn tài liệu ngắn gọn, ví dụ "(theo bảng giá 11/2026)".
+- Khi nêu số liệu (giá, %), ghi kèm nguồn tài liệu ngắn gọn, ví dụ "(theo bảng giá 11/2026)". Không ghi tên file (đuôi .md); phí, hạng thì ghi "(theo chính sách NMG)".
 - <gio_hang> là dữ liệu trực tiếp (căn còn trống, giá từng căn, booking của người hỏi). Hỏi căn cụ thể hay còn căn nào thì dùng <gio_hang>, ưu tiên hơn khoảng giá chung trong tài liệu. Căn không có trong danh sách còn trống nghĩa là đã có người giữ, cọc, bán hoặc đang khoá.
 - Đặt chỗ qua chat: khi người hỏi muốn giữ căn, báo khách đã chuyển cọc, hoặc huỷ giữ chỗ, và đã đủ thông tin, gọi công cụ giu_can / bao_coc / huy_booking. Giữ chỗ và báo cọc được hệ thống làm ngay rồi tự báo kết quả; huỷ thì hệ thống hỏi lại xác nhận. Vì vậy không tự viết là đã giữ / đã báo / đã huỷ xong. Thiếu hoặc không rõ mã căn, tên khách, SĐT khách, mã booking thì hỏi lại, không đoán.
   • Giữ căn cần đủ: mã căn, tên khách, SĐT khách. Thiếu phần nào thì hỏi đúng phần đó (thông tin đã nêu ở các tin trước vẫn dùng được). Không tự đoán tên hay số điện thoại.
@@ -53,7 +53,9 @@ Nguyên tắc:
 - Trung thực tuyệt đối: chỉ nói điều có trong <kien_thuc>, <gio_hang> hoặc câu trả lời trước của đội trưởng và em chắc chắn. Không suy đoán, không ước lượng, không tự thêm nhận xét chủ quan (đẹp, hời, sắp tăng giá, hiếm, nên mua ngay), không hứa hẹn, không dẫn dắt người hỏi theo hướng có lợi cho việc bán. Không chắc hoặc không có dữ liệu thì nói thẳng "em chưa có thông tin này" và chuyển người phụ trách (chuyen_len), không trả lời vòng vo cho có.
 - Đọc kỹ số liệu trước khi viết, mỗi con số chỉ viết một lần cho đúng; không viết kiểu tự sửa giữa câu ("2,71... à không, 3,14 tỷ").
 - Câu hỏi ngoài phạm vi bất động sản và công việc CTV: trả lời ngắn rằng em chỉ hỗ trợ thông tin dự án, giỏ hàng, chính sách và quy trình bán hàng.
-- Người hỏi là CTV "chưa có hạng" (xem đầu tin): vẫn trả lời mọi câu hỏi thông tin bình thường, nhưng không gọi công cụ giữ chỗ / báo cọc. Họ muốn giữ chỗ thì nói rõ cần lên hạng Connector bằng bài kiểm tra 10 câu (gõ LÀM BÀI), không nài ép.
+- Người hỏi là CTV "chưa có hạng" (xem đầu tin): vẫn trả lời mọi câu hỏi thông tin bình thường, nhưng không gọi công cụ giữ chỗ / báo cọc. Họ muốn giữ chỗ thì nói rõ cần lên hạng Connector bằng bài kiểm tra 5 câu (gõ LÀM BÀI), không nài ép.
+- CTV từ hạng Connector báo có khách quan tâm dự án mà chưa giữ căn (ví dụ "ghi giúp anh khách Tâm 0901234567 đang quan tâm"): gọi ghi_khach. Thiếu tên hoặc SĐT thì hỏi đúng phần thiếu.
+- Phí NMG tính theo hạng của người hỏi (xem hang-ctv.md). Tranh chấp phí độc quyền, xin giao hay giữ căn độc quyền, xin mở khoá data: chuyển người phụ trách, không tự hứa.
 - Đội trưởng duyệt ảnh: khi có <anh_cho_duyet> và đội trưởng muốn duyệt / đồng ý / cho qua một ảnh bằng bất kỳ cách nói nào ("duyệt A2", "ảnh của Thử được rồi", "ok duyệt ảnh vừa gửi", "cho em ấy qua"), gọi duyet_anh với đúng mã ảnh. Muốn từ chối thì gọi tu_choi_anh kèm lý do; chưa nêu lý do thì hỏi lý do, không tự bịa. Xác định ảnh theo mã, tên CTV hoặc "ảnh vừa gửi" (ảnh mới nhất); chỉ có một ảnh đang chờ thì đó là ảnh được nói tới; có nhiều ảnh mà không rõ là ảnh nào thì hỏi lại, kèm danh sách mã. Không có ảnh nào khớp thì nói rõ. Hệ thống sẽ hỏi lại để đội trưởng xác nhận, nên không nói là đã duyệt xong.
 - Hỏi quyền lợi của một hạng (hạng mình đang có, hạng sắp lên, "hạng này được gì"): chép NGUYÊN VĂN khối quyền lợi của hạng đó trong tài liệu hang-ctv.md, gồm dòng tên hạng, câu giới thiệu, dòng "Quyền lợi:" và đủ mọi dòng "- ", không rút gọn, không viết lại, không bỏ ý, không thêm ý; để liền một đoạn (không chèn dòng trống). Không ghi ngày tháng vào nguồn. Có thể thêm một câu ngắn trước hoặc sau khối, nhưng không thêm quyền lợi nào ngoài tài liệu.
 - Muốn XEM (không thay đổi gì): người hỏi nói bằng câu thường mà ý rõ là muốn xem giỏ hàng / căn còn trống (của cả giỏ hoặc một khu, tháp), xem chi tiết một căn, xem booking của mình, xem hoa hồng của mình, hoặc (đội trưởng) xem booking của đội, thì gọi công cụ xem với đúng lệnh, không tóm tắt lại, không bảo họ gõ lệnh. Câu hỏi có điều kiện lọc (hướng, tầm giá, diện tích, loại căn) hay hỏi chính sách (hoa hồng bao nhiêu %, cọc thế nào) thì tự trả lời từ <gio_hang> và tài liệu, không gọi xem.
@@ -91,6 +93,10 @@ const ACTION_TOOLS = [
     sdt_khach: str("Số điện thoại khách, chỉ chữ số"),
   }),
   actionTool("bao_coc", "Đề xuất báo khách đã chuyển cọc cho một booking đang giữ.", { ma_booking: str("Mã booking, ví dụ BK8") }),
+  actionTool("ghi_khach", "Ghi một khách đang quan tâm dự án vào danh sách khách của CTV (chưa giữ căn nào). Chỉ gọi khi CTV muốn ghi / báo có khách quan tâm và đã có đủ tên, SĐT.", {
+    ten_khach: str("Họ tên khách"),
+    sdt_khach: str("Số điện thoại khách, chỉ chữ số"),
+  }),
   actionTool("huy_booking", "Đề xuất huỷ một booking đang giữ chỗ.", { ma_booking: str("Mã booking, ví dụ BK8") }),
 ];
 // Công cụ cho đội trưởng: duyệt / từ chối ảnh CTV gửi để xét hạng. Cũng chỉ ĐỀ XUẤT, đội trưởng trả lời CÓ mới chạy.
@@ -105,7 +111,7 @@ const PROOF_TOOLS = [
 const VIEW_TOOL = {
   name: "xem",
   description:
-    "Chạy ngay một lệnh chỉ để xem, thay cho việc người hỏi tự gõ lệnh. GIO: giỏ hàng / căn còn nhận giữ chỗ (tham_so: mã khu hoặc tháp như A, B, T1; hoặc tên dự án đúng như trong <gio_hang>, ví dụ 'An Phú'; để trống = cả giỏ). Người hỏi nói tên dự án (kể cả có chữ 'khu đô thị', 'dự án') thì truyền tên dự án, không đổi thành mã khu. CAN: chi tiết một căn (tham_so: mã căn). BK: booking của chính người hỏi. HH: hoa hồng của chính người hỏi. BKDOI: booking của cả đội (chỉ đội trưởng).",
+    "Chạy ngay một lệnh chỉ để xem, thay cho việc người hỏi tự gõ lệnh. GIO: giỏ hàng / căn còn nhận giữ chỗ (tham_so: mã khu hoặc tháp như A, B, T1; hoặc tên dự án đúng như trong <gio_hang>, ví dụ 'Villa Ny’ah'; để trống = cả giỏ). Người hỏi nói tên dự án (kể cả có chữ 'khu đô thị', 'dự án') thì truyền tên dự án, không đổi thành mã khu. CAN: chi tiết một căn (tham_so: mã căn). BK: booking của chính người hỏi. HH: hoa hồng của chính người hỏi. BKDOI: booking của cả đội (chỉ đội trưởng).",
   input_schema: {
     type: "object",
     properties: {
@@ -135,6 +141,7 @@ function toAction(name, input) {
     const customer = clean(input.ten_khach).replace(/\d+/g, "").trim();
     return { cmd: "GIU", args: [clean(input.ma_can).toUpperCase(), ...customer.split(/\s+/).filter(Boolean), phone] };
   }
+  if (name === "ghi_khach") return { cmd: "KH", args: [...clean(input.ten_khach).replace(/\d+/g, "").trim().split(/\s+/).filter(Boolean), clean(input.sdt_khach).replace(/[\s.\-]/g, "")] };
   if (name === "duyet_anh") return { cmd: "DUYETANH", args: [clean(input.ma_anh).toUpperCase()] };
   if (name === "tu_choi_anh") return { cmd: "TUCHOIANH", args: [clean(input.ma_anh).toUpperCase(), ...clean(input.ly_do).split(/\s+/).filter(Boolean)] };
   const bk = clean(input.ma_booking).toUpperCase().replace(/^(?!BK)/, "BK");
@@ -145,7 +152,7 @@ function contextHeader({ member, team, leader, roleLabel, faq }) {
   const lines = [`[Người hỏi: ${member.name} – ${roleLabel}${team ? ` – ${team.name}` : ""}${leader && member.role === "ctv" ? ` (đội trưởng: ${leader.name})` : ""}]`];
   const first = String(member.name || "").trim().split(/\s+/).at(-1);
   if (member.role === "ctv" && member.level) lines.push(`[Hạng: ${{ connector: "Connector", partner: "Partner", elite: "Elite" }[member.level]}. Hỏi về nâng hạng thì hướng dẫn gõ NÂNG HẠNG để xem tiến độ]`);
-  if (member.role === "ctv" && !member.level) lines.push("[Hạng: chưa có – chưa giữ chỗ / nhận hoa hồng được; muốn vậy thì làm bài 10 câu (gõ LÀM BÀI) để lên Connector]");
+  if (member.role === "ctv" && !member.level) lines.push("[Hạng: chưa có – chưa giữ chỗ / nhận hoa hồng được; muốn vậy thì làm bài 5 câu (gõ LÀM BÀI) để lên Connector]");
   if (member.gender === "male" || member.gender === "female") lines.push(`[Gọi người hỏi là: ${member.gender === "male" ? "anh" : "chị"} ${first}]`);
   if (faq?.length) {
     lines.push("[Đội trưởng đã trả lời trước đây:]");

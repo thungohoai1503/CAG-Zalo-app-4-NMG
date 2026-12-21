@@ -18,7 +18,7 @@ Nút "Dựng lại dữ liệu mẫu" tạo:
 - Admin: Phòng Kinh doanh
 - 4 đội: Quận 7 `D1-111` (ĐT Trần Thị Lan), Thủ Đức `D2-222` (ĐT Lê Văn Hùng), Bình Thạnh `D3-333` (ĐT Phạm Minh Tuấn), Gò Vấp `D4-444` (ĐT Nguyễn Thu Hà)
 - 13 CTV, trong đó CTV 1 (Nguyễn Văn An) ở đội 1; CTV 2 (Phạm Thu Dung), CTV 3 (Hoàng Minh Đức) ở đội 2; Trương Văn Khoa đang chờ duyệt ở đội 2
-- 36 căn block A/B/C, giá khớp bảng giá trong `knowledge/du-an-mau.md`; A12 đang khoá
+- 36 căn block A/B/C, giá khớp bảng giá trong `test/knowledge/du-an-mau.md`; A12 đang khoá
 - 7 booking đủ trạng thái: đang giữ (BK1), sắp hết hạn (BK2), đã cọc (BK3), đã báo cọc chờ xác nhận (BK4), đã bán chờ chi hoa hồng (BK5), đã bán đã chi (BK6), đã huỷ (BK7)
 
 Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đoạn khớp trong tài liệu, không khớp thì chuyển cho đội trưởng. Có key thì dùng Claude: sao chép `.env.example` thành `.env` rồi điền key.
@@ -96,26 +96,34 @@ Zalo chỉ có chat 1-1 giữa CTV và bot, nên bot đứng giữa chuyển tin
 - Đội trưởng chỉ `NHAN` / `VAO` được CTV đội mình. Admin được cả CTV lẫn đội trưởng. Mỗi người chỉ ở một phiên một lúc; CTV đang trả lời CÓ / KHÔNG cho đề xuất của AI thì phải chờ xác nhận xong.
 - Lời đội trưởng được ghi vào trí nhớ AI của CTV, nên sau `RA` AI biết đội trưởng đã dặn gì. Mọi tin đều có trong `LS`.
 
-## Đăng ký và 3 hạng CTV (giống web app)
+## Đăng ký và 3 hạng CTV (lộ trình NMG Villa Ny'ah)
 
-CTV gửi `ĐK <mã đội> <họ tên> <SĐT>` (hoặc quét QR) là **vào đội ngay**, chưa có hạng: hỏi trợ lý mọi thứ được, xem `GIỎ`, `CĂN` được, chưa giữ chỗ được. Lên hạng theo đúng luật web app:
+CTV gửi `ĐK <mã đội> <họ tên> <SĐT>` (hoặc quét QR) là **vào đội ngay**, chưa có hạng: hỏi trợ lý mọi thứ được, xem `GIỎ`, `CĂN` được, chưa giữ chỗ được. Luật theo bàn Tablen "Villa Ny'ah SSOT" (bản 19/12/2026), tên hạng giữ như cũ:
 
-| Hạng | Điều kiện |
-|---|---|
-| Connector | Bài cơ bản 10 câu, trả lời đúng hết (sai được chọn lại) |
-| Partner | Connector + bài cao cấp (đúng hết 10 câu) + ảnh tham gia training được đội trưởng duyệt |
-| Elite | Partner + bài chuyên sâu (đúng hết 10 câu) + 4 bài viết được đội trưởng duyệt trong tháng |
+| Hạng (Tablen) | Điều kiện | Phí NMG | Quyền riêng |
+|---|---|---|---|
+| Connector (M1, mục tiêu 200) | Đúng 5 câu quy trình, lên ngay | 2,5% | Thưởng 500k khi dự kick-off và đăng tin check-in |
+| Partner (M2, tối đa 65) | Bài cao cấp 10 câu + ảnh training + bài đăng được duyệt trong 7 ngày + 2 khách quan tâm trong 30 ngày, **đội trưởng duyệt** | 2,5% | 1 căn độc quyền, thêm 0,5% khi căn bán được |
+| Elite (M3, tối đa 24) | Bài chuyên sâu 10 câu + 4 bài viết được duyệt trong tháng + 2 lượt khách tham quan trong 30 ngày, **đội trưởng duyệt** | 3,5% mọi căn | Thêm 1 căn độc quyền Villa Sông, nhận data khách quảng cáo |
 
-- `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết 10 câu là qua; đội trưởng thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
+- **Duyệt lên hạng:** đủ điều kiện thì bot báo CTV và đội trưởng một lần. Đội trưởng gõ `LÊN HẠNG` để xem danh sách, `LÊN HẠNG <số>` để duyệt. Thiếu điều kiện hoặc hết suất thì bot không cho duyệt.
+- **Phí theo hạng** chỉ áp dụng cho dự án chọn "Theo hạng NMG" trong thẻ Giỏ hàng của trang admin; dự án chọn "Cố định" vẫn tính theo % của dự án. Mức phí chốt lúc giữ chỗ.
+- **Căn độc quyền:** đội trưởng hoặc admin `ĐỘC QUYỀN <mã căn> <số CTV>`, `THU HỒI <mã căn> <lý do>`. Căn Villa Sông nhận ra theo chữ "Villa Sông" trong loại căn, khu hoặc ghi chú. Mỗi kỳ 30 ngày cần 2 ảnh khách tham quan được duyệt, thiếu thì tự về rổ chung (căn đang có cọc thì giữ nguyên). Phí 0,5% là một dòng hoa hồng riêng, ghi khi chốt bán.
+- **Hỗ trợ chéo:** CTV khác giữ căn độc quyền thì bot báo người quản lý căn vào hỗ trợ (không gửi SĐT khách). Cọc xong, người bán gõ `HỖ TRỢ <mã booking> CÓ` hoặc `KHÔNG`; báo KHÔNG thì admin quyết bằng `TRẢ PHÍ` / `THU PHÍ <mã booking>`. Không trả lời thì phí vẫn được nhận.
+- **Data quảng cáo:** admin `DATA <số CTV> <tên khách> <SĐT>` (chỉ Elite). CTV gọi xong gõ `ĐÃ GỌI <mã>` trong 15 phút; lỡ 3 lần liên tiếp thì khoá, admin `MỞ KHOÁ <số CTV>`.
+- **Khách quan tâm:** CTV gõ `KH <tên> <SĐT>` hoặc nhắn câu thường. **Thưởng 500k:** duyệt ảnh "kick-off" là vào danh sách chờ chi; công ty chi tay rồi admin gõ `TRẢ THƯỞNG <số CTV>`, bot không chuyển tiền.
+- Trang admin có thẻ **Cơ chế NMG** để theo dõi: suất từng hạng, tiến độ từng người, căn độc quyền, data, thưởng.
+- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
+- `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết là qua; đội trưởng thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
 - **Lệnh tắt 2 chữ cái cho CTV** (chữ cái đầu của lệnh nhiều chữ, hoa / thường đều được): `LB` làm bài · `LT` làm tiếp · `LL` làm lại · `NH` nâng hạng · `XA` / `XC` xưng anh / chị. Đội trưởng chỉ có một lệnh tắt: `TC <số CTV>` để từ chối CTV (mời rời đội); còn lại đội trưởng và admin gõ lệnh đầy đủ (DUYỆT ẢNH, TỪ CHỐI ẢNH, DUYỆT TẤT CẢ, ĐỒNG BỘ…) để tránh nhầm. Lệnh đầy đủ vẫn dùng được cho mọi người.
 - `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
-- **Ảnh**: CTV gửi ảnh vào khung chat. Connector gửi là ảnh training, Partner trở lên gửi là ảnh bài viết (ghi "training" / "bài viết" kèm ảnh để chọn rõ). Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho đội trưởng kèm mã (A1, A2…).
-- Đội trưởng: `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Đủ điều kiện là tự lên hạng, CTV và đội trưởng đều được báo.
-- **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; đội trưởng duyệt muộn đủ bài tháng đó thì tự trả lại Elite.
+- **Ảnh**: CTV gửi ảnh vào khung chat. Ghi chữ kèm ảnh để chọn loại: "training", "bài viết", "khách tham quan <tên> <SĐT>", "kick-off". Không ghi gì thì Connector chưa có ảnh training được tính là training, còn lại là bài viết. Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho đội trưởng kèm mã (A1, A2…).
+- Đội trưởng: `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Đủ điều kiện thì đội trưởng được báo để duyệt lên hạng.
+- **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner (trả căn Villa Sông); đội trưởng duyệt muộn đủ bài tháng đó thì tự trả lại Elite.
 - `CHỜ` của đội trưởng: CTV chưa lên Connector và tiến độ làm bài. `TỪ CHỐI <số>`: mời CTV rời đội. Admin `DUYỆT <số/tên>`: cho lên Connector không cần bài.
-- **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Chưa đủ 10 câu cơ bản thì đăng ký xong là Connector luôn.
-- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (chép từ web app 25/11/2026; web app đổi thì sửa file này).
-- Hạng trên bot và trên web app **chưa đồng bộ** với nhau.
+- **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Chưa đủ 5 câu cơ bản thì đăng ký xong là Connector luôn.
+- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (theo Tablen 19/12/2026; Tablen đổi thì sửa file này cùng BENEFITS trong `src/core.js`).
+- Hạng và mức phí trên bot và trên web app **chưa đồng bộ** với nhau: web app vẫn theo luật cũ.
 
 ## Lệnh có dấu
 
@@ -198,7 +206,7 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 
 ## Kiến thức cho AI
 
-Đặt file `.md` / `.txt` (bảng giá, chính sách, FAQ) vào thư mục `knowledge/`. File `du-an-mau.md` chỉ là **số liệu giả**, cần thay bằng tài liệu thật.
+Đặt file `.md` / `.txt` (bảng giá, chính sách, FAQ) vào thư mục `knowledge/`. Bot đọc mọi file trong thư mục này, nên chỉ để tài liệu thật, đã duyệt. Tài liệu mẫu **số liệu giả** nằm ở `test/knowledge/`, chỉ dùng cho test.
 
 ## Nối Zalo cá nhân (thử nghiệm)
 
@@ -224,6 +232,7 @@ Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` 
 - `src/sim.js` + `public/`: kênh giả lập.
 - `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
 - `src/quiz.js` + `scripts/import-quiz.js`: bài kiểm tra cơ bản, chép câu hỏi từ web app.
+- `src/levels.js`: điều kiện từng hạng, ảnh CTV gửi. `src/nmg.js`: phí theo hạng, căn độc quyền, khách quan tâm, data 15 phút, thưởng 500k.
 - `src/invite.js`: link mời, mã QR, thống kê lượt quét (cổng công khai riêng).
 - `src/chatlog.js`: nhật ký trò chuyện cho `LS` / `LSDOI`.
 - `data/db.json`, `data/chatlog/`: dữ liệu (không đưa lên git).
