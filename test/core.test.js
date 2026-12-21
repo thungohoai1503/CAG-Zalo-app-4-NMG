@@ -586,7 +586,8 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
   assert.match(msg, /hỏi em bất cứ gì và bất cứ lúc nào![\s\S]*đúng 5 câu hỏi ngắn \(chọn sai thì được chọn lại\) là anh\/chị lên ngay hạng Connector[\s\S]*Gõ LÀM BÀI \(hoặc gõ tắt LB\) để bắt đầu nhé!/);
   assert.doesNotMatch(msg, /Lưu ý nhỏ/);
   assert.doesNotMatch(msg, /Câu 1\/5/); // chưa tự ra câu hỏi
-  assert.match(last("dt1"), /CTV mới: Lê Văn Mới[\s\S]*Hạng: chưa có/);
+  assert.match(last("dt1"), /CTV mới: Lê Văn Mới[\s\S]*Hạng: chưa có \(đang chờ làm bài 5 câu\)[\s\S]*TỪ CHỐI \d+$/);
+  assert.doesNotMatch(last("dt1"), /\$\{|\[\[/);
   const m = store.member("t:moi");
   assert.equal(m.status, "active");
   assert.equal(m.level, null);

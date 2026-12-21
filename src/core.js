@@ -433,10 +433,10 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const leader = store.member(team.leaderKey);
     await sendTo(
       leader,
-      `🆕 CTV mới: ${m.gender === "male" ? "anh " : m.gender === "female" ? "chị " : ""}${name} (#${m.no})${phone ? "\n📞 " + phone + (zaloPhone ? " (lấy từ hồ sơ Zalo)" : "") : ""}\n` +
-        `Vào qua: ${viaQr ? "mã QR / link mời" : "gõ mã đội"}\n` +
-        `Hạng: ${withQuiz ? "chưa có (chờ làm bài ${quizSize()} câu)" : "Connector"}\n` +
-        `Không nhận: TUCHOI ${m.no}`
+      `[[b,big,green]]🆕 CTV mới: ${m.gender === "male" ? "anh " : m.gender === "female" ? "chị " : ""}${name}[[/]] (#${m.no})${phone ? "\n📞 " + phone + (zaloPhone ? " (lấy từ hồ sơ Zalo)" : "") : ""}\n` +
+        `📍 Vào qua: ${viaQr ? "mã QR / link mời" : "gõ mã đội"}\n` +
+        `🎯 Hạng: [[b]]${withQuiz ? `chưa có[[/]] (đang chờ làm bài ${quizSize()} câu)` : "Connector[[/]]"}\n` +
+        `↩️ Không nhận thì gõ: [[b]]TUCHOI ${m.no}[[/]]`
     );
     const head = `Dạ em chào ${xung(m)}, anh/chị đã đăng ký thành công vào "${team.name}"${leader ? ` (người hỗ trợ ${leader.name})` : ""} rồi ạ!`;
     // chưa có SĐT: xin SĐT trước, nhận được rồi mới gửi lời giới thiệu và gợi ý làm bài (xem phoneTurn)
