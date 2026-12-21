@@ -33,7 +33,7 @@ export const fmtTr = (v) => (Math.abs(v) < 1e6 ? Math.round(v).toLocaleString("v
 const fmtTime = (iso) =>
   new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
-export function createBooking({ store, sendTo, sendMany, sendImageTo = null, label, activeAdmins, nmg = null, now = () => Date.now() }) {
+export function createBooking({ store, sendTo, sendMany, sendImageTo = null, remember = () => {}, label, activeAdmins, nmg = null, now = () => Date.now() }) {
   const db = () => store.db;
   // hoa hồng theo người bán: dự án bật cơ chế NMG thì theo hạng, không thì theo % của dự án
   const rateOf = (m, p) => (nmg ? nmg.rateOf(m, p) : p?.commissionRate || 0);
@@ -486,7 +486,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     return t && t.roles.includes(role) && t.match(args) ? t : null;
   }
 
-  // Hết hạn giữ chỗ + nhắc trước 2 giờ. Booking đã báo cọc thì không tự huỷ (chờ admin xác nhận).
+  // Hết hạn giữ chỗ + hỏi khéo MỘT lần khi còn 1 giờ mà CTV chưa báo cọc. Booking đã báo cọc thì không tự huỷ (chờ admin xác nhận).
   async function expireHolds() {
     const t = now();
     for (const b of db().bookings) {
@@ -498,9 +498,11 @@ Chuyển xong anh/chị báo: COC ${b.id}`
         syncUnit(b.unitCode);
         await sendTo(ctv, `⌛ ${b.id} (căn ${b.unitCode}) đã hết hạn giữ chỗ, căn trở lại giỏ hàng.`);
         await sendTo(leaderOf(b.teamId), `⌛ Hết hạn giữ căn ${b.unitCode} · ${b.id}\nCTV: ${label(ctv)}`);
-      } else if (left <= 2 * HOUR && !b.warned) {
+      } else if (left <= HOUR && !b.warned) {
         b.warned = true;
-        await sendTo(ctv, `⏰ ${b.id} (căn ${b.unitCode}, khách ${b.customerName}) hết hạn giữ lúc ${fmtTime(b.holdExpiresAt)}. Khách đã cọc thì báo: COC ${b.id}`);
+        const ask = `Dạ không biết khách ${b.customerName} mình đã chuyển cọc chưa anh/chị ha?`;
+        await sendTo(ctv, ask);
+        if (ctv) remember(ctv.key, ask); // để AI hiểu khi CTV đáp "rồi em" / "chưa em"
       }
     }
     store.save();

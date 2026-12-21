@@ -273,7 +273,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
   // ảnh QR chuyển cọc: chỉ gửi qua kênh gửi được ảnh (Zalo, giả lập), kênh khác thì thôi (đã có số tài khoản trong tin)
   const sendImageIfAble = (m, img, cap) => (typeof adapters[m?.channel]?.sendImage === "function" ? sendImageTo(m, img, cap) : false);
   const nmg = createNmg({ store, sendTo, sendMany, label: (m) => label(m), activeAdmins, now });
-  const booking = createBooking({ store, sendTo, sendMany, sendImageTo: sendImageIfAble, label: (m) => label(m), activeAdmins, nmg, now });
+  const booking = createBooking({ store, sendTo, sendMany, sendImageTo: sendImageIfAble, remember: staffNote, label: (m) => label(m), activeAdmins, nmg, now });
   const quizSize = (tier = "basic") => quiz?.size(tier) || 0;
 
   // ---------- đồng bộ giỏ hàng từ web app (chỉ đọc) ----------

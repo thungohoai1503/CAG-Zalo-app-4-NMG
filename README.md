@@ -34,7 +34,7 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 
 Lệnh chỉ chạy khi đúng dạng tham số (ví dụ `CAN B05`, `TOI` không kèm chữ). Câu tự nhiên như "căn góc giá bao nhiêu", "tôi muốn hỏi…" được chuyển cho AI.
 
-Luồng booking giống web app: giữ tạm 24 giờ (nhắc trước 2 giờ, hết hạn tự trả căn) → CTV báo cọc → admin xác nhận cọc → admin chốt bán, ghi hoa hồng 1,5% → admin ghi đã chi. Mỗi khách giữ tối đa 2 căn.
+Luồng booking giống web app: giữ tạm 24 giờ (còn 1 giờ mà chưa báo cọc thì hỏi khéo một lần, hết hạn tự trả căn) → CTV báo cọc → admin xác nhận cọc → admin chốt bán, ghi hoa hồng 1,5% → admin ghi đã chi. Mỗi khách giữ tối đa 2 căn.
 
 ### Đặt chỗ bằng câu tự nhiên
 

@@ -147,15 +147,23 @@ test("giữ chỗ -> báo cọc -> xác nhận cọc -> chốt bán -> chi hoa h
 
 test("mỗi khách tối đa giữ 2 căn; giữ chỗ tự hết hạn", async () => {
   const nowRef = { t: Date.now() };
-  const { store, core, say, last } = setup(nowRef);
+  const { store, core, say, last, inbox } = setup(nowRef);
   core.seedDemo("t");
   await say("ctv4", "GIU B01 Khách Y 0944000222");
   await say("ctv4", "GIU B03 Khách Y 0944000222");
   await say("ctv4", "GIU B04 Khách Y 0944000222");
   assert.match(last("ctv4"), /tối đa 2 căn/);
-  nowRef.t += 23 * 3600 * 1000;
+  const asked = () => (inbox.ctv4 || []).filter((x) => /đã chuyển cọc chưa/.test(typeof x === "string" ? x : x.text)).length;
+  nowRef.t += 22.5 * 3600 * 1000;
   await core.expireHolds();
-  assert.match(last("ctv4"), /hết hạn giữ lúc/);
+  assert.equal(asked(), 0, "còn hơn 1 giờ thì chưa nhắc");
+  nowRef.t += 0.6 * 3600 * 1000;
+  await core.expireHolds();
+  assert.match(last("ctv4"), /^Dạ không biết khách Khách Y mình đã chuyển cọc chưa (anh|chị|anh\/chị) ha\?$/);
+  const n = asked();
+  await core.expireHolds();
+  assert.equal(asked(), n, "chỉ hỏi một lần");
+  assert.match(store.db.history["t:ctv4"].at(-1).content, /đã chuyển cọc chưa/);
   nowRef.t += 2 * 3600 * 1000;
   await core.expireHolds();
   assert.match(last("ctv4"), /đã hết hạn giữ chỗ/);
