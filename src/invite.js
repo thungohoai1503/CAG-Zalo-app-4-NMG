@@ -179,9 +179,9 @@ export function startInviteServer({ invites, store, port, publicUrl = "", botPho
     res.set("Cache-Control", "no-store");
     res.send(
       page(
-        `Đăng ký CTV – ${team.name}`,
+        `Đăng ký NMG – ${team.name}`,
         `<div class="card">
-  <h1>Đăng ký cộng tác viên</h1>
+  <h1>Đăng ký nhà môi giới (NMG)</h1>
   <div class="team">Bạn sắp vào <b>${esc(team.name)}</b>${leader ? `<br>Đội trưởng <b>${esc(leader)}</b>` : ""}</div>
   <ol>
     <li>Bấm nút bên dưới: máy sẽ sao chép sẵn câu đăng ký${zaloLink ? " và mở Zalo của trợ lý" : ""}.</li>
@@ -228,8 +228,8 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
         `QR mời – ${team.name}`,
         `<div class="card" style="text-align:center">
   <h1>${esc(team.name)}</h1>${leader ? `<p class="muted">Đội trưởng ${esc(leader)}</p>` : ""}
-  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký CTV ${esc(team.name)}">
-  <p>Quét mã bằng Zalo hoặc camera để đăng ký CTV</p>
+  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký NMG ${esc(team.name)}">
+  <p>Quét mã bằng Zalo hoặc camera để đăng ký NMG</p>
   <p class="muted">Hoặc nhắn trợ lý: DK ${esc(team.code)} &lt;họ tên&gt; &lt;SĐT&gt;</p>
 </div>`
       )

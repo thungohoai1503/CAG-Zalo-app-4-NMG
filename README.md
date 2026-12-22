@@ -206,6 +206,10 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 - Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
 - Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
 
+Tin bot gửi gọi người bán hàng là **NMG** (nhà môi giới); trong mã, tài liệu này và trang admin vẫn ghi CTV. Riêng 5 câu hỏi Connector giữ nguyên văn trên Tablen.
+
+Danh thiếp Zalo: bot đọc tên và số trong danh thiếp như người dùng tự gõ (đăng ký, giữ chỗ, ghi khách). Zalo giấu số thì bot nhờ gõ số.
+
 Cách gọi anh / chị: lấy từ hồ sơ Zalo; Zalo không có thì nhớ theo cách người đó tự xưng khi trò chuyện; gõ `XUNG ANH` / `XUNG CHI` để chọn lại.
 
 ## Cập nhật từ Tablen SSOT

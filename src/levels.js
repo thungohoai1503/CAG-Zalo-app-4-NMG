@@ -92,18 +92,18 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
       const tr = hasTraining(m.key), wait = hasTraining(m.key, "pending");
       const posts = approved(m.key, "post", 7), kh = interested(m.key);
       return [
-        { id: "quiz", ok: !!m.advancedPassedAt, text: `Bài kiểm tra cao cấp ${n("advanced")} câu (sai được chọn lại): ${quizNote(m, "advanced")}` },
-        { id: "training", ok: tr, text: `Ảnh tham gia training được đội trưởng duyệt: ${tr ? "đã duyệt" : wait ? "đang chờ đội trưởng duyệt" : "chưa gửi"}` },
-        { id: "post", ok: posts >= 1, text: `Đăng tin Villa Ny'ah mỗi tuần, có bài được duyệt trong 7 ngày gần đây: ${posts}/1` },
-        { id: "leads", ok: kh >= PARTNER_LEADS, text: `Khách quan tâm trong 30 ngày gần đây: ${kh}/${PARTNER_LEADS}` },
+        { id: "quiz", ok: !!m.advancedPassedAt, text: `Bài cao cấp ${n("advanced")} câu (sai được chọn lại): ${quizNote(m, "advanced")}` },
+        { id: "training", ok: tr, text: `Ảnh tham gia training: ${tr ? "đã duyệt" : wait ? "đang chờ đội trưởng duyệt" : "chưa gửi"}` },
+        { id: "post", ok: posts >= 1, text: `Bài đăng Villa Ny'ah được duyệt trong 7 ngày qua: ${posts}/1` },
+        { id: "leads", ok: kh >= PARTNER_LEADS, text: `Khách quan tâm trong 30 ngày qua: ${kh}/${PARTNER_LEADS}` },
       ];
     }
     if (target === "elite") {
       const month = monthKey(now()), posts = approvedPosts(m.key), wait = pendingPosts(m.key, month), v = approved(m.key, "visit", 30);
       return [
-        { id: "quiz", ok: !!m.expertPassedAt, text: `Bài kiểm tra chuyên sâu ${n("expert")} câu (sai được chọn lại): ${quizNote(m, "expert")}` },
-        { id: "post", ok: posts >= ELITE_POSTS_PER_MONTH, text: `Bài viết được đội trưởng duyệt trong tháng ${monthLabel(month)}: ${posts}/${ELITE_POSTS_PER_MONTH}${wait ? ` (còn ${wait} bài chờ duyệt)` : ""}` },
-        { id: "visit", ok: v >= ELITE_VISITS, text: `Lượt khách tham quan được duyệt trong 30 ngày gần đây: ${v}/${ELITE_VISITS}` },
+        { id: "quiz", ok: !!m.expertPassedAt, text: `Bài chuyên sâu ${n("expert")} câu (sai được chọn lại): ${quizNote(m, "expert")}` },
+        { id: "post", ok: posts >= ELITE_POSTS_PER_MONTH, text: `Bài viết được duyệt tháng ${monthLabel(month)}: ${posts}/${ELITE_POSTS_PER_MONTH}${wait ? ` (còn ${wait} bài chờ duyệt)` : ""}` },
+        { id: "visit", ok: v >= ELITE_VISITS, text: `Lượt khách tham quan trong 30 ngày qua: ${v}/${ELITE_VISITS}` },
       ];
     }
     return [];
@@ -134,11 +134,11 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
 
   // cách làm từng việc còn thiếu
   const HOW = {
-    quiz: "Gõ LAM BAI để làm bài.",
-    training: "Ảnh training anh/chị gửi thẳng vào khung chat này.",
+    quiz: "Bài kiểm tra: gõ LAM BAI.",
+    training: "Training: gửi ảnh vào đây.",
     post: 'Bài đăng: gửi ảnh chụp kèm chữ "bài viết".',
-    leads: "Có khách quan tâm: gõ KH <tên khách> <SĐT>.",
-    visit: 'Đưa khách xuống dự án: gửi ảnh kèm chữ "khách tham quan <tên khách> <SĐT>".',
+    leads: "Khách quan tâm: gõ KH <tên khách> <SĐT>.",
+    visit: 'Khách tham quan: gửi ảnh kèm chữ "khách tham quan <tên khách> <SĐT>".',
   };
   // tiến độ lên hạng kế tiếp, để trả lời "NÂNG HẠNG"
   function progressText(m) {
@@ -151,7 +151,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     }
     if (readyFor(m)) return `${head}\nAnh/chị đã đủ điều kiện lên ${LEVEL_NAME[target]}, đang chờ đội trưởng duyệt ạ.`;
     const list = conditions(m);
-    return `${head}\nĐể lên ${LEVEL_NAME[target]} cần đủ ${list.length} điều kiện, rồi đội trưởng duyệt:\n${list.map((c) => `${c.ok ? "✅" : "•"} ${c.text}`).join("\n")}\n${list.filter((c) => !c.ok).map((c) => HOW[c.id]).join("\n")}`;
+    return `${head}\nĐể lên ${LEVEL_NAME[target]} cần đủ ${list.length} việc, rồi đội trưởng duyệt:\n${list.map((c) => `${c.ok ? "✅" : "•"} ${c.text}`).join("\n")}\n\nCách làm:\n${list.filter((c) => !c.ok).map((c) => `• ${HOW[c.id]}`).join("\n")}`;
   }
 
   // ---------- ảnh CTV gửi (training / bài viết) ----------

@@ -25,6 +25,35 @@ export function reconnectDelay(n, code) {
   return s * 1000;
 }
 
+// 84xxxxxxxxx / +84 xxx… / 0xxx… -> 0xxxxxxxxx; không hợp lệ thì ""
+const localPhone = (v) => {
+  const d = String(v || "").replace(/\D/g, "").replace(/^84(?=\d{9,10}$)/, "0");
+  return /^0\d{9,10}$/.test(d) ? d : "";
+};
+// Danh thiếp Zalo: { name, phone, uid } (phone = "" khi Zalo không gửi kèm số), không phải danh thiếp thì null.
+// Tin loại "chat.recommended", action "recommened.user" (Zalo viết sai chính tả); tên ở title, số nằm trong JSON ở description.
+export function parseCard(data) {
+  const c = data?.content;
+  if (!c || typeof c !== "object") return null;
+  const json = (v) => {
+    if (v && typeof v === "object") return v;
+    try {
+      const o = JSON.parse(v);
+      return o && typeof o === "object" ? o : {};
+    } catch {
+      return {};
+    }
+  };
+  const info = { ...json(c.params), ...json(c.description), ...json(c.msgInfo) };
+  const isUser = data.msgType === "chat.recommended" && /user|card|contact/i.test(String(c.action || ""));
+  const hasCardInfo = data.msgType !== "chat.photo" && ("qrCodeUrl" in info || "contactUid" in info || ("phone" in info && "gUid" in info));
+  if (!isUser && !hasCardInfo) return null;
+  const phone = localPhone(info.phone) || localPhone(info.phoneNumber) || localPhone(c.phone) || (typeof c.description === "string" && !c.description.trim().startsWith("{") ? localPhone(c.description) : "");
+  const uid = [info.contactUid, info.uid, c.contactUid, c.params].map((v) => String(v ?? "")).find((v) => /^\d{6,}$/.test(v)) || "";
+  const name = String(c.title || info.name || info.displayName || "").replace(/[\[\]\r\n]+/g, " ").trim().slice(0, 60);
+  return { name: localPhone(name) ? "" : name, phone, uid };
+}
+
 export async function startZaloPersonal({ core, root, env, timers = { setTimeout } }) {
   setStatus("starting", "Đang khởi động");
   let zca;
@@ -131,7 +160,28 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
       if (message.isSelf) return;
       const content = message.data?.content;
       const isPhoto = message.data?.msgType === "chat.photo" && content && typeof content === "object";
-      if (typeof content !== "string" && !isPhoto) return; // bỏ qua sticker, file, giọng nói… trong prototype
+      const card = parseCard(message.data);
+      if (typeof content !== "string" && !isPhoto && !card) {
+        // bỏ qua sticker, file, giọng nói… (chỉ ghi loại tin, không ghi nội dung)
+        return console.log(`[zalo] bỏ qua tin loại ${message.data?.msgType}${content?.action ? " / " + content.action : ""}`);
+      }
+      if (card) {
+        if (message.type === ThreadType.Group) return; // danh thiếp trong nhóm: bỏ qua
+        if (card.uid && (!card.phone || !card.name)) {
+          const p = await profile(card.uid).catch(() => null);
+          card.phone ||= p?.phone || "";
+          card.name ||= p?.name || "";
+        }
+        console.log(`[zalo] nhận danh thiếp: ${card.phone ? "có số" : "không có số"}`);
+        return await core.handle({
+          channel: "zalo",
+          userId: String(message.data?.uidFrom || message.threadId),
+          displayName: message.data?.dName || "",
+          text: "",
+          contact: { name: card.name, phone: card.phone },
+          reply: (t) => enqueue(message.threadId, ThreadType.User, t),
+        });
+      }
       const fromId = String(message.data?.uidFrom || message.threadId);
       const displayName = message.data?.dName || "";
       let text = isPhoto ? String(content.title || content.description || "").trim() : content;
@@ -228,15 +278,14 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
   async function profile(userId) {
     const id = String(userId);
     if (profileCache.has(id)) return profileCache.get(id);
-    let out = { gender: null, phone: "" };
+    let out = { gender: null, phone: "", name: "" };
     try {
       const r = await api.getUserInfo(id);
       const profiles = { ...(r?.unchanged_profiles || {}), ...(r?.changed_profiles || {}) };
       const p = profiles[id] || profiles[`${id}_0`] || Object.values(profiles)[0];
       if (p && (p.gender === 0 || p.gender === 1)) out.gender = p.gender === 1 ? "female" : "male";
-      // số dạng 84xxxxxxxxx hoặc 0xxxxxxxxx -> 0xxxxxxxxx; không hợp lệ thì bỏ
-      const digits = String(p?.phoneNumber || "").replace(/\D/g, "").replace(/^84(?=\d{9,10}$)/, "0");
-      if (/^0\d{9,10}$/.test(digits)) out.phone = digits;
+      out.phone = localPhone(p?.phoneNumber);
+      out.name = String(p?.displayName || p?.zaloName || "").trim();
       console.log(`[zalo] hồ sơ ${id}: ${out.phone ? "có số điện thoại" : "Zalo không cho xem số"}`);
     } catch (e) {
       console.warn("[zalo] không đọc được hồ sơ:", e.message);

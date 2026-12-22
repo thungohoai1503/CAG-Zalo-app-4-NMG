@@ -168,7 +168,7 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
     let s = `${b.id} · căn ${b.unitCode} · ${BK_STATUS[b.status]}`;
     if (b.status === "holding") s += ` đến ${fmtTime(b.holdExpiresAt)}${b.depositReported ? " (đã báo cọc, chờ xác nhận)" : ""}`;
     s += ` · khách ${b.customerName}`;
-    if (withCtv) s += ` · CTV ${ctv?.name || "?"}`;
+    if (withCtv) s += ` · NMG ${ctv?.name || "?"}`;
     return s;
   };
 
@@ -202,7 +202,7 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
     if (!total.length) return ctx.reply(`${head}\nDạ em không thấy khu này ạ. Gõ GIO để xem các khu đang mở nhé.`);
     const bl = [...new Set(total.map((u) => String(u.block || "").split(/\s+/).at(-1)).filter(Boolean))];
     const filter = !block && bl.length > 1 ? `\nLọc theo khu: ${bl.slice(0, 6).map((b) => "GIO " + b).join(" · ")}` : "";
-    return ctx.reply(`${head}\n${unitList(total)}${filter}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+    return ctx.reply(`${head}\n${unitList(total)}${filter}\n\nXem một căn: gõ CAN <mã căn>. Giữ chỗ: nhắn em mã căn, tên và SĐT khách ạ.`);
   }
 
   // danh sách căn trong giỏ: căn còn trống lên trên; căn đã có booking (đang giữ / đã cọc / đã bán) xuống dưới, vẫn hiện.
@@ -210,7 +210,7 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
   const BOOKED_ORDER = { held: 0, deposited: 1, sold: 2 };
   const bookedNote = (u) =>
     u.status === "held" ? (isOpen(u) ? ` · đang giữ, còn ${MAX_HOLDS - usedSlots(u)}/${MAX_HOLDS} lượt` : ` · đang giữ, đủ ${MAX_HOLDS} lượt`) : ` · ${UNIT_STATUS[u.status]}`;
-  function unitList(units, { maxFree = 15, maxBooked = 10 } = {}) {
+  function unitList(units, { maxFree = 10, maxBooked = 5 } = {}) {
     const free = units.filter((u) => u.status === "available");
     const booked = units.filter((u) => u.status in BOOKED_ORDER).sort((a, b) => BOOKED_ORDER[a.status] - BOOKED_ORDER[b.status] || (isOpen(b) ? 1 : 0) - (isOpen(a) ? 1 : 0));
     const out = free.slice(0, maxFree).map(unitLine);
@@ -411,7 +411,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       b.bankTxId = tx.id; // tiền đã về: không để giữ chỗ tự hết hạn trong lúc chờ CTV báo
       store.save();
       await sendTo(store.member(b.ctvKey), `🏦 Tài khoản công ty đã nhận ${fmtTr(tx.amount)} ghi mã ${b.id} (căn ${b.unitCode}). Đúng là khách ${b.customerName} chuyển cọc thì anh/chị báo: COC ${b.id}`);
-      await sendMany(activeAdmins(), `${head}\nKhớp ${b.id}, chờ CTV báo cọc rồi tự xác nhận.`);
+      await sendMany(activeAdmins(), `${head}\nKhớp ${b.id}, chờ NMG báo cọc rồi tự xác nhận.`);
       return tx;
     }
     await matchTx(b, tx);
@@ -422,7 +422,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     tx.status = "matched";
     b.bankTxId = tx.id;
     await confirmDeposit(b, { tx });
-    await sendMany(activeAdmins(), `🤖 Tự xác nhận cọc ${b.id} (căn ${b.unitCode}, khách ${b.customerName}): CTV đã báo cọc và tài khoản nhận ${fmtTr(tx.amount)} (${tx.id}, nội dung "${tx.content}"). Sai thì HUY ${b.id}.`);
+    await sendMany(activeAdmins(), `🤖 Tự xác nhận cọc ${b.id} (căn ${b.unitCode}, khách ${b.customerName}): NMG đã báo cọc và tài khoản nhận ${fmtTr(tx.amount)} (${tx.id}, nội dung "${tx.content}"). Sai thì HUY ${b.id}.`);
   }
 
   async function BAN(ctx, args) {
@@ -515,7 +515,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
         Object.assign(b, { status: "expired", updatedAt: stamp() });
         syncUnit(b.unitCode);
         await sendTo(ctv, `⌛ ${b.id} (căn ${b.unitCode}) đã hết hạn giữ chỗ, căn trở lại giỏ hàng.`);
-        await sendTo(leaderOf(b.teamId), `⌛ Hết hạn giữ căn ${b.unitCode} · ${b.id}\nCTV: ${label(ctv)}`);
+        await sendTo(leaderOf(b.teamId), `⌛ Hết hạn giữ căn ${b.unitCode} · ${b.id}\nNMG: ${label(ctv)}`);
       } else if (left <= HOUR && !b.warned) {
         b.warned = true;
         const ask = `Dạ không biết khách ${b.customerName} mình đã chuyển cọc chưa anh/chị ha?`;
@@ -536,7 +536,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       lines.push(`Dự án: ${p.name}${info ? " (" + info + ")" : ""}. ${p.nmg ? "Hoa hồng theo hạng: Connector 2,5%, Partner 2,5%, Elite 3,5%" : `Hoa hồng ${pctVN(p.commissionRate)}`}, giữ tạm ${p.holdHours} giờ, cọc ${fmtTr(p.deposit || 0)}.${bankLine(p) ? " Tài khoản nhận cọc: " + bankLine(p) + "." : ""}${p.description ? " " + p.description : ""}`);
     }
     const free = liveUnits().filter(isOpen);
-    lines.push(`Căn còn nhận giữ chỗ (${free.length}; mỗi căn tối đa ${MAX_HOLDS} CTV cùng giữ, khách nào được xác nhận cọc trước thì được căn):`);
+    lines.push(`Căn còn nhận giữ chỗ (${free.length}; mỗi căn tối đa ${MAX_HOLDS} NMG cùng giữ, khách nào được xác nhận cọc trước thì được căn):`);
     for (const u of free) lines.push(`- ${unitLine(u)}${u.deposit > 0 ? " · cọc " + fmtTr(u.deposit) : ""}${slotNote(u)}${projs.length > 1 ? " · " + (project(u.projectId)?.name || "") : ""}`);
     const count = {};
     for (const u of liveUnits()) count[u.status] = (count[u.status] || 0) + 1;

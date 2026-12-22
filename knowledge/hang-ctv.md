@@ -1,6 +1,6 @@
-# Hạng CTV và cách nâng hạng
+# Hạng NMG và cách nâng hạng
 
-Theo lộ trình NMG (nhà môi giới) của dự án Villa Ny'ah. Có 3 hạng: Connector, Partner, Elite (trong tài liệu nội bộ gọi là M1, M2, M3). CTV mới đăng ký chưa có hạng: hỏi trợ lý được, chưa giữ chỗ cho khách được.
+Theo lộ trình NMG (nhà môi giới) của dự án Villa Ny'ah. Có 3 hạng: Connector, Partner, Elite (trong tài liệu nội bộ gọi là M1, M2, M3). NMG mới đăng ký chưa có hạng: hỏi trợ lý được, chưa giữ chỗ cho khách được.
 
 # Lên hạng Connector
 
@@ -48,7 +48,7 @@ Ny’ah Partner – Bứt phá thu nhập
 Lực lượng nòng cốt của Villa Ny’ah, chỉ 65 người.
 Quyền lợi:
 - Phí NMG 2,5% khi giao dịch thành công.
-- Được giao độc quyền 1 căn Villa Ny’ah: nhận thêm 0,5% khi căn bán được, kể cả khi CTV khác bán.
+- Được giao độc quyền 1 căn Villa Ny’ah: nhận thêm 0,5% khi căn bán được, kể cả khi NMG khác bán.
 - Tự bán căn độc quyền của mình: tổng phí 3%.
 - Được đào tạo thực chiến và hỗ trợ xuyên suốt quá trình chốt giao dịch.
 - Mở ra cơ hội thăng hạng Ny’ah Elite - Đặc quyền vị thế
@@ -60,14 +60,14 @@ Ny’ah Elite – Khẳng định vị thế
 Quyền lợi:
 - Phí NMG nâng lên 3,5% cho mọi căn.
 - Được giao thêm 1 căn độc quyền Villa Sông.
-- Nhận thêm 0,5% khi căn độc quyền của mình bán được; tự bán căn đó thì tổng phí 4%.
+- Nhận thêm 0,5% khi NMG khác bán được căn độc quyền của mình; tự bán căn đó thì tổng phí vẫn là 3,5%.
 - Được giao data khách hàng quảng cáo của Villa Ny’ah để chăm sóc.
 
 # Căn độc quyền
 
 Đội trưởng hoặc Ban quản lý giao căn. Partner giữ 1 căn; Elite giữ 1 căn và thêm 1 căn Villa Sông. Gõ ĐỘC QUYỀN để xem căn của mình.
 - Mỗi kỳ 30 ngày phải có tối thiểu 2 lượt đưa khách tham quan thực tế được đội trưởng duyệt ảnh. Không đạt thì căn tự về rổ chung, đạt thì được giữ thêm 30 ngày.
-- CTV khác vẫn bán được căn độc quyền. Khi đó người giữ căn phải trực tiếp hỗ trợ tư vấn. Sau khi cọc được xác nhận, trợ lý hỏi người bán có được hỗ trợ không; nếu không, Ban quản lý kiểm tra và có thể thu hồi khoản 0,5%.
+- NMG khác vẫn bán được căn độc quyền. Khi đó người giữ căn phải trực tiếp hỗ trợ tư vấn. Sau khi cọc được xác nhận, trợ lý hỏi người bán có được hỗ trợ không; nếu không, Ban quản lý kiểm tra và có thể thu hồi khoản 0,5%.
 
 # Data khách quảng cáo và luật 15 phút
 
