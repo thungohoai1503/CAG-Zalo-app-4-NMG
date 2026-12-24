@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Store } from "../src/store.js";
-import { createCore, accentCommands, splitMessage } from "../src/core.js";
+import { createCore, PRAISE, nextPraise, splitLong, accentCommands, splitMessage } from "../src/core.js";
 import { createAI } from "../src/ai.js";
 import { createChatLog } from "../src/chatlog.js";
 import { createInvites, startInviteServer } from "../src/invite.js";
@@ -605,7 +605,7 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
   await say("moi", "bài");
   assert.match(last("moi"), /bắt đầu bài cơ bản 5 câu[\s\S]*Câu 1\/5/);
   await say("moi", letterOf(last("moi"), "Đúng"));
-  assert.equal(inbox.moi.at(-2), "Tuyệt vời quá! Mình trả lời đúng rồi 🎉");
+  assert.ok(PRAISE.includes(inbox.moi.at(-2)));
   assert.match(last("moi"), /^Câu 2\/5/);
   const q2 = last("moi");
   await say("moi", wrongLetter(q2));
@@ -629,7 +629,11 @@ test("bài kiểm tra: đăng ký xong vào đội ngay, BAI để lên Connecto
     await say("moi", i % 2 ? pick.toLowerCase() + "." : pick);
   }
   // 2 tin: chúc mừng, rồi quyền lợi
-  assert.equal(inbox.moi.at(-4), "Tuyệt vời quá! Mình trả lời đúng rồi 🎉"); // câu cuối đúng
+  assert.ok(PRAISE.includes(inbox.moi.at(-4))); // câu cuối đúng
+  const praised = inbox.moi.filter((x) => PRAISE.includes(x));
+  assert.equal(praised.length, 5);
+  assert.equal(new Set(praised).size, 5, "5 câu đúng, 5 câu khen khác nhau");
+  assert.equal(new Set(PRAISE).size, 10, "đủ cho bài 10 câu, không trùng");
   assert.match(inbox.moi.at(-3), /^🎉 Dạ chúc mừng anh\/chị! Đúng 5\/5 câu, Lê Văn Mới đã lên hạng Connector\.$/);
   assert.match(inbox.moi.at(-2), /^🥉 Ny’ah Connector – Kết nối cơ hội\n[\s\S]*💰 Phí NMG khởi điểm 2,5%[\s\S]*500\.000đ[\s\S]*🚀 Kết nối cơ hội và nâng hạng Partner\.$/);
   assert.match(last("moi"), /^⏭ Hạng tiếp theo: Ny’ah Partner\n[\s\S]*Gõ NÂNG HẠNG để xem điều kiện/);
@@ -1414,7 +1418,7 @@ test("mã QR & hiệu quả: lượt quét -> đăng ký qua QR -> các hạng; 
     const png = await fetch(`${base}/api/admin/qr.png?team=D1-111`);
     assert.equal(png.headers.get("content-type"), "image/png");
     const html = await (await fetch(`${base}/admin`)).text();
-    assert.match(html, /Mã QR & hiệu quả/);
+    assert.match(html, /id="p-qr"/);
   } finally {
     server.close();
   }
@@ -1657,7 +1661,7 @@ test("trang admin: thẻ Booking gom theo căn, có số lượt giữ và trạ
     assert.deepEqual(b06.bookings.map((b) => b.ctv.name), ["Nguyễn Văn An", "Võ Thị Bích"]);
     assert.deepEqual(b06.bookings.map((b) => b.position), [1, 2]);
     assert.ok(d.stats.holding >= 2);
-    assert.match(await (await fetch(`${base}/admin`)).text(), /id="t-bk"/);
+    assert.match(await (await fetch(`${base}/admin`)).text(), /id="p-bk"/);
   } finally {
     server.close();
   }
@@ -1696,7 +1700,7 @@ test("trang admin: nhập giỏ hàng (dự án, căn, dán từ Excel); dự á
     assert.match(s.last("ctv4"), /tạm ngừng nhận giữ chỗ/);
     const cat = await (await fetch(`${base}/api/admin/catalog`)).json();
     assert.equal(cat.units.find((u) => u.code === "SG-02").status, "held");
-    assert.match(await (await fetch(`${base}/admin`)).text(), /id="t-cart"/);
+    assert.match(await (await fetch(`${base}/admin`)).text(), /id="p-cart"/);
   } finally {
     server.close();
   }
@@ -2079,6 +2083,7 @@ test("NMG: bán căn độc quyền, tự bán cộng 0,5%; người khác bán 
   const own = await sell("ctv1", "A01", "0911222001");
   await say("admin", `BAN ${own.id}`);
   assert.equal(fee(own).rate + fee(own, "exclusive").rate, 3); // Partner bán căn của mình: tổng 3%
+  assert.equal(fee(own, "exclusive").rate, 0.5);
   assert.equal(fee(own, "exclusive").amount, Math.round(price("A01") * 0.005));
   assert.equal(store.db.exclusives[0].status, "sold");
 
@@ -2407,4 +2412,58 @@ test("NMG: Elite tự bán căn độc quyền của mình thì tổng phí vẫ
   assert.equal(fee(b).rate, 3.5);
   assert.equal(fee(b, "exclusive"), undefined, "không cộng thêm 0,5%");
   assert.equal(store.db.exclusives.find((x) => x.unitCode === "A05").status, "sold");
+});
+
+test("tự giới thiệu tên: nhớ luôn cách gọi và tên, không nhầm với thông tin khách", async () => {
+  const { selfIntro } = await import("../src/booking.js");
+  assert.deepEqual(selfIntro("anh tên là Thu Thu"), { gender: "male", name: "Thu" });
+  assert.deepEqual(selfIntro("Dạ chị tên hoa nhé em"), { gender: "female", name: "Hoa" });
+  assert.deepEqual(selfIntro("a tên Tân, cho a hỏi giá"), { gender: "male", name: "Tân" });
+  assert.deepEqual(selfIntro("anh là Thu"), { gender: "male", name: "Thu" });
+  assert.deepEqual(selfIntro("cứ gọi chị là Lan nha"), { gender: "female", name: "Lan" });
+  for (const t of ["anh tên gì vậy", "anh là dân văn phòng", "anh là khách", "khách là anh Thu", "chị tên Hoa 0912000111", "anh tên Tân muốn giữ A05", "em tên Thu", "anh hỏi giá", "chị là ai"]) assert.equal(selfIntro(t), null, t);
+  assert.equal(selfIntro("chị tên Hoa", "Dạ anh cho em xin họ tên và SĐT khách nhé."), null, "đang trả lời tên khách");
+
+  const s = setup();
+  s.core.seedDemo("t");
+  const me = s.store.member("t:ctv1");
+  Object.assign(me, { name: "NMG Mới 2", gender: undefined, genderSource: undefined });
+  let seen;
+  s.ai.answer = async (i) => ((seen = { ...i.member }), { text: "Dạ em chào anh/chị ạ.", escalate: null, action: null, view: null });
+  await s.say("ctv1", "anh tên là Thu Thu");
+  assert.equal(seen.gender, "male", "AI biết ngay từ câu này");
+  assert.equal(seen.callName, "Thu");
+  assert.equal(s.last("ctv1"), "Dạ em chào anh ạ.");
+  assert.equal(me.name, "NMG Mới 2", "tên đăng ký giữ nguyên");
+  await s.say("ctv1", "BK");
+  assert.match(s.last("ctv1"), /anh Thu/);
+  await s.say("ctv1", "XUNG CHI");
+  await s.say("ctv1", "anh tên là Thu Thu");
+  assert.equal(me.gender, "female", "đã chọn bằng lệnh thì không tự đổi");
+});
+
+test("câu khen ngẫu nhiên: 10 câu không trùng, hết lượt cũng không lặp liền nhau, mỗi bài một thứ tự", () => {
+  const orders = new Set();
+  for (let n = 0; n < 200; n++) {
+    const a = {};
+    const got = Array.from({ length: 30 }, () => nextPraise(a));
+    assert.equal(new Set(got.slice(0, 10)).size, 10);
+    assert.ok(got.every((x, i) => PRAISE.includes(x) && x !== got[i - 1]));
+    orders.add(got.slice(0, 5).join());
+  }
+  assert.ok(orders.size > 100, "thứ tự thay đổi giữa các bài");
+});
+
+test("câu trả lời AI dài hơn 50 chữ tách làm 2 tin ở chỗ hết câu, ngắn thì giữ nguyên", () => {
+  const s = (n, w) => "Dạ " + Array(n - 1).fill(w).join(" ") + ".";
+  assert.equal(splitLong(s(50, "a")), s(50, "a"));
+  assert.equal(splitLong(`${s(20, "a")} ${s(15, "b")} ${s(25, "c")}`), `${s(20, "a")} ${s(15, "b")}\n\n${s(25, "c")}`);
+  assert.equal(splitLong(s(70, "a")), s(70, "a"), "một câu thì không cắt giữa chừng");
+  const list = "Còn trống:\n" + Array(20).fill("• A-12: 2,45 tỷ").join("\n");
+  assert.equal(splitLong(list), list);
+  assert.equal(splitLong(list + "\nGõ NÂNG HẠNG nhé."), list + "\n\nGõ NÂNG HẠNG nhé.", "lời dặn sau danh sách thành tin riêng");
+  assert.equal(splitLong("Dạ:\n• a\nGõ B."), "Dạ:\n• a\nGõ B.");
+  const tp = `${s(30, "a").slice(0, -1)} TP. HCM giá 2.51 tỷ. ${s(25, "b")}`;
+  assert.deepEqual(splitLong(tp).split("\n\n"), [`${s(30, "a").slice(0, -1)} TP. HCM giá 2.51 tỷ.`, s(25, "b")]);
+  assert.equal(splitLong(""), "");
 });

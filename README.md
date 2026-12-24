@@ -64,9 +64,10 @@ Câu đội trưởng đã trả lời (`TL`) được lưu lại. Lần sau CTV
 
 ## Trang admin (web)
 
-Mở http://localhost:3300/admin trên máy chạy bot. Chỉ xem, không gửi tin, không sửa dữ liệu. Tự cập nhật 15 giây một lần.
+Mở http://localhost:3300/admin trên máy chạy bot. Chủ yếu để theo dõi; sửa được giỏ hàng và dọn dữ liệu thử. Tự cập nhật 15 giây một lần, tự theo nền sáng / tối của máy.
 
-- **Cột trái**: các đội, đội trưởng, CTV (hạng, cách vào đội, lần nhắn gần nhất), ô tìm theo tên / SĐT / mã đội.
+- **Tổng quan**: số NMG, booking, việc cần xử lý (câu hỏi chưa trả lời, cọc chờ xác nhận, chờ duyệt hạng, chờ chi thưởng), giỏ hàng, suất từng hạng, ai vừa nhắn.
+- **Giỏ hàng**: bấm “+ Dự án mới” để tạo dự án, sửa giá ngay trong bảng, dán nhiều căn từ Excel.
 - **Hội thoại**: chọn một người để xem toàn bộ tin theo ngày, phân loại màu: CTV hỏi trợ lý, trợ lý trả lời, **đội trưởng ↔ CTV** (NHẮN, trò chuyện trực tiếp VÀO, trả lời câu hỏi), thông báo hệ thống. Lọc "AI ↔ CTV" / "Đội trưởng ↔ CTV", xem 7 / 30 / 90 ngày (nhật ký giữ `CHATLOG_DAYS` ngày).
 - **CTV gia nhập đội**: ngày vào, đội, **qua đội trưởng nào**, cách vào (quét QR / link mời, gõ mã đội, gõ SĐT đội trưởng, admin chuyển đội), hạng, còn trong đội hay đã rời.
 - **Câu hỏi chuyển lên**: các câu AI chuyển đội trưởng / admin và câu trả lời.
@@ -206,7 +207,7 @@ Xác nhận xong, CTV và đội trưởng nhận thông báo. Admin nhận tin 
 - Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
 - Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
 
-Tin bot gửi gọi người bán hàng là **NMG** (nhà môi giới); trong mã, tài liệu này và trang admin vẫn ghi CTV. Riêng 5 câu hỏi Connector giữ nguyên văn trên Tablen.
+Tin bot gửi và trang admin gọi người bán hàng là **NMG** (nhà môi giới); trong mã và tài liệu này vẫn ghi CTV. Riêng 5 câu hỏi Connector giữ nguyên văn trên Tablen.
 
 Danh thiếp Zalo: bot đọc tên và số trong danh thiếp như người dùng tự gõ (đăng ký, giữ chỗ, ghi khách). Zalo giấu số thì bot nhờ gõ số.
 

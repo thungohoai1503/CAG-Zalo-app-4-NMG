@@ -9,7 +9,7 @@ import path from "node:path";
 import { createLevels, LEVEL_NAME, TIER_NAME, KIND_NAME, LEVEL_LIMIT } from "./levels.js";
 import { createNmg, namePhone } from "./nmg.js";
 import { stripRich } from "./rich.js";
-import { createBooking, seedCart, UNIT_STATUS, BK_STATUS, xung, adaptPronoun, selfGender } from "./booking.js";
+import { createBooking, seedCart, UNIT_STATUS, BK_STATUS, xung, adaptPronoun, selfGender, selfIntro } from "./booking.js";
 import { parseBankMessage, isCardMessage } from "./bank.js";
 import { timeOf } from "./chatlog.js";
 import { VISIT_RE, qrPng } from "./invite.js";
@@ -129,6 +129,27 @@ export function splitMessage(text, maxParts = 4) {
   return out;
 }
 
+// AI lỡ viết một đoạn dài hơn 50 chữ: tách làm 2 đoạn ở chỗ hết câu gần giữa nhất, không cắt giữa câu.
+// Có danh sách thì chỉ tách lời dặn nằm sau danh sách. Đã có sẵn nhiều đoạn hay chỉ một câu thì giữ nguyên.
+export const MAX_WORDS = 50;
+const words = (t) => t.split(/\s+/).filter((w) => w && w !== "•").length;
+export function splitLong(text) {
+  const t = String(text || "").trim();
+  if (/\n\s*\n/.test(t) || words(t) <= MAX_WORDS) return t;
+  if (t.includes("\n")) {
+    const lines = t.split("\n");
+    const end = lines.findLastIndex((l) => /^\s*•/.test(l)) + 1;
+    return end > 0 && end < lines.length ? `${lines.slice(0, end).join("\n")}\n\n${lines.slice(end).join("\n")}` : t;
+  }
+  let best = null;
+  for (const m of t.matchAll(/(?<!\b(?:TP|Q|P|ThS|KTS|Mr|Ms))[.!?]\s+(?=\p{Lu})/gu)) {
+    const cut = m.index + 1;
+    const longer = Math.max(words(t.slice(0, cut)), words(t.slice(cut)));
+    if (!best || longer < best.longer) best = { cut, longer };
+  }
+  return best ? `${t.slice(0, best.cut)}\n\n${t.slice(best.cut).trim()}` : t;
+}
+
 const ROLE_LABEL = { admin: "Admin", leader: "Đội trưởng", ctv: "NMG" };
 const LEVEL_LABEL = { connector: "Connector", partner: "Partner", elite: "Elite" };
 // tin trả lời bài kiểm tra (đã bỏ dấu, viết hoa)
@@ -235,6 +256,32 @@ const HELP = {
     "• DATA <số NMG> <tên khách> <SĐT>: giao khách cho Elite · MỞ KHOÁ <số NMG>: mở lại data",
   ].join("\n"),
 };
+
+// câu khen khi chọn đúng: chọn ngẫu nhiên, câu đã hiện trong bài thì không dùng lại (bài dài nhất 10 câu)
+export const PRAISE = [
+  "Tuyệt vời quá! Mình trả lời đúng rồi 🎉",
+  "Chính xác luôn! Mình nắm bài chắc ghê 👏",
+  "Đúng rồi ạ! Cứ đà này là ổn lắm 💪",
+  "Chuẩn không cần chỉnh ạ! 👍",
+  "Quá hay! Lại thêm một câu đúng nữa ✨",
+  "Giỏi quá! Câu này mình cũng đúng luôn 🌟",
+  "Đúng y đáp án! Mình làm tốt lắm 😄",
+  "Xuất sắc! Mình chọn đúng rồi ạ 🏆",
+  "Câu này không làm khó được mình rồi! Đúng ạ 🔥",
+  "Hoàn hảo! Đúng luôn câu này ạ 🥳",
+];
+// lấy một câu khen chưa hiện trong bài a, ghi lại vào a.praised để tạm dừng rồi làm tiếp cũng không lặp
+export function nextPraise(a, rand = Math.random) {
+  let left = PRAISE.map((_, i) => i).filter((i) => !(a.praised || []).includes(i));
+  if (!left.length) {
+    const last = a.praised.at(-1);
+    a.praised = [];
+    left = PRAISE.map((_, i) => i).filter((i) => i !== last);
+  }
+  const i = left[Math.floor(rand() * left.length)];
+  a.praised = [...(a.praised || []), i];
+  return PRAISE[i];
+}
 
 export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null, invites = null, quiz = null, publicUrl = "", catalog = null, proofDir = null, splitReplies = false, nextTierTeaser = true, mergeMs = 0, relayIdleMs = 30 * 60000, logger = console, now = () => Date.now() }) {
   const db = () => store.db;
@@ -500,13 +547,14 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     }
     if (/^[ABCD]$/.test(t) && a) {
       const r = quiz.answer(a, t);
+      const praise = r.correct ? nextPraise(a) : "";
       store.save();
       // chấm ngay từng câu, 2 tin riêng: kết quả câu vừa chọn, rồi câu tiếp theo (đúng) hoặc hỏi lại câu cũ (sai)
       if (!r.correct) {
         await ctx.reply("Rất tiếc! Đáp án không chính xác, mình chọn lại nhé.");
         return ctx.reply(quiz.questionText(a));
       }
-      await ctx.reply("Tuyệt vời quá! Mình trả lời đúng rồi 🎉");
+      await ctx.reply(praise);
       if (!r.done) return ctx.reply(quiz.questionText(a));
       return finishQuiz(ctx, r, tier);
     }
@@ -1231,6 +1279,13 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
     const leader = team ? store.member(team.leaderKey) : null;
     const faq = db().faq.filter((f) => f.teamId === m.teamId).slice(-30);
     const history = store.db.history[m.key] || [];
+    // tự giới thiệu ("anh tên là Thu"): nhớ ngay tên và cách gọi trước khi hỏi AI. Đã chọn bằng lệnh XUNG thì không đổi anh / chị.
+    const intro = ctx.isGroup ? null : selfIntro(text, history.filter((h) => h.role === "assistant").at(-1)?.content);
+    if (intro) {
+      m.callName = intro.name;
+      if (m.genderSource !== "self") Object.assign(m, { gender: intro.gender, genderSource: "chat" });
+      store.save();
+    }
     let result;
     // trong nhóm không cho AI đặt chỗ (lộ SĐT khách, dễ nhầm người)
     const allowActions = !ctx.isGroup && ((m.role === "ctv" && !!m.level) || m.role === "leader");
@@ -1266,7 +1321,7 @@ export function createCore({ store, ai, adapters = {}, adminCode, chatlog = null
         return v.fn({ ...ctx, reply: replyAndLog }, result.view.args, [result.view.cmd, ...result.view.args].join(" "));
       }
     }
-    let reply = fillBenefits((result.text || "").trim());
+    let reply = fillBenefits(splitLong(result.text));
     const proofAction = result.action && PROOF_CMDS.has(result.action.cmd);
     if (result.action && (allowActions || proofAction) && !result.escalate) {
       // giữ chỗ / báo cọc: kiểm tra rồi chạy luôn như người dùng tự gõ lệnh (kết quả đã nhắc lại căn, khách, SĐT).

@@ -19,12 +19,30 @@ export const UNIT_STATUS = { available: "còn trống", held: "đang giữ", dep
 // cách gọi theo giới tính: "anh" / "chị", chưa biết thì "anh/chị"
 export const pronoun = (m) => (m?.gender === "male" ? "anh" : m?.gender === "female" ? "chị" : "anh/chị");
 // "Nguyễn Văn An" -> "anh An" / "chị An" / "anh/chị An"
-export const xung = (m) => (m?.name ? `${pronoun(m)} ${String(m.name).trim().split(/\s+/).at(-1)}` : pronoun(m));
+// tên để gọi: tên người đó tự giới thiệu khi trò chuyện (callName), không có thì chữ cuối của họ tên đã đăng ký
+export const firstName = (m) => m?.callName || String(m?.name || "").trim().split(/\s+/).at(-1) || "";
+export const xung = (m) => (firstName(m) ? `${pronoun(m)} ${firstName(m)}` : pronoun(m));
+// "anh tên là Thu Thu", "chị tên Hoa nhé", "anh là Thu", "gọi chị là Lan nha" -> { gender, name: "Thu" }; không phải tự giới thiệu thì null.
+// Câu có số (SĐT, mã căn), có chữ "khách", hoặc em vừa hỏi tên khách thì bỏ qua: có thể đang đưa thông tin khách.
+const INTRO_RE = /^(?:(?:dạ|vâng|ừ|à|em ơi|e ơi|hi|hello|chào em)[\s,.!]+)*(?:(anh|chị|a|c)\s+(tên(?:\s+là)?|là)|(?:cứ\s+)?gọi\s+(anh|chị|a|c)\s+(là))\s+(\p{L}+(?:\s+\p{L}+){0,4})\s*(?:[.,!]|$)/iu;
+const NOT_NAME = /(?:^|\s)(?:gì|ai|sao|nào|đâu|người|môi|giới|nmg|ctv|sale|muốn|cần|hỏi|mua|bán|chủ|bạn|đội|trưởng)(?=\s|$)/iu;
+export function selfIntro(text, lastReply = "") {
+  const s = String(text || "").normalize("NFC").trim();
+  if (/\d|khách/iu.test(s) || /khách/iu.test(lastReply) && /tên|sđt|số điện thoại/iu.test(lastReply)) return null;
+  const x = INTRO_RE.exec(s);
+  if (!x) return null;
+  const words = x[5].replace(/(?:\s+(?:nhé|nha|nhe|nè|á|ạ|em|e|đó|đây|nghen|ha))+$/iu, "").split(/\s+/);
+  if (NOT_NAME.test(words.join(" "))) return null;
+  // "anh là …" dễ là câu khác ("anh là dân văn phòng"): chỉ nhận khi viết hoa như tên riêng
+  if (/^là$/i.test(x[2] || "") && !words.every((w) => /^\p{Lu}/u.test(w))) return null;
+  const last = words.at(-1);
+  return { gender: /^(anh|a)$/i.test(x[1] || x[3]) ? "male" : "female", name: last[0].toUpperCase() + last.slice(1) };
+}
 // Đoán cách gọi khi người đó tự xưng "anh" / "a" hay "chị" / "c" lúc trò chuyện. Chỉ nhận khi CẢ HAI khớp:
 // lời người đó chỉ có một cách xưng, và AI (đọc cả ngữ cảnh) cũng gọi "anh <tên>" / "chị <tên>" trong câu trả lời.
 // Mã căn / booking (A02, A-02, BK11) không tính là chữ xưng hô. Lời có nhắc tên trùng tên mình ("khách là anh Thu") thì bỏ qua, có thể đang nói về khách.
 export function selfGender(m, saidTexts, reply) {
-  const name = String(m?.name || "").trim().split(/\s+/).at(-1)?.toLowerCase();
+  const name = firstName(m).toLowerCase();
   if (!name) return null;
   const words = (t) => String(t || "").normalize("NFC").toLowerCase().replace(/\p{L}+-?\d+/gu, " ").split(/[^\p{L}]+/u).filter(Boolean);
   const said = new Set(saidTexts.flatMap(words));

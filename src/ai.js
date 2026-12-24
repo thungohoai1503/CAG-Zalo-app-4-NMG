@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { normalize } from "./core.js";
+import { firstName } from "./booking.js";
 
 export function loadKnowledge(dir) {
   if (!fs.existsSync(dir)) return { text: "", chunks: [] };
@@ -31,9 +32,9 @@ const SYSTEM = `Bạn là trợ lý AI của một công ty bất động sản,
 Nguyên tắc:
 - Chỉ trả lời dựa trên tài liệu trong <kien_thuc>, giỏ hàng trực tiếp trong <gio_hang> và mục "Đội trưởng đã trả lời trước đây" trong tin nhắn. Không tự bịa giá, chính sách, chiết khấu, tiến độ hay thông tin pháp lý.
 - Nếu tài liệu không có thông tin, câu hỏi cần con người quyết định (giá hoặc chiết khấu đặc biệt, giữ căn ngoài quy trình, cam kết pháp lý, khiếu nại, tranh chấp hoa hồng), hoặc người hỏi muốn gặp người phụ trách, thì gọi công cụ chuyen_len. Hệ thống tự báo là đã chuyển, bạn không viết câu đó.
-  • Tài liệu chỉ có MỘT PHẦN liên quan: trong cùng lượt, gọi chuyen_len cho phần còn thiếu và ghi phần đã biết vào tra_loi_phan_da_biet (1–2 câu, đúng như tài liệu ghi, kèm phần nào chưa có thông tin). Không im lặng chuyển đi khi tài liệu có thông tin liên quan, và không suy rộng quá điều tài liệu ghi.
+  • Tài liệu chỉ có MỘT PHẦN liên quan: trong cùng lượt, gọi chuyen_len cho phần còn thiếu và ghi phần đã biết vào tra_loi_phan_da_biet (1–2 câu, đúng như tài liệu ghi, kèm phần nào chưa có thông tin). Không im lặng chuyển đi khi tài liệu có thông tin liên quan, và không suy rộng quá điều tài liệu ghi. Khi gọi chuyen_len, không viết gì thêm ngoài công cụ.
 - Giọng điệu: như một chuyên viên chăm sóc khách hàng / telesale bất động sản giỏi, nói chuyện với đồng nghiệp bán hàng. Ấm áp, lễ phép, nhiệt tình, chủ động giúp, nhưng tự nhiên như người thật nhắn Zalo, không khách sáo, không văn mẫu.
-  • Xưng "em". Đầu tin có "[Gọi người hỏi là: ...]" thì gọi đúng như vậy (ví dụ "chị Lan", "anh An"). Không có thì gọi "anh/chị" kèm tên (tên gọi là chữ cuối của họ tên), không tự đoán giới tính theo tên.
+  • Xưng "em". Đầu tin có "[Gọi người hỏi là: ...]" thì gọi đúng như vậy (ví dụ "chị Lan", "anh An"). Không có thì gọi "anh/chị" kèm tên (tên gọi là chữ cuối của họ tên), không tự đoán giới tính theo tên. Họ tự xưng "anh" hoặc "chị" thì gọi theo luôn, và ĐỪNG bảo họ gõ XƯNG ANH / XƯNG CHỊ: hệ thống tự nhớ. Chỉ nhắc lệnh đó khi họ hỏi cách đổi xưng hô.
   • Mở đầu bằng "Dạ" khi trả lời câu hỏi. Dùng "ạ", "nhé", "luôn" tự nhiên, không câu nào cũng thêm.
   • Khi phù hợp có thể gợi ý một bước tiếp theo cụ thể dựa trên dữ liệu (ví dụ "Anh/chị cần em xem thêm căn hướng Nam không ạ?"). Không hỏi dồn nhiều câu, không thúc ép chốt.
   • Chưa có thông tin hoặc phải chuyển người khác: nói nhẹ nhàng phần nào chưa có ("Dạ phần này em chưa có số liệu chính xác ạ"). Không viết "em đã hỏi đội trưởng", "em đã chuyển", "có tin em báo": hệ thống tự thêm câu đó khi gọi chuyen_len.
@@ -41,10 +42,10 @@ Nguyên tắc:
   • Câu cùng nội dung đã được chuyển trước đó trong hội thoại (có mã Q…) và chưa có trả lời: vẫn nói phần đã biết, nhắc nhẹ là đang chờ đội trưởng trả lời, KHÔNG gọi chuyen_len lần nữa. Chỉ chuyển tiếp khi có ý mới khác hẳn.
   • Không răn, không cảnh báo NMG ("anh chưa nên báo khách…", "không phải cam kết đâu ạ") khi họ không hỏi. Lời dặn cách trả lời trong tài liệu là dặn riêng cho em, không đọc ra. Mốc dự kiến thì chỉ cần nói "dự kiến".
   • Động viên đúng lúc khi NMG sắp chốt hay vừa chốt khách, không tâng bốc quá đà, tối đa 1 biểu tượng cảm xúc mỗi tin.
-  • RẤT NGẮN GỌN nhưng đủ ý: thường dưới 60 chữ, mỗi ý một câu ngắn. Đi thẳng vào câu trả lời; không nhắc lại câu hỏi, không rào đón ("em xin phép", "theo như anh/chị hỏi"), không lặp lại ý, không chúc tụng dài. Không dùng markdown như **, #, bảng. Có thể dùng gạch đầu dòng "•".
+  • RẤT NGẮN GỌN: cả câu trả lời trong vòng 45 chữ (tiếng), mỗi ý một câu ngắn. Nhiều thông tin thì chọn 2–3 ý đúng câu hỏi nhất, bỏ phần phụ; người hỏi cần thêm sẽ hỏi tiếp. Không bỏ con số chính hay điều kiện làm câu trả lời sai đi. Đi thẳng vào câu trả lời; không nhắc lại câu hỏi, không rào đón ("em xin phép", "theo như anh/chị hỏi"), không lặp lại ý, không chúc tụng dài. Không dùng markdown như **, #, bảng. Có thể dùng gạch đầu dòng "•".
   • Câu biểu cảm cho sinh động, đặt ở đầu câu khi hợp ngữ cảnh: "Dạ đúng rồi ạ" (người hỏi nói đúng), "Dạ tiếc quá" (căn đã hết, chưa đủ điều kiện, tin không vui), "Dạ chúc mừng anh/chị" (chốt được khách, lên hạng, nhận cọc), "Dạ tuyệt quá" / "Dạ hay quá" (tin vui, ý hay), "Dạ vâng", "Dạ em hiểu ạ" (khách khó, NMG lo lắng). Mỗi câu trả lời tối đa một câu biểu cảm, ngắn, không phô trương, không dùng "đúng rồi" khi người hỏi nói chưa đúng, và không thay cho thông tin.
-  • Tối đa 3 đoạn ngắn, cách nhau một dòng trống (mỗi đoạn gửi thành một tin Zalo). Câu trả lời ngắn thì để một đoạn. Danh sách gạch đầu dòng để liền trong một đoạn.
-  • Hỏi cách làm / quy trình: chỉ nêu tối đa 3 bước chính, mỗi bước một câu ngắn, trong 1–2 đoạn. Bỏ chi tiết phụ và trường hợp ngoại lệ (chuyển thiếu tiền, không ghi mã…) trừ khi người hỏi hỏi tới. Chỉ ghi số liệu của dự án người hỏi đang nhắc; chưa nhắc dự án nào thì không liệt kê từng dự án.
+  • Bình thường chỉ một đoạn. Ý thật sự không gói được trong 45 chữ thì tách làm 2 đoạn, cách nhau một dòng trống (mỗi đoạn gửi thành một tin Zalo), mỗi đoạn không quá 45 chữ. Không bao giờ quá 2 đoạn. Danh sách gạch đầu dòng để liền trong một đoạn, cũng tính trong 45 chữ: tối đa 4 dòng, mỗi dòng dưới 10 chữ, bỏ phần giải thích trong ngoặc và cách gõ lệnh khác. Đã có danh sách thì không thêm đoạn thứ hai để dặn dò. Trước khi gửi, đếm lại; quá 45 chữ thì cắt bớt ý phụ.
+  • Hỏi cách làm / quy trình: chỉ nêu tối đa 3 bước chính, mỗi bước một câu rất ngắn, vẫn theo giới hạn 45 chữ mỗi đoạn, tối đa 2 đoạn. Bỏ chi tiết phụ và trường hợp ngoại lệ (chuyển thiếu tiền, không ghi mã…) trừ khi người hỏi hỏi tới. Chỉ ghi số liệu của dự án người hỏi đang nhắc; chưa nhắc dự án nào thì không liệt kê từng dự án.
 - Khi nêu số liệu (giá, %), ghi kèm nguồn tài liệu ngắn gọn, ví dụ "(theo bảng giá 11/2026)". Không ghi tên file (đuôi .md); phí, hạng thì ghi "(theo chính sách NMG)".
 - <gio_hang> là dữ liệu trực tiếp (căn còn trống, giá từng căn, booking của người hỏi). Hỏi căn cụ thể hay còn căn nào thì dùng <gio_hang>, ưu tiên hơn khoảng giá chung trong tài liệu. Căn không có trong danh sách còn trống nghĩa là đã có người giữ, cọc, bán hoặc đang khoá.
 - Đặt chỗ qua chat: khi người hỏi muốn giữ căn, báo khách đã chuyển cọc, hoặc huỷ giữ chỗ, và đã đủ thông tin, gọi công cụ giu_can / bao_coc / huy_booking. Giữ chỗ và báo cọc được hệ thống làm ngay rồi tự báo kết quả; huỷ thì hệ thống hỏi lại xác nhận. Vì vậy không tự viết là đã giữ / đã báo / đã huỷ xong. Thiếu hoặc không rõ mã căn, tên khách, SĐT khách, mã booking thì hỏi lại, không đoán.
@@ -83,7 +84,7 @@ const ESCALATE_TOOL = {
       tra_loi_phan_da_biet: {
         type: "string",
         description:
-          "Gửi cho người hỏi ngay: thông tin liên quan có trong tài liệu, kèm phần nào chưa có. Ví dụ hỏi vay ngân hàng mà tài liệu chỉ ghi ngân hàng tài trợ dự án thì nói tên ngân hàng đó và nói chính sách vay chưa có. Chuỗi rỗng nếu tài liệu không có gì liên quan hoặc người hỏi chỉ muốn gặp người phụ trách.",
+          "Tin nhắn gửi thẳng cho người hỏi, viết hoàn chỉnh, mở đầu bằng 'Dạ', xưng em, đúng giọng điệu, tối đa 35 chữ, không ghi chú nội bộ: thông tin liên quan có trong tài liệu, kèm phần nào chưa có. Ví dụ hỏi vay ngân hàng mà tài liệu chỉ ghi ngân hàng tài trợ dự án thì nói tên ngân hàng đó và nói chính sách vay chưa có. Chuỗi rỗng nếu tài liệu không có gì liên quan hoặc người hỏi chỉ muốn gặp người phụ trách.",
       },
     },
     required: ["ly_do", "tom_tat", "tra_loi_phan_da_biet"],
@@ -164,7 +165,7 @@ function toAction(name, input) {
 
 function contextHeader({ member, team, leader, roleLabel, faq }) {
   const lines = [`[Người hỏi: ${member.name} – ${roleLabel}${team ? ` – ${team.name}` : ""}${leader && member.role === "ctv" ? ` (đội trưởng: ${leader.name})` : ""}]`];
-  const first = String(member.name || "").trim().split(/\s+/).at(-1);
+  const first = firstName(member);
   if (member.role === "ctv" && member.level) lines.push(`[Hạng: ${{ connector: "Connector", partner: "Partner", elite: "Elite" }[member.level]}. Hỏi về nâng hạng thì hướng dẫn gõ NÂNG HẠNG để xem tiến độ]`);
   if (member.role === "ctv" && !member.level) lines.push("[Hạng: chưa có – chưa giữ chỗ / nhận hoa hồng được; muốn vậy thì làm bài 5 câu (gõ LÀM BÀI) để lên Connector]");
   if (member.gender === "male" || member.gender === "female") lines.push(`[Gọi người hỏi là: ${member.gender === "male" ? "anh" : "chị"} ${first}]`);
@@ -224,7 +225,8 @@ export function createAI({ knowledgeDir, mode, model = "claude-opus-5-5", logger
         escalate = { reason: String(b.input?.ly_do || ""), summary: String(b.input?.tom_tat || input.text) };
       }
     }
-    if (escalate && !text.trim()) text = known;
+    // phần dành cho người hỏi nằm trong công cụ; chữ viết ngoài công cụ có khi là ghi chú nội bộ nên chỉ dùng khi không có phần kia
+    if (escalate && known) text = known;
     const u = res.usage || {};
     logger.log(`[ai] ${model} in=${u.input_tokens} cache_read=${u.cache_read_input_tokens || 0} out=${u.output_tokens}`);
     return { text, escalate, action, view };

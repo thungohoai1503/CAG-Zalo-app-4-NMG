@@ -14,8 +14,10 @@ import { fmtTr } from "./booking.js";
 
 export const RATE = { connector: 2.5, partner: 2.5, elite: 3.5 };
 export const EXCLUSIVE_FEE = 0.5;
-// tự bán căn độc quyền của mình: phí bán + phí độc quyền không quá mức này (Partner 2,5 + 0,5 = 3%; Elite vẫn 3,5%)
-export const MAX_TOTAL_RATE = 3.5;
+// tự bán căn độc quyền của mình: tổng phí (phí bán + 0,5% độc quyền) tối đa theo hạng.
+// Partner 2,5 + 0,5 = 3%; Elite đã 3,5% nên không cộng thêm.
+export const MAX_TOTAL = { connector: 3, partner: 3, elite: 3.5 };
+export const MAX_TOTAL_RATE = MAX_TOTAL.elite;
 export const EXCLUSIVE_DAYS = 30;
 export const EXCLUSIVE_VISITS = 2;
 export const CALL_MIN = 15;
@@ -149,7 +151,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
     const owner = store.member(b.exclusiveKey);
     if (!owner) return;
     const selfSold = owner.key === b.ctvKey;
-    const rate = selfSold ? Math.max(0, Math.min(EXCLUSIVE_FEE, MAX_TOTAL_RATE - (b.rate || 0))) : EXCLUSIVE_FEE;
+    const rate = selfSold ? Math.max(0, Math.min(EXCLUSIVE_FEE, (MAX_TOTAL[owner.level] ?? MAX_TOTAL.partner) - (b.rate || 0))) : EXCLUSIVE_FEE;
     if (!rate) return; // Elite tự bán căn của mình: tổng phí vẫn 3,5%, không cộng thêm
     const why = b.exclusiveLocked ? "đang bị khoá vì lỡ data khách" : b.support === "no" ? "người bán báo không được hỗ trợ" : "";
     const c = { bookingId: b.id, ctvKey: owner.key, kind: "exclusive", amount: Math.round((b.price * rate) / 100), rate, status: why ? "review" : "pending", paidAt: null, createdAt: stamp() };
