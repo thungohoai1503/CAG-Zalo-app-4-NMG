@@ -1,21 +1,22 @@
-// HẠNG NMG theo lộ trình NMG của Villa Ny'ah (Tablen 19/12/2026; Connector = M1, Partner = M2, Elite = M3):
-//  - Connector: trả lời đúng 5 câu quy trình, lên ngay
-//  - Partner:   bài cao cấp + ảnh huấn luyện + có bài đăng trong tuần + 2 khách quan tâm trong 30 ngày, ĐỘI TRƯỞNG DUYỆT, tối đa 65 người
-//  - Elite:     bài chuyên sâu + 4 bài đăng trong tháng + 2 lượt khách tham quan trong 30 ngày, ĐỘI TRƯỞNG DUYỆT, tối đa 24 người
-//  - Đầu tháng: Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; người hỗ trợ duyệt muộn đủ bài tháng đó thì trả lại Elite
-// Xuống hạng chỉ do xét Elite đầu tháng.
+// HẠNG NMG theo SSOT "Lộ trình NMG và cơ chế độc quyền Villa Ny'ah" (18/12/2026): M1, M2, M3.
+// Trong mã và dữ liệu, M1 / M2 / M3 lưu bằng khoá cũ connector / partner / elite; chữ gửi ra luôn lấy từ LEVEL_NAME.
+//  - M1: hiểu cơ bản (bài cơ bản) + tham gia huấn luyện + đăng 1 tin; ảnh được duyệt đủ thì tự lên. Mục tiêu 200 người
+//  - M2: bài cao cấp + có bài đăng trong tuần + 2 khách quan tâm trong 30 ngày, NGƯỜI HỖ TRỢ DUYỆT, tối đa 65 người
+//  - M3: bài chuyên sâu + 4 bài đăng trong tháng + 2 lượt khách tham quan trong 30 ngày, NGƯỜI HỖ TRỢ DUYỆT, tối đa 24 người
+//  - Đầu tháng: M3 nào tháng trước chưa đủ 4 bài được duyệt thì về M2; duyệt muộn đủ bài tháng đó thì trả lại M3
+// Xuống hạng chỉ do xét M3 đầu tháng.
 import fs from "node:fs";
 import path from "node:path";
 
 export const ELITE_POSTS_PER_MONTH = 4;
-export const LEVEL_LIMIT = { connector: 200, partner: 65, elite: 24 }; // Connector 200 là mục tiêu, không chặn
+export const LEVEL_LIMIT = { connector: 200, partner: 65, elite: 24 }; // M1 200 là mục tiêu, không chặn
 export const PARTNER_LEADS = 2;
 export const ELITE_VISITS = 2;
 const DAY = 24 * 3600 * 1000;
 export const RANK = { connector: 1, partner: 2, elite: 3 };
-export const LEVEL_NAME = { connector: "Connector", partner: "Partner", elite: "Elite" };
+export const LEVEL_NAME = { connector: "M1", partner: "M2", elite: "M3" };
 export const TIER_NAME = { basic: "cơ bản", advanced: "cao cấp", expert: "chuyên sâu" };
-export const KIND_NAME = { training: "ảnh tham gia training", post: "ảnh báo cáo bài viết", kickoff: "ảnh tin check-in kick-off", visit: "ảnh khách tham quan" };
+export const KIND_NAME = { training: "ảnh tham gia training", post: "ảnh báo cáo bài viết", visit: "ảnh khách tham quan" };
 
 // tháng theo giờ Việt Nam: "2026-11"
 export const monthKey = (t) => {
@@ -38,7 +39,8 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     proofs().filter((p) => p.memberKey === key && p.kind === "post" && p.status === "approved" && monthKey(p.createdAt) === month).length;
   const pendingPosts = (key, month) => proofs().filter((p) => p.memberKey === key && p.kind === "post" && p.status === "pending" && monthKey(p.createdAt) === month).length;
   const hasTraining = (key, status = "approved") => proofs().some((p) => p.memberKey === key && p.kind === "training" && p.status === status);
-  // về Partner đầu tháng này vì tháng trước chưa đủ bài -> duyệt muộn đủ bài tháng đó thì được trả lại
+  const hasPost = (key) => proofs().some((p) => p.memberKey === key && p.kind === "post" && p.status === "approved");
+  // về M2 đầu tháng này vì tháng trước chưa đủ bài -> duyệt muộn đủ bài tháng đó thì được trả lại
   const restorable = (m) => m.level === "partner" && m.eliteLostMonth && m.eliteLostMonth === prevMonth(monthKey(now()));
 
   // bài kiểm tra kế tiếp cần làm (null = không còn bài nào)
@@ -54,23 +56,24 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
   function setLevel(m, level, reason) {
     const up = (RANK[level] || 0) > rank(m);
     Object.assign(m, { level, levelChangedAt: stamp(), readyFor: null });
+    // điểm của trợ lý: mỗi NMG lên một mức lần đầu là 1 điểm (xuống rồi lên lại không tính thêm)
+    if (up) (m.reached ||= {})[level] ||= stamp();
     return { up, level, reason };
   }
 
   // xét lên hạng theo điều kiện hiện có; trả { up, level, reason } khi đổi hạng
   function recalc(m) {
     if (m.role !== "ctv" || m.status !== "active") return null;
-    if (!m.basicPassedAt && !m.level) return null;
-    if (!m.level) return setLevel(m, "connector", "Đã vượt bài kiểm tra cơ bản");
+    if (!m.level) return missing(m).length ? null : setLevel(m, "connector", "Đã hiểu cơ bản, tham gia huấn luyện và đăng tin Villa Ny'ah");
     if (restorable(m) && m.expertPassedAt && approvedPosts(m.key, m.eliteLostMonth) >= ELITE_POSTS_PER_MONTH) {
-      const r = setLevel(m, "elite", `Bài viết tháng ${monthLabel(m.eliteLostMonth)} được duyệt muộn, đủ ${ELITE_POSTS_PER_MONTH} bài, trả lại hạng Elite`);
+      const r = setLevel(m, "elite", `Bài viết tháng ${monthLabel(m.eliteLostMonth)} được duyệt muộn, đủ ${ELITE_POSTS_PER_MONTH} bài, trả lại hạng M3`);
       m.eliteLostMonth = null;
       return r;
     }
     return null;
   }
 
-  // ---------- điều kiện lên Partner / Elite (người hỗ trợ duyệt) ----------
+  // ---------- điều kiện lên từng hạng (M1 tự lên; M2, M3 người hỗ trợ duyệt) ----------
   const within = (iso, days) => now() - Date.parse(iso) <= days * DAY;
   const approved = (key, kind, days) => proofs().filter((p) => p.memberKey === key && p.kind === kind && p.status === "approved" && within(p.createdAt, days)).length;
   // khách quan tâm 30 ngày gần nhất: khách NMG tự ghi (KH) và khách đã giữ chỗ, mỗi số điện thoại tính một lần
@@ -88,12 +91,19 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
   function conditions(m) {
     const target = nextLevel(m);
     const n = (tier) => quiz?.size?.(tier) || 10;
+    if (!m.level) {
+      const tr = hasTraining(m.key), wait = hasTraining(m.key, "pending"), post = hasPost(m.key);
+      const postWait = proofs().some((p) => p.memberKey === m.key && p.kind === "post" && p.status === "pending");
+      return [
+        { id: "quiz", ok: !!m.basicPassedAt, text: `Bài cơ bản ${quiz?.size?.("basic") || 5} câu (sai được chọn lại): ${quizNote(m, "basic")}` },
+        { id: "training", ok: tr, text: `Ảnh tham gia training: ${tr ? "đã duyệt" : wait ? "đang chờ người hỗ trợ duyệt" : "chưa gửi"}` },
+        { id: "post", ok: post, text: `Ảnh 1 tin đăng về Villa Ny'ah: ${post ? "đã duyệt" : postWait ? "đang chờ người hỗ trợ duyệt" : "chưa gửi"}` },
+      ];
+    }
     if (target === "partner") {
-      const tr = hasTraining(m.key), wait = hasTraining(m.key, "pending");
       const posts = approved(m.key, "post", 7), kh = interested(m.key);
       return [
         { id: "quiz", ok: !!m.advancedPassedAt, text: `Bài cao cấp ${n("advanced")} câu (sai được chọn lại): ${quizNote(m, "advanced")}` },
-        { id: "training", ok: tr, text: `Ảnh tham gia training: ${tr ? "đã duyệt" : wait ? "đang chờ người hỗ trợ duyệt" : "chưa gửi"}` },
         { id: "post", ok: posts >= 1, text: `Bài đăng Villa Ny'ah được duyệt trong 7 ngày qua: ${posts}/1` },
         { id: "leads", ok: kh >= PARTNER_LEADS, text: `Khách quan tâm trong 30 ngày qua: ${kh}/${PARTNER_LEADS}` },
       ];
@@ -134,20 +144,23 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
 
   // cách làm từng việc còn thiếu
   const HOW = {
-    quiz: "Bài kiểm tra: gõ LAM BAI.",
+    quiz: "Bài kiểm tra: nhắn em làm bài là có câu hỏi ngay.",
     training: "Training: gửi ảnh vào đây.",
     post: 'Bài đăng: gửi ảnh chụp kèm chữ "bài viết".',
-    leads: "Khách quan tâm: gõ KH <tên khách> <SĐT>.",
-    visit: 'Khách tham quan: gửi ảnh kèm chữ "khách tham quan <tên khách> <SĐT>".',
+    leads: "Khách quan tâm: nhắn em tên và SĐT khách.",
+    visit: 'Khách tham quan: gửi ảnh kèm chữ "khách tham quan", tên và SĐT khách.',
   };
   // tiến độ lên hạng kế tiếp, để trả lời "NÂNG HẠNG"
   function progressText(m) {
     const head = `Hạng hiện tại của anh/chị: ${m.level ? LEVEL_NAME[m.level] : "chưa có hạng"}.`;
-    if (!m.level) return `${head}\nĐể lên Connector (giữ chỗ cho khách, nhận hoa hồng):\n• Bài kiểm tra cơ bản ${quiz?.size?.("basic") || 5} câu (sai được chọn lại): ${quizNote(m, "basic")}\nGõ LAM BAI để bắt đầu nhé.`;
+    if (!m.level) {
+      const list = conditions(m), left = list.filter((c) => !c.ok);
+      return `${head}\nĐể lên M1 (giữ chỗ cho khách, nhận phí NMG) cần đủ ${list.length} việc:\n${list.map((c) => `${c.ok ? "✅" : "•"} ${c.text}`).join("\n")}\n${left[0]?.id === "quiz" ? "Mình làm bài luôn nha anh/chị?" : left.map((c) => HOW[c.id]).join("\n")}`;
+    }
     const target = nextLevel(m);
     if (!target) {
       const month = monthKey(now());
-      return `${head} Đây là hạng cao nhất rồi ạ 🎉\nĐể giữ Elite, mỗi tháng cần đủ ${ELITE_POSTS_PER_MONTH} bài viết được duyệt. Tháng ${monthLabel(month)}: ${approvedPosts(m.key)}/${ELITE_POSTS_PER_MONTH}. Anh/chị gửi ảnh chụp bài viết vào khung chat này nhé.`;
+      return `${head} Đây là hạng cao nhất rồi ạ 🎉\nĐể giữ M3, mỗi tháng cần đủ ${ELITE_POSTS_PER_MONTH} bài viết được duyệt. Tháng ${monthLabel(month)}: ${approvedPosts(m.key)}/${ELITE_POSTS_PER_MONTH}. Anh/chị gửi ảnh chụp bài viết vào khung chat này nhé.`;
     }
     if (readyFor(m)) return `${head}\nAnh/chị đã đủ điều kiện lên ${LEVEL_NAME[target]}, đang chờ người hỗ trợ duyệt ạ.`;
     const list = conditions(m);
@@ -155,24 +168,21 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
   }
 
   // ---------- ảnh NMG gửi (training / bài viết) ----------
-  // kind theo chữ kèm ảnh; không có chữ thì Connector chưa duyệt training -> training, còn lại -> bài viết
+  // kind theo chữ kèm ảnh; không có chữ thì người chưa có hạng, chưa gửi ảnh training -> training, còn lại -> bài viết
   function proofKind(m, caption = "") {
     const c = String(caption).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toUpperCase();
-    if (/KICK ?-?OFF|500 ?K\b/.test(c)) return "kickoff";
     if (/TRAINING|DAO TAO|TAP HUAN|HUAN LUYEN/.test(c)) return "training";
     if (/BAI VIET|BAI DANG|DANG TIN|BAO CAO|\bPOST\b/.test(c)) return "post";
     if (/THAM QUAN|SA BAN|XEM (DU AN|NHA MAU)|\bKHACH\b/.test(c)) return "visit";
-    if (/CHECK ?-?IN|SU KIEN/.test(c)) return "kickoff";
-    if (!m.level) return null;
-    return rank(m) === 1 && !hasTraining(m.key) ? "training" : "post";
+    if (!m.level && !hasTraining(m.key) && !hasTraining(m.key, "pending")) return "training";
+    return "post";
   }
 
   // kiểm tra trước khi nhận ảnh; trả câu báo nếu không nhận
   function proofBlock(m, kind) {
-    if (!m.level) return "need_connector";
+    if (!m.level && kind === "visit") return "need_m1";
     if (kind === "training" && hasTraining(m.key)) return "training_done";
     if (kind === "training" && hasTraining(m.key, "pending")) return "training_pending";
-    if (kind === "kickoff" && proofs().some((p) => p.memberKey === m.key && p.kind === "kickoff" && p.status !== "rejected")) return "kickoff_done";
     return null;
   }
 
@@ -197,7 +207,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     return { p, m, change: approve && m ? recalc(m) : null };
   }
 
-  // đầu mỗi tháng: Elite nào tháng trước chưa đủ bài được duyệt -> về Partner. Trả danh sách người bị hạ.
+  // đầu mỗi tháng: M3 nào tháng trước chưa đủ bài được duyệt -> về M2. Trả danh sách người bị hạ.
   function monthlyEliteCheck() {
     const cur = monthKey(now());
     if (db().eliteCheckedMonth === cur) return [];
@@ -210,7 +220,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
       const waiting = pendingPosts(m.key, prev);
       const reason =
         `Tháng ${monthLabel(prev)} chỉ có ${n}/${ELITE_POSTS_PER_MONTH} bài viết được duyệt` +
-        (waiting ? `. Còn ${waiting} bài của tháng đó đang chờ duyệt, người hỗ trợ duyệt đủ ${ELITE_POSTS_PER_MONTH} bài thì tự trả lại Elite` : "");
+        (waiting ? `. Còn ${waiting} bài của tháng đó đang chờ duyệt, người hỗ trợ duyệt đủ ${ELITE_POSTS_PER_MONTH} bài thì tự trả lại M3` : "");
       setLevel(m, "partner", reason);
       m.eliteLostMonth = prev;
       out.push({ m, reason });
@@ -219,5 +229,17 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     return out;
   }
 
-  return { conditions, missing, readyFor, promote, countLevel, nextTier, openAttempt, passQuiz, recalc, progressText, proofKind, proofBlock, saveProof, proof, proofFile, pendingProofs, review, monthlyEliteCheck, approvedPosts };
+  // { total, month, connector, partner, elite }: số lần NMG bước lên một mức nhờ tự đủ điều kiện
+  function points() {
+    const out = { total: 0, month: 0, connector: 0, partner: 0, elite: 0 };
+    for (const m of db().members.filter((x) => x.role === "ctv"))
+      for (const [level, at] of Object.entries(m.reached || {})) {
+        out.total++;
+        out[level]++;
+        if (monthKey(at) === monthKey(now())) out.month++;
+      }
+    return out;
+  }
+
+  return { points, conditions, missing, readyFor, promote, countLevel, nextTier, openAttempt, passQuiz, recalc, progressText, proofKind, proofBlock, saveProof, proof, proofFile, pendingProofs, review, monthlyEliteCheck, approvedPosts };
 }

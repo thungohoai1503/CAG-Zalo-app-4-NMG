@@ -1,4 +1,4 @@
-// Phễu tuyển NMG qua mã QR của từng đội: lượt quét -> máy quét -> đăng ký qua QR -> Connector -> Partner -> Elite.
+// Phễu tuyển NMG qua mã QR của từng đội: lượt quét -> máy quét -> đăng ký qua QR -> M1 -> M2 -> M3.
 // Hạng tính theo hạng HIỆN TẠI của người đã đăng ký qua QR (ai đã rời đội tính riêng).
 const RANK = { connector: 1, partner: 2, elite: 3 };
 

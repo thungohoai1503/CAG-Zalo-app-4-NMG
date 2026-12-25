@@ -27,10 +27,10 @@ Vị trí trên Google Maps (hỏi định vị, bản đồ, đường đi thì
 
 # Villa Ny'ah: giao thông và khu vực xung quanh
 
-Các trục đường kết nối: Võ Văn Kiệt, Nguyễn Văn Linh, cao tốc Bến Lức – Long Thành, Quốc lộ 1 mở rộng, Đinh Đức Thiện mở rộng; đường 835B vừa mở rộng. Các khu kết nối về dự án: Quận 5, Quận 6, Bình Tân, Bình Chánh, Nam Sài Gòn.
+Các trục đường kết nối: Võ Văn Kiệt, Nguyễn Văn Linh, cao tốc Bến Lức – Long Thành, Quốc lộ 1 mở rộng, Đinh Đức Thiện mở rộng; đường 835B vừa mở rộng. Các khu kết nối về dự án: Quận 5, Quận 6, Bình Tân, Bình Chánh, Nam Sài Gòn. Đường đi từ trung tâm TP.HCM: đại lộ Võ Văn Kiệt, Quốc lộ 1A qua Bình Tân, Bình Chánh, rồi Đinh Đức Thiện, ĐT826, khu vực cầu Tràm để tới Phước Lý. Vành đai 4 là tuyến trong tương lai, chưa nói đã có hay ngày hoàn thành.
 Sông Cầu Tràm chảy cạnh dự án, là ranh giới tự nhiên với TP.HCM: bên kia sông là thành phố, bên này là nhịp sống yên bình.
 Khu đô thị Hưng Long của Vinhomes chỉ cách Villa Ny'ah 5 phút, khoảng 2,6 km đường chim bay tính đến ranh quy hoạch gần nhất. Nói 2,6 km thì phải nói rõ là đường chim bay. Tài liệu chỉ có bản đồ đồ án quy hoạch 1/500 của khu này: không nói khu đô thị đã xây hay đã mở bán; hỏi tiến độ khu Hưng Long thì chuyển người phụ trách.
-Ý "phố thị tràn về": đô thị phát triển dần từ trung tâm về phía dự án, Chợ Lớn (từ những năm 1900), khu Tên Lửa (thập niên 1980), Phú Mỹ Hưng (những năm 2000), Akari của Nam Long (2015), The Sol của Hải Sơn (2025). Theo địa bàn: Chợ Lớn, Quận 5, Quận 6, Bình Tân, Bình Chánh rồi tới Phước Lý. Đây là câu chuyện phát triển khu vực, không dùng để hứa giá sẽ tăng.
+Ý "phố thị tràn về": đô thị phát triển dần từ trung tâm về phía dự án, Chợ Lớn (từ những năm 1900), khu Tên Lửa (thập niên 1980), Phú Mỹ Hưng (những năm 2000), Akari của Nam Long (2018), The Sol của Hải Sơn (2024). Theo địa bàn: Chợ Lớn, Quận 5, Quận 6, Bình Tân, Bình Chánh rồi tới Phước Lý. Đây là câu chuyện phát triển khu vực, không dùng để hứa giá sẽ tăng.
 
 # Villa Ny'ah: nhà mẫu Villa Sông (River Villa)
 

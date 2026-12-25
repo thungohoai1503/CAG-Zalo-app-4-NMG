@@ -75,7 +75,8 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
   const rateOf = (m, p) => (nmg ? nmg.rateOf(m, p) : p?.commissionRate || 0);
   const pctVN = (v) => `${Number(v).toLocaleString("vi-VN")}%`;
   const project = (id) => db().projects.find((p) => p.id === id) || db().projects[0];
-  const leaderOf = (teamId) => store.member(store.team(teamId)?.leaderKey);
+  // chưa có người hỗ trợ thì admin nhận tin
+  const leaderOf = (teamId) => store.member(store.team(teamId)?.leaderKey) || (db().admins || []).map((k) => store.member(k)).find(Boolean);
   const stamp = () => new Date(now()).toISOString();
 
   // trạng thái căn suy ra từ booking, giống web app
@@ -97,8 +98,8 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
   // lý do không giữ được (null = giữ được)
   function holdBlock(u, member, phone) {
     if (!openProject(u.projectId)) return `Dạ tiếc quá, dự án của căn ${u.code} đang tạm ngừng nhận giữ chỗ ạ.`;
-    if (!["available", "held"].includes(u.status)) return `Dạ tiếc quá, căn ${u.code} hiện ${UNIT_STATUS[u.status]} rồi ạ. Gõ GIO để xem căn còn trống nhé.`;
-    if (usedSlots(u) >= MAX_HOLDS) return `Dạ tiếc quá, căn ${u.code} đã đủ ${MAX_HOLDS} lượt giữ chỗ rồi ạ. Gõ GIO để xem căn khác nhé.`;
+    if (!["available", "held"].includes(u.status)) return `Dạ tiếc quá, căn ${u.code} hiện ${UNIT_STATUS[u.status]} rồi ạ. Em gửi căn còn trống cho mình nha?`;
+    if (usedSlots(u) >= MAX_HOLDS) return `Dạ tiếc quá, căn ${u.code} đã đủ ${MAX_HOLDS} lượt giữ chỗ rồi ạ. Em gửi căn khác cho mình nha?`;
     if (member && holdsOf(u).some((b) => b.ctvKey === member.key)) return `Dạ anh/chị đang giữ căn ${u.code} rồi ạ.`;
     if (phone && holdsOf(u).some((b) => b.customerPhone === phone)) return `Dạ khách ${phone} đang được giữ căn ${u.code} rồi ạ.`;
     return null;
@@ -141,7 +142,7 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
   async function sendDepositQr(member, b) {
     const img = sendImageTo && depositQr(b);
     if (!img) return false;
-    return sendImageTo(member, img, `Mã QR chuyển cọc ${b.id} · ${fmtTr(b.deposit)} · căn ${b.unitCode}\nQuét bằng app ngân hàng, số tiền và nội dung "${img.note}" tự điền sẵn ạ.`);
+    return sendImageTo(member, img, `Mã QR chuyển cọc ${fmtTr(b.deposit)} · căn ${b.unitCode}\nQuét bằng app ngân hàng, số tiền và nội dung "${img.note}" tự điền sẵn ạ.`);
   }
   const bankLine = (p) => (p?.bank?.account ? `${p.bank.name} ${p.bank.account}${p.bank.holder ? " – " + p.bank.holder : ""}` : "");
 
@@ -209,18 +210,18 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
       const lines = projs.map((p) => {
         const all = liveUnits().filter((u) => u.projectId === p.id);
         const bl = blocksOf(p);
-        return `• ${p.name}: còn ${all.filter(isOpen).length}/${all.length} căn nhận giữ chỗ${bl.length ? ` (xem: ${bl.map((b) => "GIO " + b).join(", ")})` : ""}`;
+        return `• ${p.name}: còn ${all.filter(isOpen).length}/${all.length} căn nhận giữ chỗ${bl.length ? ` (khu ${bl.join(", ")})` : ""}`;
       });
-      return ctx.reply(`Dạ giỏ hàng ${projs.length} dự án đang mở bán:\n${lines.join("\n")}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+      return ctx.reply(`Dạ giỏ hàng ${projs.length} dự án đang mở bán:\n${lines.join("\n")}\nAnh/chị thích căn nào thì nhắn mã căn cho em nhé.`);
     }
     const free = liveUnits().filter((u) => isOpen(u) && inBlock(u, block));
     const total = liveUnits().filter((u) => inBlock(u, block));
     const pName = project(total[0]?.projectId)?.name || "";
     const head = `Giỏ hàng ${pName}${block ? " – block " + block : ""}: còn ${free.length}/${total.length} căn nhận giữ chỗ.`;
-    if (!total.length) return ctx.reply(`${head}\nDạ em không thấy khu này ạ. Gõ GIO để xem các khu đang mở nhé.`);
+    if (!total.length) return ctx.reply(`${head}\nDạ em không thấy khu này ạ.`);
     const bl = [...new Set(total.map((u) => String(u.block || "").split(/\s+/).at(-1)).filter(Boolean))];
-    const filter = !block && bl.length > 1 ? `\nLọc theo khu: ${bl.slice(0, 6).map((b) => "GIO " + b).join(" · ")}` : "";
-    return ctx.reply(`${head}\n${unitList(total)}${filter}\n\nXem một căn: gõ CAN <mã căn>. Giữ chỗ: nhắn em mã căn, tên và SĐT khách ạ.`);
+    const filter = !block && bl.length > 1 ? `\nXem riêng từng khu: ${bl.slice(0, 6).join(", ")}.` : "";
+    return ctx.reply(`${head}\n${unitList(total)}${filter}\n\nThích căn nào anh/chị nhắn em mã căn. Giữ chỗ thì kèm tên và SĐT khách ạ.`);
   }
 
   // danh sách căn trong giỏ: căn còn trống lên trên; căn đã có booking (đang giữ / đã cọc / đã bán) xuống dưới, vẫn hiện.
@@ -247,14 +248,14 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
     const total = liveUnits().filter((u) => u.projectId === p.id);
     const bl = blocksOf(p);
     const head = `Giỏ hàng ${p.name}: còn ${total.filter(isOpen).length}/${total.length} căn nhận giữ chỗ.`;
-    const filter = bl.length > 1 ? `\nLọc theo khu: ${bl.map((b) => "GIO " + b).join(" · ")}` : "";
-    return ctx.reply(`${head}\n${unitList(total)}${filter}\nXem chi tiết: CAN <mã căn> · Giữ chỗ: GIU <mã căn> <tên khách> <SĐT khách>`);
+    const filter = bl.length > 1 ? `\nXem riêng từng khu: ${bl.join(", ")}.` : "";
+    return ctx.reply(`${head}\n${unitList(total)}${filter}\nAnh/chị thích căn nào thì nhắn mã căn cho em nhé.`);
   }
 
   async function CAN(ctx, args) {
     const u = store.unit(args[0]);
     // căn của dự án tạm ngừng: coi như không có (admin vẫn xem được)
-    if (!u || (ctx.member?.role !== "admin" && !openProject(u.projectId))) return ctx.reply(`Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Gõ GIO để xem các căn đang mở nhé.`);
+    if (!u || (ctx.member?.role !== "admin" && !openProject(u.projectId))) return ctx.reply(`Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Em gửi các căn đang mở nha?`);
     const p = project(u.projectId);
     const lines = [`Căn ${u.code} – ${/^(khu|tháp|block|toà|tòa|lô)\b/i.test(u.block) ? u.block : "block " + u.block}${projectsWithUnits().length > 1 && p ? " · " + p.name : ""}`, `${u.kind}, ${u.area}m², hướng ${u.direction}`, `Giá: ${fmtTy(u.price)}`, `Trạng thái: ${UNIT_STATUS[u.status]}${u.status === "held" ? ` (${usedSlots(u)}/${MAX_HOLDS} lượt giữ)` : ""}`];
     if (u.note) lines.push(`Ghi chú: ${u.note}`);
@@ -264,7 +265,7 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
       const x = p.nmg && nmg?.exclusiveOf(u.code);
       if (x) lines.push(x.memberKey === ctx.member?.key ? "Căn độc quyền của anh/chị: bán được nhận thêm 0,5%." : "Căn có người quản lý độc quyền, giữ chỗ xong bạn ấy sẽ cùng hỗ trợ tư vấn.");
       if (depositOf(u, p)) lines.push(`Cọc giữ chỗ: ${fmtTr(depositOf(u, p))}`);
-      lines.push(`Giữ chỗ: GIU ${u.code} <tên khách> <SĐT khách>`);
+      lines.push("Muốn giữ căn này, anh/chị nhắn em tên và SĐT khách nhé.");
     }
     return ctx.reply(lines.join("\n"));
   }
@@ -272,13 +273,13 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
   async function GIU(ctx, args, raw) {
     const m = ctx.member;
     const u = store.unit(args[0]);
-    if (!u) return ctx.reply(`Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Gõ GIO để xem các căn đang mở nhé.`);
+    if (!u) return ctx.reply(`Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Em gửi các căn đang mở nha?`);
     const rest = raw.split(/\s+/).slice(2).join(" ");
     const phone = (rest.match(PHONE_RE) || [""])[0];
     const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim();
     const blocked = holdBlock(u, m, phone);
     if (blocked) return ctx.reply(blocked);
-    if (!name || !phone) return ctx.reply(`Dạ cho em xin tên và SĐT khách ạ.\nVí dụ: GIU ${u.code} Trần Văn Bình 0901234567`);
+    if (!name || !phone) return ctx.reply(`Dạ cho em xin tên và SĐT khách để giữ căn ${u.code} ạ.`);
     // chính sách: mỗi khách giữ tối đa 2 căn cùng lúc
     const active = db().bookings.filter((b) => b.customerPhone === phone && (b.status === "holding" || b.status === "deposited"));
     if (active.length >= 2) return ctx.reply(`Dạ tiếc quá, khách ${phone} đang giữ ${active.length} căn rồi ạ (${active.map((b) => b.unitCode).join(", ")}). Mỗi khách giữ tối đa 2 căn cùng lúc, huỷ bớt một căn thì giữ được căn mới ạ.`);
@@ -308,9 +309,9 @@ export function createBooking({ store, sendTo, sendMany, sendImageTo = null, rem
       await sendTo(leaderOf(m.teamId), `📌 ${label(m)} giữ căn ${u.code} · ${fmtTy(u.price)}\nKhách: ${name} – ${phone}\n${b.id} · lượt ${b.position}/${MAX_HOLDS} · hết hạn ${fmtTime(b.holdExpiresAt)}`);
     }
     await ctx.reply(
-      `🎉 Dạ tuyệt quá, em đã giữ căn ${u.code} cho khách ${name} rồi ạ! Mã booking ${b.id}, giữ đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ).${b.position > 1 ? `\nĐây là lượt giữ thứ ${b.position}/${MAX_HOLDS} của căn, khách nào được xác nhận cọc trước thì được căn ạ.` : ""}\n` +
+      `🎉 Dạ tuyệt quá, em đã giữ căn ${u.code} cho khách ${name} rồi ạ! Căn giữ đến ${fmtTime(b.holdExpiresAt)} (${p.holdHours} giờ).${b.position > 1 ? `\nĐây là lượt giữ thứ ${b.position}/${MAX_HOLDS} của căn, khách nào được xác nhận cọc trước thì được căn ạ.` : ""}\n` +
         `Khách chuyển cọc ${fmtTr(b.deposit)} vào tài khoản ${bankLine(p) || "công ty"}, nội dung: ${b.id} ${name}
-Chuyển xong anh/chị báo: COC ${b.id}`
+Khách chuyển xong anh/chị nhắn em một tiếng nhé.`
     );
     await sendDepositQr(m, b); // ảnh QR chuyển cọc gửi ngay sau, NMG chuyển tiếp cho khách quét
     await nmg?.onHold(b, m);
@@ -334,13 +335,13 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     const waiting = list.filter((b) => b.depositReported && b.status === "holding");
     if (!list.length) return ctx.reply("Không có booking nào đang giữ hoặc đã cọc.");
     let s = `Đang giữ / đã cọc (${list.length}):\n${list.map((b) => bkLine(b, true)).join("\n")}`;
-    if (waiting.length) s += `\n\nChờ xác nhận cọc: ${waiting.map((b) => "XNCOC " + b.id).join(", ")}`;
+    if (waiting.length) s += `\n\nChờ xác nhận cọc: ${waiting.map((b) => `căn ${b.unitCode} (${b.customerName})`).join(", ")}`;
     return ctx.reply(s);
   }
 
   async function COC(ctx, args) {
     const b = store.booking(args[0]);
-    if (!b || !canTouch(ctx.member, b)) return ctx.reply("Dạ tiếc quá, em không thấy booking này ạ. Gõ BK để xem mã nhé.");
+    if (!b || !canTouch(ctx.member, b)) return ctx.reply("Dạ tiếc quá, em không thấy booking này ạ.");
     if (b.status !== "holding") return ctx.reply(`Dạ tiếc quá, ${b.id} hiện ${BK_STATUS[b.status]} nên không báo cọc được nữa ạ.`);
     if (b.depositReported) return ctx.reply(`Dạ vâng, ${b.id} đã báo cọc rồi, phòng kinh doanh đang kiểm tra ạ.`);
     b.depositReported = true;
@@ -354,14 +355,14 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     }
     const ctv = store.member(b.ctvKey);
     const msg = `💰 ${label(ctv)} báo đã nhận cọc\nCăn ${b.unitCode} · ${b.id} · ${fmtTr(b.deposit)}\nKhách: ${b.customerName}`;
-    await sendMany(activeAdmins(), `${msg}\nKiểm tra tài khoản công ty rồi xác nhận: XNCOC ${b.id}`);
+    await sendMany(activeAdmins(), `${msg}\nAnh/chị kiểm tra tài khoản công ty, tiền về rồi thì nhắn em xác nhận nhé.`);
     if (ctx.member.role === "ctv") await sendTo(leaderOf(b.teamId), msg);
     return ctx.reply(`Dạ tuyệt quá, em đã ghi nhận cọc ${b.id}! Phòng kinh doanh xác nhận xong em báo ngay, căn vẫn được giữ ạ.`);
   }
 
   async function XNCOC(ctx, args) {
     const b = store.booking(args[0]);
-    if (!b) return ctx.reply("Không tìm thấy booking. Gõ BKALL để xem.");
+    if (!b) return ctx.reply("Không tìm thấy booking này.");
     if (b.status !== "holding") return ctx.reply(`${b.id} hiện ${BK_STATUS[b.status]}.`);
     await confirmDeposit(b, { by: ctx.member.key });
     return ctx.reply(`Đã xác nhận cọc ${b.id}.`);
@@ -376,7 +377,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     syncUnit(b.unitCode);
     store.save();
     for (const x of losers) {
-      const msgLose = `Dạ tiếc quá, căn ${x.unitCode} đã có khách khác được xác nhận cọc nên ${x.id} (khách ${x.customerName}) tự huỷ ạ. Gõ GIO để xem căn khác nhé.`;
+      const msgLose = `Dạ tiếc quá, căn ${x.unitCode} đã có khách khác được xác nhận cọc nên ${x.id} (khách ${x.customerName}) tự huỷ ạ. Em gửi căn khác cho mình nha?`;
       await sendTo(store.member(x.ctvKey), msgLose);
       await sendTo(leaderOf(x.teamId), `❌ ${x.id} · căn ${x.unitCode} tự huỷ (căn đã cọc qua ${b.id})`);
     }
@@ -400,12 +401,12 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       content: parsed.content, bookingId: parsed.bookingId, status: "unmatched", note: "",
     };
     db().bankTx.push(tx);
-    const head = `🏦 Tiền vào ${fmtTr(tx.amount)} (${tx.id}), nội dung: "${tx.content}".`;
+    const head = `🏦 Tiền vào ${fmtTr(tx.amount)}, nội dung: "${tx.content}".`;
     const b = tx.bookingId ? store.booking(tx.bookingId) : null;
     if (!b) {
       tx.note = tx.bookingId ? `không có booking ${tx.bookingId}` : "nội dung không có mã booking";
       store.save();
-      await sendMany(activeAdmins(), `${head}\nKhông tự xác nhận được: ${tx.note}. Kiểm tra rồi XNCOC <mã booking> nếu đúng là tiền cọc.`);
+      await sendMany(activeAdmins(), `${head}\nKhông tự xác nhận được: ${tx.note}. Đúng là tiền cọc của căn nào thì anh/chị nhắn em xác nhận nhé.`);
       return tx;
     }
     tx.bookingId = b.id;
@@ -420,7 +421,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       tx.status = "short";
       tx.note = `thiếu so với cọc ${fmtTr(b.deposit)}`;
       store.save();
-      await sendMany(activeAdmins(), `${head}\n${b.id}: số tiền ${tx.note}, không tự xác nhận. Đủ thì XNCOC ${b.id}.`);
+      await sendMany(activeAdmins(), `${head}\n${b.id}: số tiền ${tx.note}, không tự xác nhận. Khi đủ, anh/chị nhắn em xác nhận nhé.`);
       await sendTo(store.member(b.ctvKey), `🏦 Tài khoản công ty nhận ${fmtTr(tx.amount)} cho ${b.id}, chưa đủ cọc ${fmtTr(b.deposit)}. Anh/chị báo khách chuyển thêm nhé.`);
       return tx;
     }
@@ -428,7 +429,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       tx.status = "waiting";
       b.bankTxId = tx.id; // tiền đã về: không để giữ chỗ tự hết hạn trong lúc chờ NMG báo
       store.save();
-      await sendTo(store.member(b.ctvKey), `🏦 Tài khoản công ty đã nhận ${fmtTr(tx.amount)} ghi mã ${b.id} (căn ${b.unitCode}). Đúng là khách ${b.customerName} chuyển cọc thì anh/chị báo: COC ${b.id}`);
+      await sendTo(store.member(b.ctvKey), `🏦 Tài khoản công ty đã nhận ${fmtTr(tx.amount)} cho căn ${b.unitCode}. Đúng là khách ${b.customerName} chuyển cọc phải không anh/chị?`);
       await sendMany(activeAdmins(), `${head}\nKhớp ${b.id}, chờ NMG báo cọc rồi tự xác nhận.`);
       return tx;
     }
@@ -440,12 +441,12 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     tx.status = "matched";
     b.bankTxId = tx.id;
     await confirmDeposit(b, { tx });
-    await sendMany(activeAdmins(), `🤖 Tự xác nhận cọc ${b.id} (căn ${b.unitCode}, khách ${b.customerName}): NMG đã báo cọc và tài khoản nhận ${fmtTr(tx.amount)} (${tx.id}, nội dung "${tx.content}"). Sai thì HUY ${b.id}.`);
+    await sendMany(activeAdmins(), `🤖 Tự xác nhận cọc ${b.id} (căn ${b.unitCode}, khách ${b.customerName}): NMG đã báo cọc và tài khoản nhận ${fmtTr(tx.amount)} ("${tx.content}"). Có gì sai anh/chị nhắn em huỷ nhé.`);
   }
 
   async function BAN(ctx, args) {
     const b = store.booking(args[0]);
-    if (!b) return ctx.reply("Không tìm thấy booking. Gõ BKALL để xem.");
+    if (!b) return ctx.reply("Không tìm thấy booking này.");
     if (b.status !== "deposited") return ctx.reply(`${b.id} hiện ${BK_STATUS[b.status]}. Chỉ booking đã cọc mới chốt bán được.`);
     Object.assign(b, { status: "sold", soldAt: stamp(), updatedAt: stamp() });
     const amount = Math.round((b.price * b.rate) / 100);
@@ -453,7 +454,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     syncUnit(b.unitCode);
     store.save();
     const ctv = store.member(b.ctvKey);
-    await sendTo(ctv, `🎉 Chúc mừng! Căn ${b.unitCode} (${b.id}) đã ký hợp đồng. Hoa hồng ${pctVN(b.rate)} = ${fmtTr(amount)} (trước thuế), chi theo chính sách. Gõ HH để xem.`);
+    await sendTo(ctv, `🎉 Chúc mừng! Căn ${b.unitCode} (${b.id}) đã ký hợp đồng. Hoa hồng ${pctVN(b.rate)} = ${fmtTr(amount)} (trước thuế), chi theo chính sách.`);
     await sendTo(leaderOf(b.teamId), `🎉 ${label(ctv)} bán được căn ${b.unitCode} · ${fmtTy(b.price)}`);
     await nmg?.onSold(b);
     return ctx.reply(`Đã chốt bán ${b.id}, ghi hoa hồng ${fmtTr(amount)} cho ${label(ctv)}.`);
@@ -464,7 +465,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     const all = db().commissions.filter((x) => x.bookingId === id);
     if (!all.length) return ctx.reply("Không có hoa hồng cho booking này.");
     const due = all.filter((x) => x.status === "pending");
-    const review = all.some((x) => x.status === "review") ? `\nPhí độc quyền còn chờ kiểm tra: TRẢ PHÍ ${id} hoặc THU PHÍ ${id}.` : "";
+    const review = all.some((x) => x.status === "review") ? `\nPhí độc quyền còn chờ kiểm tra: anh/chị cho nhận hay thu hồi ạ?` : "";
     if (!due.length) return ctx.reply(`Hoa hồng ${id} đã chi rồi.${review}`);
     for (const c of due) Object.assign(c, { status: "paid", paidAt: stamp() });
     store.save();
@@ -486,8 +487,8 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   async function HUY(ctx, args) {
     const m = ctx.member;
     const b = store.booking(args[0]);
-    if (!b || !canTouch(m, b)) return ctx.reply("Dạ tiếc quá, em không thấy booking này ạ. Gõ BK để xem mã nhé.");
-    if (b.status === "deposited" && m.role !== "admin") return ctx.reply(`Dạ tiếc quá, ${b.id} đã cọc nên phòng kinh doanh mới huỷ được ạ. Nhắn GAP <lý do> để em báo người hỗ trợ ạ.`);
+    if (!b || !canTouch(m, b)) return ctx.reply("Dạ tiếc quá, em không thấy booking này ạ.");
+    if (b.status === "deposited" && m.role !== "admin") return ctx.reply(`Dạ tiếc quá, ${b.id} đã cọc nên phòng kinh doanh mới huỷ được ạ. Anh/chị cho em lý do, em báo người hỗ trợ nhé.`);
     if (b.status !== "holding" && b.status !== "deposited") return ctx.reply(`Dạ ${b.id} hiện ${BK_STATUS[b.status]}, không cần huỷ ạ.`);
     Object.assign(b, { status: "cancelled", updatedAt: stamp() });
     syncUnit(b.unitCode);
@@ -551,7 +552,7 @@ Chuyển xong anh/chị báo: COC ${b.id}`
     const lines = [`Cập nhật lúc ${fmtTime(stamp())}.${db().webSync && !db().catalogOwned ? " Đồng bộ từ web app booking, hoa hồng / giữ tạm / tiền cọc dưới đây là số chính thức của từng dự án." : ""}`];
     for (const p of projs) {
       const info = [p.location && `vị trí ${p.location}`, p.developer && `chủ đầu tư ${p.developer}`].filter(Boolean).join(", ");
-      lines.push(`Dự án: ${p.name}${info ? " (" + info + ")" : ""}. ${p.nmg ? "Hoa hồng theo hạng: Connector 2,5%, Partner 2,5%, Elite 3,5%" : `Hoa hồng ${pctVN(p.commissionRate)}`}, giữ tạm ${p.holdHours} giờ, cọc ${fmtTr(p.deposit || 0)}.${bankLine(p) ? " Tài khoản nhận cọc: " + bankLine(p) + "." : ""}${p.description ? " " + p.description : ""}`);
+      lines.push(`Dự án: ${p.name}${info ? " (" + info + ")" : ""}. ${p.nmg ? "Hoa hồng theo hạng: M1 2,5%, M2 2,5%, M3 3,5%" : `Hoa hồng ${pctVN(p.commissionRate)}`}, giữ tạm ${p.holdHours} giờ, cọc ${fmtTr(p.deposit || 0)}.${bankLine(p) ? " Tài khoản nhận cọc: " + bankLine(p) + "." : ""}${p.description ? " " + p.description : ""}`);
     }
     const free = liveUnits().filter(isOpen);
     lines.push(`Căn còn nhận giữ chỗ (${free.length}; mỗi căn tối đa ${MAX_HOLDS} NMG cùng giữ, khách nào được xác nhận cọc trước thì được căn):`);
@@ -576,10 +577,10 @@ Chuyển xong anh/chị báo: COC ${b.id}`
   // Chỉ đọc, không đổi dữ liệu. Lệnh thật vẫn chạy qua route() nên mọi kiểm tra được làm lại lúc thực hiện.
   function preview(member, action) {
     const { cmd, args } = action;
-    if (!route(member.role, cmd, args)) return { ok: false, text: "Dạ thao tác này em chưa hỗ trợ được cho anh/chị ạ. Anh/chị nhắn GAP <nội dung> để em chuyển người hỗ trợ nhé." };
+    if (!route(member.role, cmd, args)) return { ok: false, text: "Dạ thao tác này em chưa hỗ trợ được cho anh/chị ạ. Anh/chị cần thì em nhắn người hỗ trợ giúp nhé." };
     if (cmd === "GIU") {
       const u = store.unit(args[0]);
-      if (!u) return { ok: false, text: `Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Gõ GIO để xem các căn đang mở nhé.` };
+      if (!u) return { ok: false, text: `Dạ tiếc quá, em không thấy căn ${args[0]} trong giỏ hàng ạ. Em gửi các căn đang mở nha?` };
       const rest = args.slice(1).join(" ");
       const phone = (rest.match(PHONE_RE) || [""])[0];
       const name = rest.replace(PHONE_RE, "").replace(/\s+/g, " ").trim();
@@ -590,13 +591,13 @@ Chuyển xong anh/chị báo: COC ${b.id}`
       return { ok: true, text: `Giữ căn ${unitLine(u)} cho khách ${name} – ${phone}, giữ tạm ${p.holdHours} giờ.` };
     }
     const b = store.booking(args[0]);
-    if (!b || !canTouch(member, b)) return { ok: false, text: "Dạ tiếc quá, em không thấy booking này ạ. Gõ BK để xem mã nhé." };
+    if (!b || !canTouch(member, b)) return { ok: false, text: "Dạ tiếc quá, em không thấy booking này ạ." };
     if (cmd === "COC") {
       if (b.status !== "holding") return { ok: false, text: `Dạ ${b.id} hiện ${BK_STATUS[b.status]} nên không báo cọc được nữa ạ.` };
       if (b.depositReported) return { ok: false, text: `Dạ vâng, ${b.id} đã báo cọc rồi, phòng kinh doanh đang kiểm tra ạ.` };
       return { ok: true, text: `Báo khách ${b.customerName} đã chuyển cọc ${fmtTr(b.deposit)} cho căn ${b.unitCode} (${b.id}).` };
     }
-    if (b.status === "deposited" && member.role !== "admin") return { ok: false, text: `Dạ ${b.id} khách đã cọc rồi nên phải phòng kinh doanh huỷ ạ. Anh/chị nhắn GAP <lý do> để em báo người hỗ trợ nhé.` };
+    if (b.status === "deposited" && member.role !== "admin") return { ok: false, text: `Dạ ${b.id} khách đã cọc rồi nên phải phòng kinh doanh huỷ ạ. Anh/chị cho em lý do, em báo người hỗ trợ nhé.` };
     if (b.status !== "holding" && b.status !== "deposited") return { ok: false, text: `Dạ ${b.id} hiện ${BK_STATUS[b.status]}, không cần huỷ ạ.` };
     return { ok: true, text: `Huỷ ${b.id}: căn ${b.unitCode}, khách ${b.customerName}. Căn sẽ trở lại giỏ hàng.` };
   }

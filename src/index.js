@@ -29,7 +29,7 @@ const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.js
 // giỏ hàng lấy từ web app booking (chỉ đọc file SQLite của web app). Để trống WEBAPP_DB = dùng giỏ hàng mẫu.
 const webappDb = (env.WEBAPP_DB || "").trim() ? path.resolve(root, env.WEBAPP_DB.trim()) : "";
 const catalog = webappDb ? { read: () => readWebapp(webappDb) } : null;
-const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, catalog, splitReplies: env.SPLIT_REPLIES !== "0", mergeMs: Number(env.MERGE_SECONDS ?? 4) * 1000, nextTierTeaser: env.BENEFITS_NEXT_TIER !== "0", proofDir: path.join(root, env.DATA_DIR || "data", "proofs"), relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "" });
+const core = createCore({ store, ai, adapters, chatlog, invites, quiz, publicUrl, catalog, splitReplies: env.SPLIT_REPLIES !== "0", mergeMs: Number(env.MERGE_SECONDS ?? 4) * 1000, nextTierTeaser: env.BENEFITS_NEXT_TIER !== "0", proofDir: path.join(root, env.DATA_DIR || "data", "proofs"), relayIdleMs: Number(env.RELAY_IDLE_MIN || 30) * 60000, adminCode: env.ADMIN_CODE || "", buyerZalo: (env.BUYER_ZALO || "").trim() });
 
 const sim = createSimAdapter();
 adapters.sim = sim;
@@ -82,7 +82,7 @@ const backupNow = () => {
 };
 backupNow();
 setInterval(backupNow, 3600 * 1000);
-// xét Elite đầu tháng (chạy mỗi giờ, mỗi tháng chỉ xét một lần)
+// xét M3 đầu tháng (chạy mỗi giờ, mỗi tháng chỉ xét một lần)
 core.monthlyEliteCheck().catch(console.error);
 setInterval(() => core.monthlyEliteCheck().catch(console.error), 3600 * 1000);
 setInterval(() => core.expireHolds().catch(console.error), 60000);

@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 
-// số câu mỗi bài: Connector 5 câu quy trình (theo Tablen), hai bài sau 10 câu. Sai được chọn lại nên phải đúng đủ mọi câu.
+// số câu mỗi bài: M1 5 câu quy trình (theo Tablen), hai bài sau 10 câu. Sai được chọn lại nên phải đúng đủ mọi câu.
 export const QUIZ_SIZES = { basic: 5, advanced: 10, expert: 10 };
 export const LETTERS = ["A", "B", "C", "D"];
 

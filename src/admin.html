@@ -322,7 +322,7 @@ async function renderChat() {
   box.innerHTML = `
     ${notice ? `<div class="note" role="status">${esc(notice)}</div>` : ""}
     <div class="head"><button class="btn" id="back">Danh sách</button><div><h2>${esc(p.name)} <span class="tag">#${p.no}</span></h2>
-      <span class="meta">${esc(p.role === "ctv" ? "NMG" : p.role === "leader" ? "Người hỗ trợ" : "Admin")}${p.level ? " · hạng " + esc(p.level) : p.role === "ctv" ? " · chưa có hạng" : ""}${p.team ? ` · ${p.role === "ctv" ? esc(p.team.name) + " " : "mã "}(${esc(p.team.code)})` : ""}${p.phone ? " · " + esc(p.phone) : ""}</span></div>
+      <span class="meta">${esc(p.role === "ctv" ? "NMG" : p.role === "leader" ? "Người hỗ trợ" : "Admin")}${p.level ? " · hạng " + esc(p.level) : p.role === "ctv" ? " · chưa có hạng" : ""}${p.team ? ` · ${p.role === "ctv" ? esc(p.team.name) + " " : "mã "}(${esc(p.team.code)})` : ""}${p.phone ? " · " + esc(p.phone) : ""}</span>${p.profile?.length ? `<br><span class="meta">Lý lịch: ${p.profile.map((x) => `${esc(x.label)}: ${esc(x.value)}`).join(" · ")}</span>` : ""}</div>
       <span class="actions"><button class="danger" data-act="clear-chat">Xoá hội thoại</button><button class="danger hard" data-act="remove-member">Xoá tài khoản</button></span></div>
     <div class="filters" role="group" aria-label="Lọc tin">
       ${Object.entries(FILTERS).map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}
@@ -398,16 +398,14 @@ async function renderNmg() {
   const who = (p) => p ? `<button class="linkbtn" data-key="${esc(p.key)}">${esc(p.name)}</button> <span class="tag">#${p.no}</span><br><span class="tag">${esc(p.level || "chưa có hạng")} · ${esc(p.team)}</span>` : "?";
   const card = (title, hint, head, rows, empty) => `<div class="card"><h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}${rows.length ? `<div class="tablewrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<p class="hint">${empty}</p>`}</div>`;
   const EX = { active: "Đang giao", ended: "Đã về rổ chung", sold: "Đã bán" };
-  box.innerHTML = '<div class="top"><h1>Hạng và quyền lợi</h1><p>Suất từng hạng, tiến độ lên hạng, căn độc quyền, data và thưởng</p></div>' +
+  box.innerHTML = '<div class="top"><h1>Hạng và quyền lợi</h1><p>Suất từng hạng, tiến độ lên hạng, căn độc quyền và data</p></div>' +
     `<div class="card"><h3>Số người từng hạng</h3>${rankBars(d.quota)}${d.locked.length ? `<p class="tag off">Đang khoá data: ${d.locked.map((p) => esc(p.name)).join(", ")}</p>` : ""}</div>` +
-    card("Tiến độ lên hạng", "Đủ điều kiện thì bot báo người hỗ trợ, người hỗ trợ duyệt trên Zalo bằng LÊN HẠNG &lt;số&gt;.", ["NMG", "Lên hạng", "Điều kiện"],
-      d.progress.sort((a, b) => b.ready - a.ready || b.conditions.filter((c) => c.ok).length - a.conditions.filter((c) => c.ok).length).map((p) => `<tr><td>${who(p)}</td><td>${esc(p.target)}${p.ready ? '<br><span class="tag lv">Chờ người hỗ trợ duyệt</span>' : ""}</td><td>${p.conditions.map((c) => `<div><span class="tag ${c.ok ? "lv" : ""}">${c.ok ? "Đạt" : "Thiếu"}</span> ${esc(c.text)}</div>`).join("")}</td></tr>`), "Chưa có Connector hoặc Partner nào.") +
+    card("Tiến độ lên hạng", "Đủ điều kiện thì bot báo người hỗ trợ, người hỗ trợ duyệt trên Zalo.", ["NMG", "Lên hạng", "Điều kiện"],
+      d.progress.sort((a, b) => b.ready - a.ready || b.conditions.filter((c) => c.ok).length - a.conditions.filter((c) => c.ok).length).map((p) => `<tr><td>${who(p)}</td><td>${esc(p.target)}${p.ready ? '<br><span class="tag lv">Chờ người hỗ trợ duyệt</span>' : ""}</td><td>${p.conditions.map((c) => `<div><span class="tag ${c.ok ? "lv" : ""}">${c.ok ? "Đạt" : "Thiếu"}</span> ${esc(c.text)}</div>`).join("")}</td></tr>`), "Chưa có M1 hoặc M2 nào.") +
     card("Căn độc quyền", `Mỗi kỳ 30 ngày cần ${d.visitsNeed} lượt khách tham quan, thiếu thì căn tự về rổ chung.`, ["Căn", "Người giữ", "Trạng thái", "Khách tham quan", "Hạn"],
       d.exclusives.map((x) => `<tr><td><b>${esc(x.unit)}</b></td><td>${who(x.owner)}</td><td>${EX[x.status] || esc(x.status)}${x.reason ? `<br><span class="tag">${esc(x.reason)}</span>` : ""}</td><td>${x.visits}/${d.visitsNeed}</td><td>${esc(fmt(x.expiresAt))}</td></tr>`), "Chưa giao căn nào.") +
-    card("Data khách từ quảng cáo", `Elite phải gọi trong 15 phút. Lỡ ${d.maxMissed} lần liên tiếp thì ngưng data và khoá phí độc quyền.`, ["Mã", "Khách", "Giao cho", "Lúc giao", "Kết quả"],
-      d.ads.map((l) => `<tr><td>${esc(l.id)}</td><td>${esc(l.name)}<br><span class="tag">${esc(l.phone)}</span></td><td>${who(l.owner)}</td><td>${esc(fmt(l.createdAt))}</td><td>${l.missed ? '<span class="tag off">Quá 15 phút</span> ' : ""}${l.calledAt ? "đã gọi " + esc(fmt(l.calledAt)) : "chưa gọi"}</td></tr>`), "Chưa giao data nào.") +
-    card("Thưởng kick-off 500.000đ", "", ["NMG", "Đủ điều kiện lúc", "Trạng thái"],
-      d.bonuses.map((b) => `<tr><td>${who(b.owner)}</td><td>${esc(fmt(b.createdAt))}</td><td>${b.status === "paid" ? "đã chi " + esc(fmt(b.paidAt)) : '<span class="tag off">chờ chi</span>'}</td></tr>`), "Chưa có ai đủ điều kiện.");
+    card("Data khách từ quảng cáo", `M3 phải gọi trong 15 phút. Lỡ ${d.maxMissed} lần liên tiếp thì ngưng data và khoá phí độc quyền.`, ["Mã", "Khách", "Giao cho", "Lúc giao", "Kết quả"],
+      d.ads.map((l) => `<tr><td>${esc(l.id)}</td><td>${esc(l.name)}<br><span class="tag">${esc(l.phone)}</span></td><td>${who(l.owner)}</td><td>${esc(fmt(l.createdAt))}</td><td>${l.missed ? '<span class="tag off">Quá 15 phút</span> ' : ""}${l.calledAt ? "đã gọi " + esc(fmt(l.calledAt)) : "chưa gọi"}</td></tr>`), "Chưa giao data nào.");
 }
 
 // ---------- giỏ hàng ----------
@@ -530,12 +528,12 @@ async function renderQr() {
           ${f.external ? "" : step("Lượt quét / mở link", f.opens, max, f.today ? `hôm nay ${f.today}` : "")}
           ${f.external ? "" : step("Máy khác nhau", f.devices, max, "")}
           ${step("Đăng ký qua QR", f.registered, max, f.external ? "" : `${pctOf(f.registered, f.devices)}% số máy`)}
-          ${step("Lên Connector trở lên", f.connectorUp, max, `${pctOf(f.connectorUp, f.registered)}%`)}
-          ${step("Lên Partner trở lên", f.partnerUp, max, `${pctOf(f.partnerUp, f.registered)}%`)}
-          ${step("Elite", f.elite, max, `${pctOf(f.elite, f.registered)}%`)}
+          ${step("Lên M1 trở lên", f.connectorUp, max, `${pctOf(f.connectorUp, f.registered)}%`)}
+          ${step("Lên M2 trở lên", f.partnerUp, max, `${pctOf(f.partnerUp, f.registered)}%`)}
+          ${step("M3", f.elite, max, `${pctOf(f.elite, f.registered)}%`)}
         </div>
-        <div class="levels"><span class="tag">Qua QR hiện: chưa có hạng ${f.qrLevels.none}</span><span class="tag lv">Connector ${f.qrLevels.connector}</span><span class="tag lv">Partner ${f.qrLevels.partner}</span><span class="tag lv">Elite ${f.qrLevels.elite}</span>${f.left ? `<span class="tag off">đã ngừng ${f.left}</span>` : ""}</div>
-        <div class="levels"><span class="tag">Tất cả ${f.teamTotal} NMG (gõ mã ${f.teamViaCode}): chưa có hạng ${f.teamLevels.none} · Connector ${f.teamLevels.connector} · Partner ${f.teamLevels.partner} · Elite ${f.teamLevels.elite}</span></div>
+        <div class="levels"><span class="tag">Qua QR hiện: chưa có hạng ${f.qrLevels.none}</span><span class="tag lv">M1 ${f.qrLevels.connector}</span><span class="tag lv">M2 ${f.qrLevels.partner}</span><span class="tag lv">M3 ${f.qrLevels.elite}</span>${f.left ? `<span class="tag off">đã ngừng ${f.left}</span>` : ""}</div>
+        <div class="levels"><span class="tag">Tất cả ${f.teamTotal} NMG (gõ mã ${f.teamViaCode}): chưa có hạng ${f.teamLevels.none} · M1 ${f.teamLevels.connector} · M2 ${f.teamLevels.partner} · M3 ${f.teamLevels.elite}</span></div>
         ${f.recent.length ? `<div style="margin-top:10px;font-size:13px">Vào qua QR gần đây: ${f.recent.map((r) => `<button class="linkbtn" data-key="${esc(r.key)}">${esc(r.name)}</button> <span class="tag">${esc(r.level ? r.level[0].toUpperCase() + r.level.slice(1) : r.status === "rejected" ? "đã rời" : "chưa có hạng")}</span>`).join(" · ")}</div>` : ""}
       </div></div>`;
   }).join("");
@@ -569,9 +567,8 @@ async function renderHome() {
     q: (qs || []).filter((q) => q.status !== "answered").length,
     dep: bk?.stats.reported || 0,
     up: (nmg?.progress || []).filter((p) => p.ready).length,
-    bonus: (nmg?.bonuses || []).filter((b) => b.status !== "paid").length,
   };
-  const todo = [[n.q, "câu hỏi chưa được trả lời", "q", "Xem câu hỏi"], [n.dep, "booking đã báo cọc, chờ xác nhận", "bk", "Xem booking"], [n.up, "NMG đủ điều kiện, chờ người hỗ trợ duyệt lên hạng", "nmg", "Xem tiến độ"], [n.bonus, "NMG chờ chi thưởng kick-off", "nmg", "Xem thưởng"]].filter((x) => x[0]);
+  const todo = [[n.q, "câu hỏi chưa được trả lời", "q", "Xem câu hỏi"], [n.dep, "booking đã báo cọc, chờ xác nhận", "bk", "Xem booking"], [n.up, "NMG đủ điều kiện, chờ người hỗ trợ duyệt lên hạng", "nmg", "Xem tiến độ"]].filter((x) => x[0]);
   const people = data.teams.flatMap((t) => [t.leader, ...t.ctvs].filter(Boolean).map((p) => ({ ...p, team: t.name }))).filter((p) => p.lastAt).sort((a, b) => b.lastAt - a.lastAt).slice(0, 6);
   const kpi = (v, l, t) => `<button class="kpi" data-tab="${t}"><b>${v}</b><span>${l}</span></button>`;
   const open = (cat?.projects || []).filter((p) => p.status !== "closed");
@@ -581,10 +578,11 @@ async function renderHome() {
       <div class="card"><h2>Cần xử lý</h2>${todo.map(([c, l, t, g]) => `<button class="todo" data-tab="${t}"><b>${c}</b><span>${l}</span><span class="go">${g}</span></button>`).join("") || '<p class="calm">Không có việc nào đang chờ.</p>'}</div>
       <div class="card"><h2>Giỏ hàng đang mở bán</h2>${open.map((p) => `<div class="proj"><h3>${esc(p.name)}</h3>${stackBar(cat.units.filter((u) => u.projectId === p.id))}</div>`).join("") || '<p class="calm">Chưa có dự án nào đang mở bán.</p>'}</div>
       </div><div>
-      <div class="card"><h2>Hạng NMG</h2>${nmg?.enabled ? rankBars(nmg.quota) : ""}<p class="hint">${s.unranked} NMG chưa có hạng. Connector 200 là mục tiêu, Partner và Elite là số suất tối đa.</p></div>
+      ${nmg?.points ? `<div class="card"><h2>Điểm trợ lý</h2><p><b style="font-size:28px">${nmg.points.total}</b> điểm, tháng này ${nmg.points.month}</p><p>Lên M1 ${nmg.points.connector} · M2 ${nmg.points.partner} · M3 ${nmg.points.elite}</p><p class="hint">Mỗi NMG lên một mức lần đầu là 1 điểm. Admin duyệt thẳng, không qua bài, thì không tính.</p></div>` : ""}
+      <div class="card"><h2>Hạng NMG</h2>${nmg?.enabled ? rankBars(nmg.quota) : ""}<p class="hint">${s.unranked} NMG chưa có hạng. M1 200 là mục tiêu, M2 và M3 là số suất tối đa.</p></div>
       <div class="card"><h2>Nhắn gần đây</h2>${people.map((p) => personBtn(p, `${p.role === "leader" ? "Người hỗ trợ" : `${esc(p.level || "Chưa có hạng")} · ${esc(p.team)}`} · ${esc(ago(p.lastAt))}`)).join("") || '<p class="calm">Chưa có ai nhắn trong 30 ngày qua.</p>'}</div>
     </div></div>`;
-  badge("q", n.q, "câu chưa trả lời"); badge("bk", n.dep, "booking chờ xác nhận cọc"); badge("nmg", n.up + n.bonus, "việc đang chờ");
+  badge("q", n.q, "câu chưa trả lời"); badge("bk", n.dep, "booking chờ xác nhận cọc"); badge("nmg", n.up, "việc đang chờ");
   if (tab === "home" && $("#p-home").dataset.h !== html) { $("#p-home").innerHTML = html; $("#p-home").dataset.h = html; }
 }
 async function renderLive() {

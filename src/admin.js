@@ -3,6 +3,7 @@
 //
 // Bảo vệ: đặt ADMIN_WEB_PASSWORD thì mọi truy cập phải nhập mật khẩu (tên đăng nhập: admin).
 // Chưa đặt thì chỉ mở được trên chính máy chạy bot; truy cập đi qua Cloudflare / mạng khác bị chặn.
+import { profileLines } from "./profile.js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -16,8 +17,8 @@ import { EXCLUSIVE_VISITS, MAX_MISSED } from "./nmg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROLE = { admin: "Admin", leader: "Người hỗ trợ", ctv: "NMG" };
-const LEVEL = { connector: "Connector", partner: "Partner", elite: "Elite" };
-const VIA = { qr: "Quét QR / link mời", code: "Gõ mã người hỗ trợ", leader_phone: "Gõ SĐT người hỗ trợ", leader_name: "Nhắn tên người hỗ trợ", admin_move: "Admin đổi người hỗ trợ", unknown: "Không rõ (dữ liệu mẫu / trước khi có ghi nhận)" };
+const LEVEL = LEVEL_NAME;
+const VIA = { self: "Tự nhắn Zalo", qr: "Quét QR / link mời", code: "Gõ mã người hỗ trợ", leader_phone: "Gõ SĐT người hỗ trợ", leader_name: "Nhắn tên người hỗ trợ", admin_move: "Admin đổi người hỗ trợ", unknown: "Không rõ (dữ liệu mẫu / trước khi có ghi nhận)" };
 
 const isLoopback = (ip) => /^(::1|127\.\d+\.\d+\.\d+|::ffff:127\.\d+\.\d+\.\d+)$/.test(String(ip || ""));
 const same = (a, b) => {
@@ -85,11 +86,14 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
       last.set(e.k, Math.max(last.get(e.k) || 0, e.t));
       if (e.d === "in") count.set(e.k, (count.get(e.k) || 0) + 1);
     }
-    const teams = db().teams.map((t) => {
-      const claimed = invites ? invites.stats(t.id).claimed : new Map();
+    // NMG tự nhắn tới, chưa phân người hỗ trợ: gom thành một nhóm để admin thấy
+    const noTeam = (m) => m.role === "ctv" && m.status === "active" && !store.team(m.teamId);
+    const groups = [...db().teams, ...(db().members.some(noTeam) ? [{ id: null, code: "", createdAt: null, leaderKey: null }] : [])];
+    const teams = groups.map((t) => {
+      const claimed = invites && t.id ? invites.stats(t.id).claimed : new Map();
       const leader = member(t.leaderKey);
       const ctvs = db()
-        .members.filter((m) => m.role === "ctv" && m.teamId === t.id)
+        .members.filter((m) => (t.id ? m.role === "ctv" && m.teamId === t.id : noTeam(m)))
         .map((m) => {
           const j = joinInfo(m, claimed, firstDk);
           return {
@@ -110,11 +114,11 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
       return {
         id: t.id,
         code: t.code,
-        name: store.teamTitle(t),
+        name: t.id ? store.teamTitle(t) : "Chưa có người hỗ trợ",
         createdAt: t.createdAt,
         leader: leader ? { ...brief(leader), lastAt: last.get(leader.key) || null, msgs30: count.get(leader.key) || 0 } : null,
         ctvs,
-        qr: invites ? { opens: invites.stats(t.id).opens, devices: invites.stats(t.id).devices } : null,
+        qr: invites && t.id ? { opens: invites.stats(t.id).opens, devices: invites.stats(t.id).devices } : null,
       };
     });
     const admins = db().members.filter((m) => m.role === "admin").map(brief);
@@ -123,7 +127,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     res.json({
       now: Date.now(),
       stats: {
-        teams: teams.length,
+        teams: db().teams.length,
         ctvs: ctvAll.filter((c) => c.status === "active").length,
         unranked: ctvAll.filter((c) => c.status === "active" && !c.level).length,
         viaQr: ctvAll.filter((c) => c.via === "qr").length,
@@ -143,7 +147,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     const list = chatlog ? chatlog.range([m.key], dayOf(Date.now() - (days - 1) * 86400000)) : [];
     const team = store.team(m.teamId);
     res.json({
-      person: { ...brief(m), status: m.status, level: m.level ? LEVEL[m.level] : null, team: team ? { name: store.teamTitle(team), code: team.code } : null, leader: brief(member(team?.leaderKey)) },
+      person: { ...brief(m), status: m.status, level: m.level ? LEVEL[m.level] : null, team: team ? { name: store.teamTitle(team), code: team.code } : null, leader: brief(member(team?.leaderKey)), profile: profileLines(m) },
       days,
       messages: list.map((e) => ({ t: e.t, dir: e.d, type: classify(e, m.role), group: !!e.g, text: maskSecrets(e.x) })),
     });
@@ -205,6 +209,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     const ctvs = db().members.filter((m) => m.role === "ctv" && m.status === "active");
     res.json({
       enabled: true,
+      points: levels.points(),
       visitsNeed: EXCLUSIVE_VISITS,
       maxMissed: MAX_MISSED,
       quota: ["connector", "partner", "elite"].map((l) => ({ name: LEVEL_NAME[l], count: levels.countLevel(l), limit: LEVEL_LIMIT[l] })),
@@ -212,7 +217,6 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
       exclusives: (db().exclusives || []).slice().reverse().map((x) => ({ unit: x.unitCode, owner: person(x.memberKey), status: x.status, reason: x.endReason || "", grantedAt: x.grantedAt, expiresAt: x.expiresAt, visits: nmg.visitsOf(x) })),
       ads: (db().leads || []).filter((l) => l.source === "ads").slice(-100).reverse().map((l) => ({ id: l.id, owner: person(l.memberKey), name: l.name, phone: l.phone, createdAt: l.createdAt, calledAt: l.calledAt || null, missed: !!l.missed })),
       locked: ctvs.filter((m) => m.dataLocked).map((m) => ({ ...person(m.key), at: m.dataLocked })),
-      bonuses: (db().bonuses || []).slice().reverse().map((b) => ({ owner: person(b.memberKey), amount: b.amount, status: b.status, createdAt: b.createdAt, paidAt: b.paidAt })),
     });
   });
 
