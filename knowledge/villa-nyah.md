@@ -1,6 +1,6 @@
 # VILLA NY'AH – dự án thật, thông tin cập nhật 25/12/2026
 
-Villa Ny'ah chưa có giỏ hàng trên trợ lý: chưa có danh sách căn, giá bán, mức cọc, tiến độ thanh toán, chiết khấu, hay hỗ trợ vay. Phí NMG (hoa hồng), căn độc quyền và thưởng 500k thì đã có, trả lời theo tài liệu hang-ctv.md. Ai hỏi những phần chưa có thì nói em chưa có thông tin và chuyển người phụ trách. Tuyệt đối không lấy giá, cọc, chiết khấu, vay, pháp lý hay hoa hồng của dự án khác để trả lời cho Villa Ny'ah, và không nhận giữ chỗ Villa Ny'ah.
+Villa Ny'ah chưa có giỏ hàng trên trợ lý: chưa có danh sách căn, giá bán, mức cọc, tiến độ thanh toán, chiết khấu, hay hỗ trợ vay. Phí NMG (hoa hồng) và căn độc quyền thì đã có, trả lời theo tài liệu hang-ctv.md. Ai hỏi những phần chưa có thì nói em chưa có thông tin và chuyển người phụ trách. Tuyệt đối không lấy giá, cọc, chiết khấu, vay, pháp lý hay hoa hồng của dự án khác để trả lời cho Villa Ny'ah, và không nhận giữ chỗ Villa Ny'ah.
 
 # Villa Ny'ah: tổng quan
 

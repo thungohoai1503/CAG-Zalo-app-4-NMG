@@ -2911,3 +2911,10 @@ test("nói câu thường: AI chọn việc, việc quan trọng hỏi lại m�
   assert.equal(seen.at(-1).work, "");
   noCodes(inbox);
 });
+
+test("tài liệu trợ lý đọc không còn thưởng 500k và tên hạng cũ (SSOT đã bỏ)", () => {
+  const dir = new URL("../knowledge/", import.meta.url);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+  assert.ok(files.length);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(new URL(f, dir), "utf8"), /500 ?k\b|500\.000 ?đ|Connector|Partner|Elite/i, f);
+});
