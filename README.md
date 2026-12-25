@@ -25,6 +25,8 @@ Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đo�
 
 ## Cú pháp
 
+Từ 25/12/2026 tin bot gửi **không còn hiện lệnh hay mã** (mã người hỗ trợ, câu hỏi, ảnh, số NMG); chỉ còn mã căn, mã booking trong nội dung chuyển khoản cọc và mã mời dùng một lần cho người hỗ trợ mới. Mọi người nhắn câu thường, bot tự hiểu; việc quan trọng thì bot hỏi lại rồi mới làm. Các lệnh dưới đây là tham khảo, gõ vẫn chạy.
+
 | Ai | Lệnh |
 |---|---|
 | Người mới | `DK <mã người hỗ trợ> <họ tên> <SĐT>` để làm NMG, rồi làm bài kiểm tra (trả lời `A`–`D`, `DUNG`, `LÀM BÀI`) · `HT <mã mời>` để làm người hỗ trợ |
@@ -68,7 +70,7 @@ Câu người hỗ trợ đã trả lời (`TL`) được lưu lại. Lần sau 
 
 Mở http://localhost:3300/admin trên máy chạy bot. Chủ yếu để theo dõi; sửa được giỏ hàng và dọn dữ liệu thử. Tự cập nhật 15 giây một lần, tự theo nền sáng / tối của máy.
 
-- **Tổng quan**: số NMG, booking, việc cần xử lý (câu hỏi chưa trả lời, cọc chờ xác nhận, chờ duyệt hạng, chờ chi thưởng), giỏ hàng, suất từng hạng, ai vừa nhắn.
+- **Tổng quan**: số NMG, booking, việc cần xử lý (câu hỏi chưa trả lời, cọc chờ xác nhận, chờ duyệt hạng), giỏ hàng, suất từng hạng, ai vừa nhắn.
 - **Giỏ hàng**: bấm “+ Dự án mới” để tạo dự án, sửa giá ngay trong bảng, dán nhiều căn từ Excel.
 - **Hội thoại**: chọn một người để xem toàn bộ tin theo ngày, phân loại màu: NMG hỏi trợ lý, trợ lý trả lời, **người hỗ trợ ↔ NMG** (NHẮN, trò chuyện trực tiếp VÀO, trả lời câu hỏi), thông báo hệ thống. Lọc "AI ↔ NMG" / "Người hỗ trợ ↔ NMG", xem 7 / 30 / 90 ngày (nhật ký giữ `CHATLOG_DAYS` ngày).
 - **NMG gia nhập đội**: ngày vào, đội, **qua người hỗ trợ nào**, cách vào (quét QR / link mời, gõ mã người hỗ trợ, gõ SĐT hoặc nhắn tên người hỗ trợ, admin chuyển đội), hạng, còn trong đội hay đã rời.
@@ -96,42 +98,42 @@ Zalo chỉ có chat 1-1 giữa NMG và bot, nên bot đứng giữa chuyển tin
 - `RA`: kết thúc, AI trả lời tiếp. Im lặng quá `RELAY_IDLE_MIN` phút (mặc định 30) thì tự kết thúc, hai bên đều được báo. Phiên được lưu trong `data/db.json`, nên khởi động lại máy chủ vẫn tiếp tục; phiên quá hạn trong lúc máy chủ tắt thì vừa chạy lại là báo kết thúc cho hai bên.
 - Trong phiên, muốn dùng lệnh thì thêm dấu `/`, ví dụ `/BKNMG`. Chỉ riêng `RA` không cần dấu `/`. NMG gõ "ra" là tin bình thường gửi người hỗ trợ.
 - Tên gõ có dấu hay không dấu đều được, SĐT có dấu cách cũng được. Trùng tên thì bot liệt kê kèm số để chọn. `VAO` / `NHAN` kèm tên chỉ chạy khi tìm thấy người trong đội, nên câu thường như "vào lúc nào thì hết hạn giữ chỗ?" vẫn chuyển cho AI.
-- Câu hỏi AI chuyển lên có sẵn gợi ý `VAO <số>` để trao đổi qua lại thay vì chỉ `TL` một câu.
+- Câu hỏi AI chuyển lên: người hỗ trợ trả lời ngay tại chỗ; cần trao đổi qua lại thì `VAO`.
 - Người hỗ trợ chỉ `NHAN` / `VAO` được NMG mình hỗ trợ. Admin được cả NMG lẫn người hỗ trợ. Mỗi người chỉ ở một phiên một lúc; NMG đang trả lời CÓ / KHÔNG cho đề xuất của AI thì phải chờ xác nhận xong.
 - Lời người hỗ trợ được ghi vào trí nhớ AI của NMG, nên sau `RA` AI biết người hỗ trợ đã dặn gì. Mọi tin đều có trong `LS`.
 
 ## Đăng ký và 3 hạng NMG (lộ trình NMG Villa Ny'ah)
 
-NMG gửi `ĐK <mã người hỗ trợ> <họ tên> <SĐT>` (hoặc quét QR) là **vào đội ngay**, chưa có hạng: hỏi trợ lý mọi thứ được, xem `GIỎ`, `CĂN` được, chưa giữ chỗ được. Luật theo bàn Tablen "Villa Ny'ah SSOT" (bản 19/12/2026), tên hạng giữ như cũ:
+NMG gửi `ĐK <mã người hỗ trợ> <họ tên> <SĐT>` (hoặc quét QR) là **vào đội ngay**, chưa có hạng: hỏi trợ lý mọi thứ được, xem `GIỎ`, `CĂN` được, chưa giữ chỗ được. Ba hạng tên là **M1, M2, M3** theo bàn Tablen "Villa Ny'ah SSOT"; tên cũ Connector / Partner / Elite đã bỏ (25/12/2026), ai còn hỏi bằng tên cũ thì trợ lý vẫn hiểu.
 
-| Hạng (Tablen) | Điều kiện | Phí NMG | Quyền riêng |
+| Hạng | Điều kiện bot đang đo | Phí NMG | Quyền riêng |
 |---|---|---|---|
-| Connector (M1, mục tiêu 200) | Đúng 5 câu quy trình, lên ngay | 2,5% | Thưởng 500k khi dự kick-off và đăng tin check-in |
-| Partner (M2, tối đa 65) | Bài cao cấp 10 câu + ảnh training + bài đăng được duyệt trong 7 ngày + 2 khách quan tâm trong 30 ngày, **người hỗ trợ duyệt** | 2,5% | 1 căn độc quyền, thêm 0,5% khi căn bán được |
-| Elite (M3, tối đa 24) | Bài chuyên sâu 10 câu + 4 bài viết được duyệt trong tháng + 2 lượt khách tham quan trong 30 ngày, **người hỗ trợ duyệt** | 3,5% mọi căn | Thêm 1 căn độc quyền Villa Sông, nhận data khách quảng cáo |
+| M1 (mục tiêu 200) | Đúng 5 câu cơ bản + ảnh training được duyệt + ảnh 1 tin đăng được duyệt, **đủ là tự lên** | 2,5% | Giữ chỗ cho khách |
+| M2 (tối đa 65) | Bài cao cấp 10 câu + bài đăng được duyệt trong 7 ngày + 2 khách quan tâm trong 30 ngày, **người hỗ trợ duyệt** | 2,5% | 1 căn độc quyền, thêm 0,5% khi căn bán được (tự bán: tổng 3%) |
+| M3 (tối đa 24) | Bài chuyên sâu 10 câu + 4 bài viết được duyệt trong tháng + 2 lượt khách tham quan trong 30 ngày, **người hỗ trợ duyệt** | 3,5% mọi căn (tự bán căn độc quyền vẫn 3,5%) | Thêm 1 căn độc quyền Villa Sông, nhận data khách quảng cáo |
 
 - **Duyệt lên hạng:** đủ điều kiện thì bot báo NMG và người hỗ trợ một lần. Người hỗ trợ gõ `LÊN HẠNG` để xem danh sách, `LÊN HẠNG <số>` để duyệt. Thiếu điều kiện hoặc hết suất thì bot không cho duyệt.
 - **Phí theo hạng** chỉ áp dụng cho dự án chọn "Theo hạng NMG" trong thẻ Giỏ hàng của trang admin; dự án chọn "Cố định" vẫn tính theo % của dự án. Mức phí chốt lúc giữ chỗ.
 - **Căn độc quyền:** người hỗ trợ hoặc admin `ĐỘC QUYỀN <mã căn> <số NMG>`, `THU HỒI <mã căn> <lý do>`. Căn Villa Sông nhận ra theo chữ "Villa Sông" trong loại căn, khu hoặc ghi chú. Mỗi kỳ 30 ngày cần 2 ảnh khách tham quan được duyệt, thiếu thì tự về rổ chung (căn đang có cọc thì giữ nguyên). Phí 0,5% là một dòng hoa hồng riêng, ghi khi chốt bán.
 - **Hỗ trợ chéo:** NMG khác giữ căn độc quyền thì bot báo người quản lý căn vào hỗ trợ (không gửi SĐT khách). Cọc xong, người bán gõ `HỖ TRỢ <mã booking> CÓ` hoặc `KHÔNG`; báo KHÔNG thì admin quyết bằng `TRẢ PHÍ` / `THU PHÍ <mã booking>`. Không trả lời thì phí vẫn được nhận.
-- **Data quảng cáo:** admin `DATA <số NMG> <tên khách> <SĐT>` (chỉ Elite). NMG gọi xong gõ `ĐÃ GỌI <mã>` trong 15 phút; lỡ 3 lần liên tiếp thì khoá, admin `MỞ KHOÁ <số NMG>`.
-- **Khách quan tâm:** NMG gõ `KH <tên> <SĐT>` hoặc nhắn câu thường. **Thưởng 500k:** duyệt ảnh "kick-off" là vào danh sách chờ chi; công ty chi tay rồi admin gõ `TRẢ THƯỞNG <số NMG>`, bot không chuyển tiền.
-- Trang admin có thẻ **Cơ chế NMG** để theo dõi: suất từng hạng, tiến độ từng người, căn độc quyền, data, thưởng.
-- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector, nguyên văn Tablen, không xáo; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
+- **Data quảng cáo:** admin `DATA <số NMG> <tên khách> <SĐT>` (chỉ M3). NMG gọi xong gõ `ĐÃ GỌI <mã>` trong 15 phút; lỡ 3 lần liên tiếp thì khoá, admin `MỞ KHOÁ <số NMG>`.
+- **Khách quan tâm:** NMG gõ `KH <tên> <SĐT>` hoặc nhắn câu thường.
+- Trang admin có thẻ **Cơ chế NMG** để theo dõi: suất từng hạng, tiến độ từng người, căn độc quyền, data.
+- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho M1, nguyên văn Tablen, không xáo; 10 câu khó cho M2; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (M3) vẫn dùng câu chép từ web app.
 - `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết là qua; người hỗ trợ thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
 - **Lệnh tắt 2 chữ cái cho NMG** (chữ cái đầu của lệnh nhiều chữ, hoa / thường đều được): `LB` làm bài · `LT` làm tiếp · `LL` làm lại · `NH` nâng hạng · `XA` / `XC` xưng anh / chị. Người hỗ trợ chỉ có một lệnh tắt: `TC <số NMG>` để từ chối NMG (mời rời đội); còn lại người hỗ trợ và admin gõ lệnh đầy đủ (DUYỆT ẢNH, TỪ CHỐI ẢNH, DUYỆT TẤT CẢ, ĐỒNG BỘ…) để tránh nhầm. Lệnh đầy đủ vẫn dùng được cho mọi người.
-- `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
-- **Ảnh**: NMG gửi ảnh vào khung chat. Ghi chữ kèm ảnh để chọn loại: "training", "bài viết", "khách tham quan <tên> <SĐT>", "kick-off". Không ghi gì thì Connector chưa có ảnh training được tính là training, còn lại là bài viết. Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho người hỗ trợ kèm mã (A1, A2…).
-- Người hỗ trợ: `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Đủ điều kiện thì người hỗ trợ được báo để duyệt lên hạng.
-- **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner (trả căn Villa Sông); người hỗ trợ duyệt muộn đủ bài tháng đó thì tự trả lại Elite.
-- `CHỜ` của người hỗ trợ: NMG chưa lên Connector và tiến độ làm bài. `TỪ CHỐI <số>`: ngừng hỗ trợ NMG. Admin `DUYỆT <số/tên>`: cho lên Connector không cần bài.
-- **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Chưa đủ 5 câu cơ bản thì đăng ký xong là Connector luôn.
-- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (theo Tablen 19/12/2026; Tablen đổi thì sửa file này cùng BENEFITS trong `src/core.js`).
+- `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên M2 thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
+- **Ảnh**: NMG gửi ảnh vào khung chat. Ghi chữ kèm ảnh để chọn loại: "training", "bài viết", "khách tham quan <tên> <SĐT>" (từ M1). Không ghi gì thì người chưa có hạng và chưa gửi ảnh training được tính là training, còn lại là bài viết. Bot lưu ảnh vào `data/proofs/`, chuyển ảnh cho người hỗ trợ kèm tên NMG và loại ảnh.
+- Người hỗ trợ nhắn câu thường ("duyệt ảnh của An", "duyệt hết ảnh"), hoặc gõ `ẢNH` xem ảnh chờ duyệt, `DUYỆT ẢNH <mã>`, `TỪ CHỐI ẢNH <mã> <lý do>` (bắt buộc lý do). Duyệt đủ thì NMG tự lên M1; với M2, M3 người hỗ trợ được báo để duyệt lên hạng.
+- **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): M3 nào tháng trước chưa đủ 4 bài được duyệt thì về M2 (trả căn Villa Sông); người hỗ trợ duyệt muộn đủ bài tháng đó thì tự trả lại M3.
+- `CHỜ` của người hỗ trợ: NMG chưa lên M1 và tiến độ làm bài. `TỪ CHỐI <số>`: ngừng hỗ trợ NMG. Admin `DUYỆT <số/tên>`: cho lên M1 không cần bài.
+- **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Bot chưa có đủ câu hỏi cơ bản thì đăng ký xong là M1 luôn.
+- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (theo Tablen, cập nhật 25/12/2026; Tablen đổi thì sửa file này cùng BENEFITS trong `src/core.js`).
 - Hạng và mức phí trên bot và trên web app **chưa đồng bộ** với nhau: web app vẫn theo luật cũ.
 
 ## Lệnh có dấu
 
-Gõ có dấu hay không dấu đều được (`giữ` = `GIU`, `từ chối 7` = `TUCHOI 7`). Tin bot gửi ghi lệnh có dấu (`GIỮ`, `CỌC`, `BÀI`, `NHẮN`, `VÀO`…). Tên người, mã căn và chữ do người gõ không bị đổi.
+Gõ có dấu hay không dấu đều được (`giữ` = `GIU`, `từ chối 7` = `TUCHOI 7`). Tên người, mã căn và chữ do người gõ không bị đổi.
 
 ## Link mời và mã QR của từng đội (giống web app)
 
@@ -210,7 +212,7 @@ Xác nhận xong, NMG và người hỗ trợ nhận thông báo. Admin nhận t
 - Căn đang có booking trên Zalo mà web app xoá đi thì vẫn giữ lại để booking không mất.
 - Muốn chắc chắn không trùng thì phải ghi booking Zalo sang web app (qua API của web app). Việc này chưa làm.
 
-Tin bot gửi và trang admin gọi người bán hàng là **NMG** (nhà môi giới), kể cả 5 câu hỏi Connector (trên Tablen còn ghi CTV: khi chép lại từ Tablen thì đổi thành NMG). Bot tự đổi chữ CTV thành NMG trong mọi tin gửi đi, trừ lời do người viết. Trong mã nguồn vai trò vẫn tên là `ctv`.
+Tin bot gửi và trang admin gọi người bán hàng là **NMG** (nhà môi giới), kể cả 5 câu hỏi cơ bản lên M1 (trên Tablen còn ghi CTV: khi chép lại từ Tablen thì đổi thành NMG). Bot tự đổi chữ CTV thành NMG trong mọi tin gửi đi, trừ lời do người viết. Trong mã nguồn vai trò vẫn tên là `ctv`.
 
 Danh thiếp Zalo: bot đọc tên và số trong danh thiếp như người dùng tự gõ (đăng ký, giữ chỗ, ghi khách). Zalo giấu số thì bot nhờ gõ số.
 
@@ -237,8 +239,9 @@ Nguồn chính của Villa Ny'ah là bàn Tablen "Villa Ny'ah SSOT". `node scrip
 - Xưng hô "anh" / "chị" theo giới tính trong hồ sơ Zalo; NMG tự đổi bằng `XƯNG ANH` / `XƯNG CHỊ`.
 - Người hỗ trợ gõ `QR` nhận ảnh mã QR mời NMG ngay trong Zalo.
 - Lời chào đăng ký không nói tên đội / người hỗ trợ với NMG (chỉ người hỗ trợ và trang admin thấy). Có SĐT rồi mới gửi câu "Chúc mừng … đã trở thành NMG chính thức của Villa Ny'ah".
-- Người mới quét mã mà chưa gửi câu đăng ký: bot không biết mã nào, nên chào rồi hỏi ai giới thiệu (hai tin riêng). Nhắn tên người hỗ trợ (hoặc mã người hỗ trợ) là vào đúng đội, bot xin SĐT như khi quét mã.
-- Người lạ (chưa đăng ký) nhắn liên tục chỉ nhận lời chào 1 lần và lời nhắc tên người hỗ trợ 1 lần / 6 giờ, tránh 2 bot trả lời nhau thành vòng lặp.
+- Người mới chưa gửi câu đăng ký: bot chào và hỏi một câu có muốn làm NMG không, đồng ý là đăng ký luôn, không hỏi ai giới thiệu; admin phân người hỗ trợ sau. Tự nhắn tên người hỗ trợ (hoặc mã) thì vào đúng đội.
+- Người lạ từ chối lần đầu thì bot nêu một lý do nên làm NMG và mời tìm hiểu thêm; từ chối lần nữa thì chào khéo rồi thôi. Có `BUYER_ZALO` thì người tìm mua được giới thiệu sang Zalo dành cho khách mua.
+- Người lạ (chưa đăng ký) nhắn liên tục chỉ nhận lời chào 1 lần / 6 giờ, tránh 2 bot trả lời nhau thành vòng lặp.
 
 Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` / `AI ơi`, hoặc khi được tag. Trong nhóm chỉ dùng được câu hỏi chung, `GIO`, `CAN`; các lệnh có dữ liệu riêng (SĐT khách, hoa hồng, danh sách đội) phải nhắn riêng.
 
@@ -250,7 +253,8 @@ Trong nhóm Zalo, AI chỉ trả lời khi tin nhắn bắt đầu bằng `@AI` 
 - `src/sim.js` + `public/`: kênh giả lập.
 - `src/zalo-personal.js`: kênh Zalo cá nhân. Sau này thêm `zalo-oa.js` cùng giao diện `sendUser()` là chuyển sang OA.
 - `src/quiz.js` + `scripts/import-quiz.js`: bài kiểm tra cơ bản, chép câu hỏi từ web app.
-- `src/levels.js`: điều kiện từng hạng, ảnh NMG gửi. `src/nmg.js`: phí theo hạng, căn độc quyền, khách quan tâm, data 15 phút, thưởng 500k.
+- `src/levels.js`: điều kiện từng hạng, ảnh NMG gửi. `src/nmg.js`: phí theo hạng, căn độc quyền, khách quan tâm, data 15 phút.
+- `src/profile.js`: lý lịch làm nghề của NMG, trợ lý hỏi dần sau khi đăng ký.
 - `src/invite.js`: link mời, mã QR, thống kê lượt quét (cổng công khai riêng).
 - `src/chatlog.js`: nhật ký trò chuyện cho `LS` / `LSNMG`.
 - `data/db.json`, `data/chatlog/`: dữ liệu (không đưa lên git).
