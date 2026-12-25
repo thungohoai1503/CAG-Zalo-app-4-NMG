@@ -15,7 +15,7 @@ const env = process.env;
 
 const store = new Store(path.join(root, env.DATA_DIR || "data", "db.json"));
 const aiMode = env.AI_MODE || (env.ANTHROPIC_API_KEY ? "claude" : "offline");
-const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: aiMode, model: env.CLAUDE_MODEL || "claude-opus-5-5" });
+const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: aiMode, model: env.CLAUDE_MODEL || "claude-sonnet-5-6" });
 
 const adapters = {};
 // nhật ký trò chuyện cho người hỗ trợ xem lại (LS, LSDOI), mỗi ngày một file, giữ CHATLOG_DAYS ngày

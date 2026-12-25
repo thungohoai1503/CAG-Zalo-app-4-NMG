@@ -193,7 +193,7 @@ export function sameFacts(raw, out, question = "") {
   return a.every((n) => b.has(n)) && [...b].every((n) => ok.has(n));
 }
 
-export function createAI({ knowledgeDir, mode, model = "claude-opus-5-5", logger = console }) {
+export function createAI({ knowledgeDir, mode, model = "claude-sonnet-5-6", logger = console }) {
   let kb = loadKnowledge(knowledgeDir);
   const reload = () => (kb = loadKnowledge(knowledgeDir));
   const useClaude = mode === "claude";
