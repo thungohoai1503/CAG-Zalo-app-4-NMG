@@ -1,6 +1,6 @@
 // Sao lưu dữ liệu mỗi ngày một bản vào data/sao-luu/<ngày>/, giữ `keep` bản gần nhất.
-// Chỉ chép dữ liệu chính (CTV, booking, giỏ hàng, lượt quét QR, câu hỏi kiểm tra).
-// Không chép phiên đăng nhập Zalo; ảnh CTV gửi nằm ở data/proofs, không nhân bản.
+// Chỉ chép dữ liệu chính (NMG, booking, giỏ hàng, lượt quét QR, câu hỏi kiểm tra).
+// Không chép phiên đăng nhập Zalo; ảnh NMG gửi nằm ở data/proofs, không nhân bản.
 import fs from "node:fs";
 import path from "node:path";
 import { dayOf } from "./chatlog.js";

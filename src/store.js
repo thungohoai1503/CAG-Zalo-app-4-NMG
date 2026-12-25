@@ -1,4 +1,4 @@
-// Kho dữ liệu đơn giản bằng file JSON (đủ cho prototype, vài trăm CTV).
+// Kho dữ liệu đơn giản bằng file JSON (đủ cho prototype, vài trăm NMG).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -9,7 +9,7 @@ const emptyDb = () => ({
   teams: [], // { id, code, name, leaderKey, createdAt }
   members: [], // { key, no, channel, userId, name, phone, role: 'admin'|'leader'|'ctv', teamId, status: 'pending'|'active'|'rejected', createdAt }
   questions: [], // { id, fromKey, teamId, toRole, text, summary, reason, status: 'open'|'answered', answer, answeredBy, createdAt, answeredAt, reminded }
-  faq: [], // { teamId, q, a, by, at }  — câu đội trưởng đã trả lời, AI dùng lại
+  faq: [], // { teamId, q, a, by, at }  — câu người hỗ trợ đã trả lời, AI dùng lại
   history: {}, // memberKey -> [{ role: 'user'|'assistant', content }]
   // giỏ hàng — cùng cơ cấu web app booking: dự án -> căn -> booking -> hoa hồng
   projects: [], // { id, name, commissionRate, holdHours, deposit }
@@ -21,7 +21,7 @@ const emptyDb = () => ({
   quizAttempts: [],
   // đồng bộ giỏ hàng từ web app: { at, projects, units } và các cảnh báo trùng đã gửi (khoá "BK3:held")
   webSync: null,
-  // ảnh CTV gửi để xét hạng: { id, memberKey, teamId, kind: 'training'|'post', file, note, status: 'pending'|'approved'|'rejected', reviewerKey, reviewNote, createdAt, reviewedAt }
+  // ảnh NMG gửi để xét hạng: { id, memberKey, teamId, kind: 'training'|'post', file, note, status: 'pending'|'approved'|'rejected', reviewerKey, reviewNote, createdAt, reviewedAt }
   proofs: [],
   // cơ chế NMG: khách quan tâm / data, căn độc quyền, thưởng 500k (dạng dữ liệu xem src/nmg.js)
   leads: [],
@@ -72,6 +72,11 @@ export class Store {
   }
   teamByCode(code) {
     return this.db.teams.find((t) => t.code.toUpperCase() === String(code).toUpperCase());
+  }
+  // tên hiển thị: "Người hỗ trợ Bạch Ngân" (không gọi là đội). Tên lưu trong team.name không dùng để hiện ra
+  teamTitle(team, lower = false) {
+    if (!team) return "";
+    return `${lower ? "người" : "Người"} hỗ trợ ${this.member(team.leaderKey)?.name || team.code}`;
   }
   teamOfLeader(key) {
     return this.db.teams.find((t) => t.leaderKey === key);

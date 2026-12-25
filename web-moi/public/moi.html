@@ -1,34 +1,52 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="format-detection" content="telephone=no">
 <title>Đăng ký NMG</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<div class="card" id="bad" hidden><h1>Link mời không đúng</h1><p class="muted">Liên hệ đội trưởng để lấy link mới.</p></div>
-<div class="card" id="card" hidden>
+<div class="card" id="bad" hidden><h1>Link mời không đúng</h1><p class="muted">Liên hệ người hỗ trợ để lấy link mới.</p></div>
+<form class="card" id="card" hidden>
   <h1>Đăng ký nhà môi giới (NMG)</h1>
-  <div class="team">Bạn sắp vào đội <b id="code"></b></div>
-  <ol>
-    <li>Bấm nút bên dưới: máy sẽ sao chép sẵn câu đăng ký và mở Zalo của trợ lý.</li>
-    <li>Dán vào ô chat, gõ thêm <b>họ tên</b> và <b>số điện thoại</b>, rồi gửi.</li>
-  </ol>
+  <div class="team">Mã người hỗ trợ: <b id="code"></b></div>
+  <p>Bấm nút xanh: máy sao chép câu dưới đây và mở ô chat Zalo với trợ lý.</p>
   <div class="msg" id="msg"></div>
-  <button class="primary" id="go">Sao chép &amp; mở Zalo</button>
-  <button class="ghost" id="copy">Chỉ sao chép</button>
+  <button class="primary" type="submit" id="go">Sao chép &amp; mở Zalo</button>
+  <button class="ghost" type="button" id="copy">Chỉ sao chép</button>
   <div class="ok" id="ok" role="status"></div>
-  <p class="muted">Ví dụ: <span id="vd"></span> Nguyễn Văn An 0901234567</p>
-</div></main>
+  <p id="lai" hidden>Zalo chưa mở? <a id="web">Bấm vào đây để mở lại</a>.</p>
+  <p>Sang Zalo: nhấn giữ ô chat, chọn <b>Dán</b>, rồi bấm <b>Gửi</b>. Trợ lý sẽ hỏi số điện thoại nếu cần.</p>
+</form></main>
 <script src="/config.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const code = decodeURIComponent(location.pathname.split("/")[2] || "").toUpperCase();
+// gọi thẳng app Zalo vào ô chat với trợ lý (đã thử trên điện thoại thật); máy tính thì mở zalo.me
+const web = "https://zalo.me/" + window.ZALO_BOT;
+const moZalo = () => {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return "zalo://zaloapp.com/qr/link/" + window.ZALO_BOT;
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "zalo://qr/link/" + window.ZALO_BOT;
+  return web;
+};
+$("web").href = web;
+let code = "";
+try { code = decodeURIComponent(location.pathname.split("/")[2] || "").toUpperCase(); } catch {}
 if (!/^D\d+-\d{3}$/.test(code)) $("bad").hidden = false;
 else {
-  // mã lượt QR12345: bot dựa vào đó để biết CTV đến từ link mời / QR
-  const msg = "DK " + code + " QR" + (10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
-  $("code").textContent = code; $("msg").textContent = msg; $("vd").textContent = msg; $("card").hidden = false;
+  // mã lượt QR12345: bot dựa vào đó để biết NMG đến từ link mời / QR
+  const text = "DK " + code + " QR" + (10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
+  $("code").textContent = code; $("msg").textContent = text; $("card").hidden = false;
+  let loi = false;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(msg + " "); }
-    catch { const t = document.createElement("textarea"); t.value = msg + " "; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); }
-    $("ok").textContent = "Đã sao chép. Dán vào ô chat Zalo rồi gõ thêm họ tên, SĐT.";
+    let done = true;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { done = document.execCommand("copy"); } catch { done = false; } t.remove(); }
+    $("ok").textContent = done ? "Đã sao chép. Sang Zalo dán vào ô chat rồi gửi." : "Máy không cho sao chép tự động. Nhấn giữ câu ở trên để sao chép, rồi bấm nút xanh lần nữa để mở Zalo.";
+    return done;
   };
-  $("copy").onclick = copy;
-  $("go").onclick = async () => { await copy(); location.href = "https://zalo.me/" + window.ZALO_BOT; };
+  $("copy").onclick = () => { copy(); };
+  $("card").onsubmit = async (e) => {
+    e.preventDefault();
+    if (loi || (await copy())) {
+      location.href = moZalo();
+      setTimeout(() => { $("lai").hidden = false; }, 1500); // máy chưa cài Zalo thì lệnh trên không làm gì
+    }
+    else loi = true; // bấm lần nữa vẫn mở Zalo
+  };
 }
 </script></body></html>

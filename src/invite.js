@@ -3,8 +3,8 @@ import zlib from "node:zlib";
 //
 // QR của tài khoản Zalo cá nhân không mang được mã đội, nên QR của đội mở trang /moi/<mã> trên máy chủ:
 //  - ghi 1 lượt mở (theo đội, theo máy) như bảng ref_visits của web app
-//  - hiện "Bạn sắp vào Đội X – đội trưởng Y", sao chép sẵn câu "DK <mã> QR12345" rồi mở chat Zalo với trợ lý
-//  - mã lượt "QR12345" trong câu đăng ký cho biết CTV nào đến từ lượt quét nào (web app lưu ref_device)
+//  - hiện "Bạn sắp vào Đội X – người hỗ trợ Y", sao chép sẵn câu "DK <mã> QR12345" rồi mở chat Zalo với trợ lý
+//  - mã lượt "QR12345" trong câu đăng ký cho biết NMG nào đến từ lượt quét nào (web app lưu ref_device)
 //
 // Trang chạy trên CỔNG RIÊNG (PUBLIC_PORT), chỉ có trang mời và ảnh QR. Không mở cổng giả lập (3300) ra Internet:
 // cổng đó có /api/send (giả danh bất kỳ ai) và /api/state (toàn bộ dữ liệu).
@@ -23,7 +23,7 @@ export function createInvites({ file, store, external = false, now = () => Date.
   // external: trang mời là trang tĩnh ở ngoài (web-moi/, Vercel). Trang tự sinh mã lượt, máy này không thấy lượt mở
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
-  // theo mã đội, hoặc SĐT đội trưởng (giống findTeamByRef của web app)
+  // theo mã đội, hoặc SĐT người hỗ trợ (giống findTeamByRef của web app)
   function findTeam(ref) {
     const r = String(ref || "").trim();
     if (!r) return null;
@@ -62,7 +62,7 @@ export function createInvites({ file, store, external = false, now = () => Date.
     return id;
   }
 
-  // CTV gửi "DK ... QR12345": gắn lượt quét đó với người đăng ký
+  // NMG gửi "DK ... QR12345": gắn lượt quét đó với người đăng ký
   function claim(visitId, memberKey, teamId) {
     const id = String(visitId || "").toUpperCase();
     const v = read().filter((e) => e.type === "visit" && e.id === id && e.teamId === teamId).at(-1);
@@ -162,9 +162,9 @@ export function startInviteServer({ invites, store, port, publicUrl = "", botPho
   const zaloLink = botPhone ? `https://zalo.me/${digits(botPhone)}` : "";
   const leaderName = (team) => store.member(team.leaderKey)?.name || "";
   const notFound = (res) =>
-    res.status(404).send(page("Không tìm thấy", `<div class="card"><h1>Không tìm thấy đội</h1><p class="muted">Link mời không đúng hoặc đội đã đổi mã. Liên hệ đội trưởng để lấy link mới.</p></div>`));
+    res.status(404).send(page("Không tìm thấy", `<div class="card"><h1>Link mời không đúng</h1><p class="muted">Mã không đúng hoặc đã đổi. Liên hệ người hỗ trợ để lấy link mới.</p></div>`));
 
-  // trang CTV mở khi quét QR / bấm link mời
+  // trang NMG mở khi quét QR / bấm link mời
   app.get("/moi/:code", (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return notFound(res);
@@ -179,10 +179,10 @@ export function startInviteServer({ invites, store, port, publicUrl = "", botPho
     res.set("Cache-Control", "no-store");
     res.send(
       page(
-        `Đăng ký NMG – ${team.name}`,
+        "Đăng ký NMG",
         `<div class="card">
   <h1>Đăng ký nhà môi giới (NMG)</h1>
-  <div class="team">Bạn sắp vào <b>${esc(team.name)}</b>${leader ? `<br>Đội trưởng <b>${esc(leader)}</b>` : ""}</div>
+  <div class="team">${leader ? `Người hỗ trợ <b>${esc(leader)}</b>` : `Mã người hỗ trợ <b>${esc(team.code)}</b>`}</div>
   <ol>
     <li>Bấm nút bên dưới: máy sẽ sao chép sẵn câu đăng ký${zaloLink ? " và mở Zalo của trợ lý" : ""}.</li>
     <li>Dán vào ô chat, gõ thêm <b>họ tên</b> và <b>số điện thoại</b>, rồi gửi.</li>
@@ -206,7 +206,7 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
     );
   });
 
-  // ảnh QR (GIF) của link mời, để đội trưởng lưu và gửi qua Zalo / in ra
+  // ảnh QR (GIF) của link mời, để người hỗ trợ lưu và gửi qua Zalo / in ra
   app.get("/moi/:code/qr.png", (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return res.status(404).end();
@@ -218,17 +218,17 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
     res.type("gif").set("Cache-Control", "public, max-age=3600").send(qrGif(`${base(req)}/moi/${team.code}`));
   });
 
-  // trang QR lớn cho đội trưởng đưa CTV quét / in ra (không tính lượt)
+  // trang QR lớn cho người hỗ trợ đưa NMG quét / in ra (không tính lượt)
   app.get("/qr/:code", (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return notFound(res);
     const leader = leaderName(team);
     res.send(
       page(
-        `QR mời – ${team.name}`,
+        `QR mời – ${store.teamTitle(team)}`,
         `<div class="card" style="text-align:center">
-  <h1>${esc(team.name)}</h1>${leader ? `<p class="muted">Đội trưởng ${esc(leader)}</p>` : ""}
-  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký NMG ${esc(team.name)}">
+  <h1>${esc(store.teamTitle(team))}</h1>
+  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký NMG – ${esc(store.teamTitle(team))}">
   <p>Quét mã bằng Zalo hoặc camera để đăng ký NMG</p>
   <p class="muted">Hoặc nhắn trợ lý: DK ${esc(team.code)} &lt;họ tên&gt; &lt;SĐT&gt;</p>
 </div>`
@@ -237,5 +237,5 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
   });
 
   app.use((_req, res) => res.status(404).send("Not found"));
-  return app.listen(port, () => logger.log(`[moi] Trang mời CTV (cổng công khai): http://localhost:${port}/qr/<mã đội>`));
+  return app.listen(port, () => logger.log(`[moi] Trang mời NMG (cổng công khai): http://localhost:${port}/qr/<mã người hỗ trợ>`));
 }

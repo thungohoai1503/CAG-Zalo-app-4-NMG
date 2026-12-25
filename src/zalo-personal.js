@@ -143,7 +143,7 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
     pump();
   };
 
-  // tải ảnh CTV gửi (link ảnh trên máy chủ Zalo), tối đa 10 MB
+  // tải ảnh NMG gửi (link ảnh trên máy chủ Zalo), tối đa 10 MB
   async function downloadImage(url) {
     if (!/^https:\/\//i.test(url || "")) return null;
     const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -277,8 +277,10 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
   const profileCache = new Map();
   async function profile(userId) {
     const id = String(userId);
-    if (profileCache.has(id)) return profileCache.get(id);
-    let out = { gender: null, phone: "", name: "" };
+    const old = profileCache.get(id);
+    // người giấu số có thể mở số / kết bạn sau đó: chỉ nhớ "không có số" 5 phút
+    if (old && (old.phone || Date.now() - old.at < 5 * 60_000)) return old;
+    let out = { gender: null, phone: "", name: "", at: Date.now() };
     try {
       const r = await api.getUserInfo(id);
       const profiles = { ...(r?.unchanged_profiles || {}), ...(r?.changed_profiles || {}) };
@@ -286,7 +288,7 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
       if (p && (p.gender === 0 || p.gender === 1)) out.gender = p.gender === 1 ? "female" : "male";
       out.phone = localPhone(p?.phoneNumber);
       out.name = String(p?.displayName || p?.zaloName || "").trim();
-      console.log(`[zalo] hồ sơ ${id}: ${out.phone ? "có số điện thoại" : "Zalo không cho xem số"}`);
+      console.log(`[zalo] hồ sơ ${id}: ${out.phone ? "có số điện thoại" : `Zalo không cho xem số (${p?.isFr ? "đã" : "chưa"} kết bạn)`}`);
     } catch (e) {
       console.warn("[zalo] không đọc được hồ sơ:", e.message);
       return null; // lỗi tạm thời (vd đang mất kết nối): không nhớ kết quả để lần sau thử lại
@@ -296,18 +298,37 @@ export async function startZaloPersonal({ core, root, env, timers = { setTimeout
   }
   const gender = async (userId) => (await profile(userId))?.gender ?? null;
   const phone = async (userId) => (await profile(userId))?.phone || "";
+  // tra tài khoản Zalo theo số điện thoại (trang admin tạo người hỗ trợ). Không có / người đó tắt tìm bằng số: null
+  async function findByPhone(number) {
+    const p = localPhone(number);
+    if (!p) return null;
+    const u = await api.findUser("84" + p.slice(1));
+    if (!u?.uid) return null;
+    return {
+      userId: String(u.uid),
+      name: String(u.display_name || u.zalo_name || "").trim(),
+      gender: u.gender === 1 ? "female" : u.gender === 0 ? "male" : null,
+    };
+  }
 
   return {
     name: "zalo",
     rich: true, // hiểu dấu đánh kiểu chữ [[b]]…[[/]] (src/rich.js)
     gender,
     phone,
+    findByPhone,
     async sendUser(userId, text) {
       enqueue(userId, ThreadType.User, text);
     },
     // ảnh { data: Buffer, filename: "x.png", width, height } kèm chú thích
     async sendImage(userId, image, caption = "") {
       enqueue(userId, ThreadType.User, caption, image);
+    },
+    // gửi ngay, không qua hàng đợi, để biết Zalo có nhận tin không (lời chào người hỗ trợ từ trang admin)
+    async sendImageNow(userId, image, caption = "") {
+      if (!online) throw new Error("Zalo đang mất kết nối");
+      const attachments = [{ data: image.data, filename: image.filename, metadata: { totalSize: image.data.length, width: image.width, height: image.height } }];
+      await api.sendMessage({ msg: caption, attachments }, String(userId), ThreadType.User);
     },
   };
 }

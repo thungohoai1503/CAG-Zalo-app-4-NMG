@@ -1,5 +1,5 @@
-// TRANG ADMIN (web): xem toàn bộ đội, CTV gia nhập qua đội trưởng nào, và hội thoại
-// AI ↔ CTV, đội trưởng ↔ CTV. Chủ yếu để theo dõi; chỉ sửa được: dọn dữ liệu thử và nhập giỏ hàng.
+// TRANG ADMIN (web): xem toàn bộ đội, NMG gia nhập qua người hỗ trợ nào, và hội thoại
+// AI ↔ NMG, người hỗ trợ ↔ NMG. Chủ yếu để theo dõi; chỉ sửa được: dọn dữ liệu thử và nhập giỏ hàng.
 //
 // Bảo vệ: đặt ADMIN_WEB_PASSWORD thì mọi truy cập phải nhập mật khẩu (tên đăng nhập: admin).
 // Chưa đặt thì chỉ mở được trên chính máy chạy bot; truy cập đi qua Cloudflare / mạng khác bị chặn.
@@ -15,9 +15,9 @@ import { LEVEL_LIMIT, LEVEL_NAME } from "./levels.js";
 import { EXCLUSIVE_VISITS, MAX_MISSED } from "./nmg.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ROLE = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
+const ROLE = { admin: "Admin", leader: "Người hỗ trợ", ctv: "NMG" };
 const LEVEL = { connector: "Connector", partner: "Partner", elite: "Elite" };
-const VIA = { qr: "Quét QR / link mời", code: "Gõ mã đội", leader_phone: "Gõ SĐT đội trưởng", admin_move: "Admin chuyển đội", unknown: "Không rõ (dữ liệu mẫu / trước khi có ghi nhận)" };
+const VIA = { qr: "Quét QR / link mời", code: "Gõ mã người hỗ trợ", leader_phone: "Gõ SĐT người hỗ trợ", leader_name: "Nhắn tên người hỗ trợ", admin_move: "Admin đổi người hỗ trợ", unknown: "Không rõ (dữ liệu mẫu / trước khi có ghi nhận)" };
 
 const isLoopback = (ip) => /^(::1|127\.\d+\.\d+\.\d+|::ffff:127\.\d+\.\d+\.\d+)$/.test(String(ip || ""));
 const same = (a, b) => {
@@ -69,7 +69,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
 
   app.get("/admin", guard, (_req, res) => res.type("html").set("Cache-Control", "no-store").send(fs.readFileSync(path.join(here, "admin.html"), "utf8")));
 
-  // tổng quan: đội, đội trưởng, CTV (hạng, nguồn gia nhập, hoạt động gần nhất)
+  // tổng quan: đội, người hỗ trợ, NMG (hạng, nguồn gia nhập, hoạt động gần nhất)
   app.get("/api/admin/overview", guard, (_req, res) => {
     const since = dayOf(Date.now() - 30 * 86400000);
     const logs = chatlog ? chatlog.range(null, since) : [];
@@ -103,14 +103,14 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
             joinedLeader: (j.leaderKey && member(j.leaderKey)?.name) || leader?.name || "",
             lastAt: last.get(m.key) || null,
             msgs30: count.get(m.key) || 0,
-            history: (m.teamHistory || []).map((h) => ({ team: store.team(h.teamId)?.name || h.teamId, leader: member(h.leaderKey)?.name || "", at: h.at, via: VIA[h.via] || h.via })),
+            history: (m.teamHistory || []).map((h) => ({ team: store.teamTitle(store.team(h.teamId)) || h.teamId, leader: member(h.leaderKey)?.name || "", at: h.at, via: VIA[h.via] || h.via })),
           };
         })
         .sort((a, b) => String(b.joinedAt).localeCompare(String(a.joinedAt)));
       return {
         id: t.id,
         code: t.code,
-        name: t.name,
+        name: store.teamTitle(t),
         createdAt: t.createdAt,
         leader: leader ? { ...brief(leader), lastAt: last.get(leader.key) || null, msgs30: count.get(leader.key) || 0 } : null,
         ctvs,
@@ -135,7 +135,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     });
   });
 
-  // hội thoại của một người (CTV hoặc đội trưởng), có phân loại tin
+  // hội thoại của một người (NMG hoặc người hỗ trợ), có phân loại tin
   app.get("/api/admin/chat", guard, (req, res) => {
     const m = member(String(req.query.key || ""));
     if (!m) return res.status(404).json({ error: "Không có người này" });
@@ -143,7 +143,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     const list = chatlog ? chatlog.range([m.key], dayOf(Date.now() - (days - 1) * 86400000)) : [];
     const team = store.team(m.teamId);
     res.json({
-      person: { ...brief(m), status: m.status, level: m.level ? LEVEL[m.level] : null, team: team ? { name: team.name, code: team.code } : null, leader: brief(member(team?.leaderKey)) },
+      person: { ...brief(m), status: m.status, level: m.level ? LEVEL[m.level] : null, team: team ? { name: store.teamTitle(team), code: team.code } : null, leader: brief(member(team?.leaderKey)) },
       days,
       messages: list.map((e) => ({ t: e.t, dir: e.d, type: classify(e, m.role), group: !!e.g, text: maskSecrets(e.x) })),
     });
@@ -166,7 +166,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
         status: b.status,
         statusLabel: BK_LABEL[b.status] || b.status,
         ctv: ctv ? { key: ctv.key, name: ctv.name, no: ctv.no, phone: ctv.phone || "" } : null,
-        team: team?.name || "",
+        team: store.teamTitle(team),
         leader: member(team?.leaderKey)?.name || "",
         customer: b.customerName,
         customerPhone: b.customerPhone,
@@ -201,7 +201,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
   app.get("/api/admin/nmg", guard, (_req, res) => {
     if (!core?.nmg) return res.json({ enabled: false });
     const { levels, nmg } = core;
-    const person = (key) => { const m = member(key); return m ? { ...brief(m), level: m.level ? LEVEL[m.level] : null, team: store.team(m.teamId)?.name || "" } : null; };
+    const person = (key) => { const m = member(key); return m ? { ...brief(m), level: m.level ? LEVEL[m.level] : null, team: store.teamTitle(store.team(m.teamId)) } : null; };
     const ctvs = db().members.filter((m) => m.role === "ctv" && m.status === "active");
     res.json({
       enabled: true,
@@ -216,7 +216,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     });
   });
 
-  // ---------- mã QR của các đội + phễu tuyển CTV ----------
+  // ---------- mã QR của các đội + phễu tuyển NMG ----------
   const base = () => String(publicUrl || "").replace(/\/+$/, "");
   app.get("/api/admin/qr", guard, (req, res) => {
     if (!invites) return res.json({ enabled: false, teams: [] });
@@ -230,7 +230,7 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
       teams: db().teams.map((t) => ({
         id: t.id,
         code: t.code,
-        name: t.name,
+        name: store.teamTitle(t),
         leader: member(t.leaderKey)?.name || "",
         links: b ? { page: `${b}/moi/${t.code}`, print: `${b}/qr/${t.code}` } : null,
         funnel: qrFunnel({ store, invites, team: t, since }),
@@ -261,7 +261,6 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     res.status(r.ok ? 200 : 400).json(r);
   });
 
-  // ---------- giỏ hàng: xem và nhập dự án / căn ----------
   const readJson = (req, res, next) => {
     if (req.body && typeof req.body === "object") return next(); // đã có express.json ở ngoài
     let raw = "";
@@ -269,6 +268,27 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
     req.on("data", (c) => { raw += c; if (raw.length > 1e6) req.destroy(); });
     req.on("end", () => { try { req.body = raw ? JSON.parse(raw) : {}; next(); } catch { res.status(400).json({ error: "Dữ liệu không đọc được" }); } });
   };
+  // tra số Zalo rồi tạo người hỗ trợ. Số điện thoại nằm trong thân POST, không nằm trên địa chỉ và không ghi log
+  app.post("/api/admin/find-zalo", guard, write, readJson, async (req, res) => {
+    if (!core) return res.status(501).json({ error: "Chưa bật" });
+    const r = await core.findZalo(req.body.phone);
+    res.status(r.ok ? 200 : 400).json(r);
+  });
+  app.post("/api/admin/create-leader", guard, write, readJson, async (req, res) => {
+    if (!core) return res.status(501).json({ error: "Chưa bật" });
+    const r = await core.createLeader(req.body || {});
+    logger.log?.(`[admin] tạo người hỗ trợ: ${r.ok ? `#${r.no} ${r.name} (${r.team.code})` : r.error}`);
+    res.status(r.ok ? 200 : 400).json(r);
+  });
+
+  app.post("/api/admin/welcome-leader", guard, write, async (req, res) => {
+    if (!core) return res.status(501).json({ error: "Chưa bật" });
+    const r = await core.welcomeLeader(bodyKey(req));
+    logger.log?.(`[admin] lời chào người hỗ trợ: ${r.ok ? r.name : r.error}`);
+    res.status(r.ok ? 200 : 400).json(r);
+  });
+
+  // ---------- giỏ hàng: xem và nhập dự án / căn ----------
   const cat = () => core?.catalogAdmin;
   const catalogJson = () => ({
     owned: cat().owned(),
@@ -318,13 +338,13 @@ export function mountAdmin(app, { store, chatlog, invites, core = null, publicUr
   app.post("/api/admin/catalog/import", guard, write, catGuard, ownedOnly, readJson,
     run((d) => cat().importUnits(String(d.projectId || ""), String(d.text || "")), (d, r) => `dán căn vào ${d.projectId}: thêm ${r.added}, cập nhật ${r.updated}, lỗi ${r.errors.length}`));
 
-  // các câu AI chuyển lên đội trưởng / admin và câu trả lời
+  // các câu AI chuyển lên người hỗ trợ / admin và câu trả lời
   app.get("/api/admin/questions", guard, (_req, res) => {
     res.json(
       db()
         .questions.slice(-200)
         .reverse()
-        .map((q) => ({ id: q.id, from: brief(member(q.fromKey)), team: store.team(q.teamId)?.name || "", to: q.toRole === "leader" ? "Đội trưởng" : "Admin", text: q.text, reason: q.reason, status: q.status, answer: q.answer || "", answeredBy: member(q.answeredBy)?.name || "", createdAt: q.createdAt, answeredAt: q.answeredAt }))
+        .map((q) => ({ id: q.id, from: brief(member(q.fromKey)), team: store.teamTitle(store.team(q.teamId)), to: q.toRole === "leader" ? "Người hỗ trợ" : "Admin", text: q.text, reason: q.reason, status: q.status, answer: q.answer || "", answeredBy: member(q.answeredBy)?.name || "", createdAt: q.createdAt, answeredAt: q.answeredAt }))
     );
   });
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Giả lập Zalo CTV</title>
+<title>Giả lập Zalo NMG</title>
 <style>
   :root {
     --bg: #eef1f5; --panel: #fff; --line: #dde2ea; --text: #1d2430; --muted: #6b7686;
@@ -62,7 +62,7 @@
 </head>
 <body>
 <header>
-  <h1>Giả lập Zalo: AI → Đội trưởng → CTV</h1>
+  <h1>Giả lập Zalo: AI → Người hỗ trợ → NMG</h1>
   <span id="mode" class="pill">…</span>
   <span class="sp"></span>
   <button id="add">Thêm người chưa đăng ký</button>
@@ -70,7 +70,7 @@
 </header>
 <main>
   <aside>
-    <h2>Cơ cấu đội</h2>
+    <h2>Người hỗ trợ và NMG</h2>
     <div id="tree" class="tree"></div>
     <h2>Giỏ hàng</h2>
     <div id="units"></div>
@@ -84,20 +84,20 @@
     <div id="qs"></div>
     <h2>Gợi ý thử</h2>
     <div class="hint">
-      Bấm tên một người ở "Cơ cấu đội" để mở khung chat của họ.<br>
-      CTV: GIO B · CAN B04 · GIU B04 Nguyễn Văn Khách 0909123456 · COC BK8 · BK · HH<br>
-      CTV hỏi tự do: "còn căn nào block C hướng Nam dưới 4,8 tỷ không"<br>
-      CTV đặt chỗ bằng lời: "giữ căn B06 cho khách Trần Quốc Bảo 0938555777" (giữ ngay) · "huỷ BK8 giúp em" → trả lời CÓ<br>
-      CTV: "khách xin chiết khấu thêm 2% được không" → đội trưởng nhận, trả lời TL Q1 …<br>
-      Đội trưởng: DS, CHO, DUYET 9, BKDOI, TB …<br>
-      Admin: BKALL, XNCOC BK4, BAN BK3, TRAHH BK5, DSDOI<br>
+      Bấm tên một người ở "Người hỗ trợ và NMG" để mở khung chat của họ.<br>
+      NMG: GIO B · CAN B04 · GIU B04 Nguyễn Văn Khách 0909123456 · COC BK8 · BK · HH<br>
+      NMG hỏi tự do: "còn căn nào block C hướng Nam dưới 4,8 tỷ không"<br>
+      NMG đặt chỗ bằng lời: "giữ căn B06 cho khách Trần Quốc Bảo 0938555777" (giữ ngay) · "huỷ BK8 giúp em" → trả lời CÓ<br>
+      NMG: "khách xin chiết khấu thêm 2% được không" → người hỗ trợ nhận, trả lời TL Q1 …<br>
+      Người hỗ trợ: DS, CHO, DUYET 9, BKNMG, TB …<br>
+      Admin: BKALL, XNCOC BK4, BAN BK3, TRAHH BK5, DSHT<br>
       Người mới: DK D2-222 Nguyễn Văn A 0909123456
     </div>
   </aside>
   <section id="chats" class="chats"></section>
 </main>
 <script>
-// mở sẵn: admin, 2 đội trưởng, CTV 1 (đội 1), CTV 2 và 3 (đội 2); người khác bấm tên để mở
+// mở sẵn: admin, 2 người hỗ trợ, NMG 1 (đội 1), NMG 2 và 3 (đội 2); người khác bấm tên để mở
 const DEFAULT_OPEN = ["admin", "dt1", "dt2", "ctv1", "ctv2", "ctv3"];
 const BKS = { holding: "đang giữ", deposited: "đã cọc", sold: "đã bán", cancelled: "đã huỷ", expired: "hết hạn" };
 const UST = { available: "còn trống", held: "đang giữ", deposited: "đã cọc", sold: "đã bán", locked: "khoá" };
@@ -105,7 +105,7 @@ const LS_KEY = "sim-open-panes";
 function loadOpen() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || DEFAULT_OPEN; } catch { return DEFAULT_OPEN; } }
 function saveOpen() { try { localStorage.setItem(LS_KEY, JSON.stringify(Object.keys(panes))); } catch {} }
 const msgHistory = {}; // userId -> tin đã nhận, để mở lại khung không mất tin
-const ROLE = { admin: "Admin", leader: "Đội trưởng", ctv: "CTV" };
+const ROLE = { admin: "Admin", leader: "Người hỗ trợ", ctv: "NMG" };
 let since = 0, state = null, shown = new Set();
 const panes = {};
 
@@ -234,7 +234,7 @@ function renderState(s) {
   let treeHtml = s.teams.map(t => `
     <div class="team"><div class="tname">${esc(t.name)} <span class="code">${esc(t.code)}</span>${s.inviteBase ? ` <a href="${esc(s.inviteBase)}/qr/${encodeURIComponent(t.code)}" target="_blank" rel="noopener">QR mời</a>` : ""}</div>
     <div>ĐT: ${who(t.leader)}</div>
-    <ul>${t.members.map(m => `<li>${who(m)} #${m.no}${m.status !== "active" ? ` <i>(${m.status === "pending" ? "chờ duyệt" : "từ chối"})</i>` : ""}</li>`).join("") || "<li><i>chưa có CTV</i></li>"}</ul></div>`).join("") || "<i>Chưa có đội</i>";
+    <ul>${t.members.map(m => `<li>${who(m)} #${m.no}${m.status !== "active" ? ` <i>(${m.status === "pending" ? "chờ duyệt" : "từ chối"})</i>` : ""}</li>`).join("") || "<li><i>chưa có NMG</i></li>"}</ul></div>`).join("") || "<i>Chưa có người hỗ trợ</i>";
   const admins = s.members.filter(m => m.role === "admin");
   if (admins.length) treeHtml = '<div class="team"><div class="tname">Admin</div>' + admins.map(who).join(", ") + "</div>" + treeHtml;
   setHtml("tree", treeHtml);
@@ -249,7 +249,7 @@ function renderState(s) {
     `<div class="q"><b>${t.id}</b> +${t.amount < 1e6 ? t.amount.toLocaleString("vi-VN") + "đ" : (t.amount / 1e6).toLocaleString("vi-VN") + " triệu"} · ${esc(t.bookingId || "?")} · ${TX[t.status] || t.status}</div>`).join("") || "<i>Chưa có tin</i>");
   const byKey = Object.fromEntries(s.members.map(m => [m.key, m]));
   setHtml("qs", s.questions.map(q => `
-    <div class="q"><b>${q.id}</b> <span class="st-${q.status}">${q.status === "open" ? "chờ" : "đã trả lời"}</span> · ${esc(byKey[q.fromKey]?.name)} → ${q.toRole === "leader" ? "đội trưởng" : "admin"}<br>${esc(q.summary)}</div>`).join("") || "<i>Chưa có</i>");
+    <div class="q"><b>${q.id}</b> <span class="st-${q.status}">${q.status === "open" ? "chờ" : "đã trả lời"}</span> · ${esc(byKey[q.fromKey]?.name)} → ${q.toRole === "leader" ? "người hỗ trợ" : "admin"}<br>${esc(q.summary)}</div>`).join("") || "<i>Chưa có</i>");
   for (const { el, p } of Object.values(panes)) {
     const m = byKey["sim:" + p.userId];
     const team = m && s.teams.find(t => t.id === m.teamId);
@@ -268,7 +268,7 @@ async function poll() {
   finally { polling = false; }
 }
 
-const TX = { matched: "đã tự xác nhận", waiting: "chờ CTV báo cọc", short: "thiếu tiền", unmatched: "không rõ booking", late: "booking không còn giữ", duplicate: "tin lặp" };
+const TX = { matched: "đã tự xác nhận", waiting: "chờ NMG báo cọc", short: "thiếu tiền", unmatched: "không rõ booking", late: "booking không còn giữ", duplicate: "tin lặp" };
 document.getElementById("banktext").value = "TK 1903xxxx So tien GD:+100,000,000 So du:350,000,000 ND: BK2 Le Thi Hanh chuyen coc";
 document.getElementById("banksend").onclick = async () => {
   const text = document.getElementById("banktext").value.trim();
@@ -277,7 +277,7 @@ document.getElementById("banksend").onclick = async () => {
   if (!r.ok) alert(r.reason || r.error || "Không xử lý được");
 };
 document.getElementById("seed").onclick = async () => {
-  if (!confirm("Xoá dữ liệu giả lập và dựng lại dữ liệu thử (4 đội, 13 CTV, 36 căn)?")) return;
+  if (!confirm("Xoá dữ liệu giả lập và dựng lại dữ liệu thử (4 người hỗ trợ, 13 NMG, 36 căn)?")) return;
   await fetch("/api/seed", { method: "POST" });
   try { localStorage.removeItem(LS_KEY); } catch {}
   location.reload();

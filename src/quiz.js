@@ -1,7 +1,7 @@
 // Bài kiểm tra qua chat (cơ bản / cao cấp / chuyên sâu):
 //  - bốc ngẫu nhiên các câu đang bật (cơ bản 5 câu, cao cấp và chuyên sâu 10 câu), đáp án xáo thứ tự theo từng lượt (không đoán theo vị trí A/B/C/D)
 //  - chấm từng câu ngay: đúng thì qua câu tiếp, sai thì báo không chính xác và hỏi lại câu đó (không lộ đáp án đúng)
-//  - trả lời đúng đủ mọi câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để đội trưởng xem.
+//  - trả lời đúng đủ mọi câu là qua (khác web app: web app chấm cả bài, cần 9/10). Số lần chọn sai ghi lại để người hỗ trợ xem.
 //
 // Ngân hàng câu hỏi: data/quiz.json, chép từ CSDL web app bằng `npm run import-quiz` (chỉ đọc web app).
 // Câu có fixed: true thì giữ đúng thứ tự câu và đáp án như trong ngân hàng, không xáo.
@@ -42,7 +42,7 @@ export function createQuiz({ file, store, sizes = QUIZ_SIZES, now = () => Date.n
   const attempts = () => (store.db.quizAttempts ||= []);
 
   const size = (tier = "basic") => sizes[tier] || 10;
-  // chưa đủ câu thì tắt bài kiểm tra, quay về đội trưởng duyệt như cũ
+  // chưa đủ câu thì tắt bài kiểm tra, quay về người hỗ trợ duyệt như cũ
   const enabled = (tier = "basic") => activeIds(tier).length >= size(tier);
   // lượt làm dở theo bộ câu cũ (khác số câu, hoặc có câu đã gỡ khỏi ngân hàng): bỏ, làm lượt mới
   const stale = (a) => a.ids.length !== size(a.tier) || !a.ids.every((id) => byId(id));
@@ -68,7 +68,7 @@ export function createQuiz({ file, store, sizes = QUIZ_SIZES, now = () => Date.n
       tier,
       ids,
       orders: Object.fromEntries(ids.map((id) => [id, byId(id).fixed ? [0, 1, 2, 3] : shuffle([0, 1, 2, 3])])),
-      answers: [], // vị trí đáp án CTV chọn (theo thứ tự hiển thị)
+      answers: [], // vị trí đáp án NMG chọn (theo thứ tự hiển thị)
       createdAt: new Date(now()).toISOString(),
       submittedAt: null,
       score: null,

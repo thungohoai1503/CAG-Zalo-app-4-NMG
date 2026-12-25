@@ -1,4 +1,4 @@
-// Nhật ký trò chuyện với trợ lý, để đội trưởng / admin xem lại CTV đã hỏi gì.
+// Nhật ký trò chuyện với trợ lý, để người hỗ trợ / admin xem lại NMG đã hỏi gì.
 // Tách riêng với store.history (chỉ 12 tin gần nhất cho AI nhớ ngữ cảnh) và với db.json
 // (ghi lại cả file mỗi lần lưu): mỗi ngày một file JSONL, chỉ ghi nối thêm, quá hạn thì xoá cả file.
 import fs from "node:fs";

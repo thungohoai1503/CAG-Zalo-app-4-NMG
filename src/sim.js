@@ -95,6 +95,7 @@ if(s.state==="qr"){q.src="/zalo/qr.png?t="+s.at;q.style.display="block"}else q.s
       realZalo: !bank.allowSim,
       teams: db.teams.map((t) => ({
         ...t,
+        name: store.teamTitle(t),
         leader: store.member(t.leaderKey),
         members: db.members.filter((m) => m.teamId === t.id && m.role === "ctv"),
       })),
@@ -136,7 +137,7 @@ if(s.state==="qr"){q.src="/zalo/qr.png?t="+s.at;q.style.display="block"}else q.s
     res.json({ ok: r.ok, reason: r.reason, tx: r.tx && { id: r.tx.id, status: r.tx.status, bookingId: r.tx.bookingId } });
   });
 
-  // xoá hết rồi dựng dữ liệu mẫu: chỉ khi chưa chạy Zalo thật, tránh bấm nhầm mất CTV và giỏ hàng thật
+  // xoá hết rồi dựng dữ liệu mẫu: chỉ khi chưa chạy Zalo thật, tránh bấm nhầm mất NMG và giỏ hàng thật
   app.post("/api/seed", (_req, res) => {
     if (!bank.allowSim) return res.status(403).json({ error: "Đang chạy Zalo thật, không dựng dữ liệu mẫu được" });
     core.seedDemo("sim");

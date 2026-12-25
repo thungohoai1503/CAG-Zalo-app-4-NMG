@@ -1,8 +1,8 @@
-// HẠNG CTV theo lộ trình NMG của Villa Ny'ah (Tablen 19/12/2026; Connector = M1, Partner = M2, Elite = M3):
+// HẠNG NMG theo lộ trình NMG của Villa Ny'ah (Tablen 19/12/2026; Connector = M1, Partner = M2, Elite = M3):
 //  - Connector: trả lời đúng 5 câu quy trình, lên ngay
 //  - Partner:   bài cao cấp + ảnh huấn luyện + có bài đăng trong tuần + 2 khách quan tâm trong 30 ngày, ĐỘI TRƯỞNG DUYỆT, tối đa 65 người
 //  - Elite:     bài chuyên sâu + 4 bài đăng trong tháng + 2 lượt khách tham quan trong 30 ngày, ĐỘI TRƯỞNG DUYỆT, tối đa 24 người
-//  - Đầu tháng: Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; đội trưởng duyệt muộn đủ bài tháng đó thì trả lại Elite
+//  - Đầu tháng: Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner; người hỗ trợ duyệt muộn đủ bài tháng đó thì trả lại Elite
 // Xuống hạng chỉ do xét Elite đầu tháng.
 import fs from "node:fs";
 import path from "node:path";
@@ -70,10 +70,10 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     return null;
   }
 
-  // ---------- điều kiện lên Partner / Elite (đội trưởng duyệt) ----------
+  // ---------- điều kiện lên Partner / Elite (người hỗ trợ duyệt) ----------
   const within = (iso, days) => now() - Date.parse(iso) <= days * DAY;
   const approved = (key, kind, days) => proofs().filter((p) => p.memberKey === key && p.kind === kind && p.status === "approved" && within(p.createdAt, days)).length;
-  // khách quan tâm 30 ngày gần nhất: khách CTV tự ghi (KH) và khách đã giữ chỗ, mỗi số điện thoại tính một lần
+  // khách quan tâm 30 ngày gần nhất: khách NMG tự ghi (KH) và khách đã giữ chỗ, mỗi số điện thoại tính một lần
   const interested = (key) => new Set([
     ...(db().leads || []).filter((l) => l.memberKey === key && l.source === "self" && within(l.createdAt, 30)).map((l) => l.phone),
     ...db().bookings.filter((b) => b.ctvKey === key && within(b.createdAt, 30)).map((b) => b.customerPhone),
@@ -93,7 +93,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
       const posts = approved(m.key, "post", 7), kh = interested(m.key);
       return [
         { id: "quiz", ok: !!m.advancedPassedAt, text: `Bài cao cấp ${n("advanced")} câu (sai được chọn lại): ${quizNote(m, "advanced")}` },
-        { id: "training", ok: tr, text: `Ảnh tham gia training: ${tr ? "đã duyệt" : wait ? "đang chờ đội trưởng duyệt" : "chưa gửi"}` },
+        { id: "training", ok: tr, text: `Ảnh tham gia training: ${tr ? "đã duyệt" : wait ? "đang chờ người hỗ trợ duyệt" : "chưa gửi"}` },
         { id: "post", ok: posts >= 1, text: `Bài đăng Villa Ny'ah được duyệt trong 7 ngày qua: ${posts}/1` },
         { id: "leads", ok: kh >= PARTNER_LEADS, text: `Khách quan tâm trong 30 ngày qua: ${kh}/${PARTNER_LEADS}` },
       ];
@@ -115,13 +115,13 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
     return t && (m.readyFor === t || !missing(m).length) ? t : null;
   };
   const countLevel = (level) => db().members.filter((m) => m.role === "ctv" && m.status === "active" && m.level === level).length;
-  // đội trưởng duyệt lên hạng: trả { change } hoặc { error: 'top' | 'missing' | 'full', target }
+  // người hỗ trợ duyệt lên hạng: trả { change } hoặc { error: 'top' | 'missing' | 'full', target }
   function promote(m) {
     const target = nextLevel(m);
     if (!target) return { error: "top" };
     if (!readyFor(m)) return { error: "missing", target };
     if (countLevel(target) >= LEVEL_LIMIT[target]) return { error: "full", target };
-    return { target, change: setLevel(m, target, "Đội trưởng đã duyệt") };
+    return { target, change: setLevel(m, target, "Người hỗ trợ đã duyệt") };
   }
 
   // ghi điểm bài kiểm tra đạt
@@ -149,12 +149,12 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
       const month = monthKey(now());
       return `${head} Đây là hạng cao nhất rồi ạ 🎉\nĐể giữ Elite, mỗi tháng cần đủ ${ELITE_POSTS_PER_MONTH} bài viết được duyệt. Tháng ${monthLabel(month)}: ${approvedPosts(m.key)}/${ELITE_POSTS_PER_MONTH}. Anh/chị gửi ảnh chụp bài viết vào khung chat này nhé.`;
     }
-    if (readyFor(m)) return `${head}\nAnh/chị đã đủ điều kiện lên ${LEVEL_NAME[target]}, đang chờ đội trưởng duyệt ạ.`;
+    if (readyFor(m)) return `${head}\nAnh/chị đã đủ điều kiện lên ${LEVEL_NAME[target]}, đang chờ người hỗ trợ duyệt ạ.`;
     const list = conditions(m);
-    return `${head}\nĐể lên ${LEVEL_NAME[target]} cần đủ ${list.length} việc, rồi đội trưởng duyệt:\n${list.map((c) => `${c.ok ? "✅" : "•"} ${c.text}`).join("\n")}\n\nCách làm:\n${list.filter((c) => !c.ok).map((c) => `• ${HOW[c.id]}`).join("\n")}`;
+    return `${head}\nĐể lên ${LEVEL_NAME[target]} cần đủ ${list.length} việc, rồi người hỗ trợ duyệt:\n${list.map((c) => `${c.ok ? "✅" : "•"} ${c.text}`).join("\n")}\n\nCách làm:\n${list.filter((c) => !c.ok).map((c) => `• ${HOW[c.id]}`).join("\n")}`;
   }
 
-  // ---------- ảnh CTV gửi (training / bài viết) ----------
+  // ---------- ảnh NMG gửi (training / bài viết) ----------
   // kind theo chữ kèm ảnh; không có chữ thì Connector chưa duyệt training -> training, còn lại -> bài viết
   function proofKind(m, caption = "") {
     const c = String(caption).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toUpperCase();
@@ -190,7 +190,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
   const proofFile = (p) => path.join(dir, p.file);
   const pendingProofs = (teamId) => proofs().filter((p) => p.status === "pending" && p.teamId === teamId);
 
-  // đội trưởng duyệt / từ chối; trả { p, change } (change: đổi hạng nếu có)
+  // người hỗ trợ duyệt / từ chối; trả { p, change } (change: đổi hạng nếu có)
   function review(p, reviewer, approve, note = "") {
     Object.assign(p, { status: approve ? "approved" : "rejected", reviewerKey: reviewer.key, reviewNote: note || "", reviewedAt: stamp() });
     const m = store.member(p.memberKey);
@@ -210,7 +210,7 @@ export function createLevels({ store, quiz, dir, now = () => Date.now() }) {
       const waiting = pendingPosts(m.key, prev);
       const reason =
         `Tháng ${monthLabel(prev)} chỉ có ${n}/${ELITE_POSTS_PER_MONTH} bài viết được duyệt` +
-        (waiting ? `. Còn ${waiting} bài của tháng đó đang chờ duyệt, đội trưởng duyệt đủ ${ELITE_POSTS_PER_MONTH} bài thì tự trả lại Elite` : "");
+        (waiting ? `. Còn ${waiting} bài của tháng đó đang chờ duyệt, người hỗ trợ duyệt đủ ${ELITE_POSTS_PER_MONTH} bài thì tự trả lại Elite` : "");
       setLevel(m, "partner", reason);
       m.eliteLostMonth = prev;
       out.push({ m, reason });

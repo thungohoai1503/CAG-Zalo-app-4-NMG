@@ -10,22 +10,22 @@ Trả lời đúng 5 câu hỏi ngắn về quy trình ngay trên Zalo (gõ LÀM
 
 Cần là Connector và đủ 4 điều kiện:
 - Vượt bài kiểm tra cao cấp 10 câu (gõ LÀM BÀI, sai được chọn lại).
-- Gửi ảnh tham gia training vào khung chat, được đội trưởng duyệt.
-- Đăng tin Villa Ny'ah mỗi tuần: có bài đăng được đội trưởng duyệt trong 7 ngày gần đây (gửi ảnh kèm chữ "bài viết").
+- Gửi ảnh tham gia training vào khung chat, được người hỗ trợ duyệt.
+- Đăng tin Villa Ny'ah mỗi tuần: có bài đăng được người hỗ trợ duyệt trong 7 ngày gần đây (gửi ảnh kèm chữ "bài viết").
 - Có ít nhất 2 khách quan tâm trong 30 ngày gần đây (gõ KH <tên khách> <SĐT> để ghi; khách đã giữ chỗ cũng được tính).
-Đủ cả 4 thì trợ lý báo đội trưởng, đội trưởng duyệt là lên Partner. Toàn dự án chỉ có 65 Partner, hết chỗ thì chờ.
+Đủ cả 4 thì trợ lý báo người hỗ trợ, người hỗ trợ duyệt là lên Partner. Toàn dự án chỉ có 65 Partner, hết chỗ thì chờ.
 
 # Lên hạng Elite
 
 Cần là Partner và đủ 3 điều kiện:
 - Vượt bài kiểm tra chuyên sâu 10 câu (gõ LÀM BÀI, sai được chọn lại).
-- Có 4 bài viết được đội trưởng duyệt trong tháng.
+- Có 4 bài viết được người hỗ trợ duyệt trong tháng.
 - Có ít nhất 2 lượt đưa khách tham quan được duyệt trong 30 ngày gần đây (gửi ảnh kèm chữ "khách tham quan <tên khách> <SĐT>").
-Đủ cả 3 thì trợ lý báo đội trưởng, đội trưởng duyệt là lên Elite. Toàn dự án chỉ có 24 Elite.
+Đủ cả 3 thì trợ lý báo người hỗ trợ, người hỗ trợ duyệt là lên Elite. Toàn dự án chỉ có 24 Elite.
 
 # Giữ hạng Elite
 
-Đầu mỗi tháng hệ thống xét lại: Elite nào tháng trước chưa đủ 4 bài viết được duyệt thì về Partner và trả lại căn độc quyền Villa Sông. Nếu đội trưởng duyệt muộn đủ 4 bài của tháng đó thì được trả lại hạng Elite.
+Đầu mỗi tháng hệ thống xét lại: Elite nào tháng trước chưa đủ 4 bài viết được duyệt thì về Partner và trả lại căn độc quyền Villa Sông. Nếu người hỗ trợ duyệt muộn đủ 4 bài của tháng đó thì được trả lại hạng Elite.
 
 # Xem tiến độ
 
@@ -65,8 +65,8 @@ Quyền lợi:
 
 # Căn độc quyền
 
-Đội trưởng hoặc Ban quản lý giao căn. Partner giữ 1 căn; Elite giữ 1 căn và thêm 1 căn Villa Sông. Gõ ĐỘC QUYỀN để xem căn của mình.
-- Mỗi kỳ 30 ngày phải có tối thiểu 2 lượt đưa khách tham quan thực tế được đội trưởng duyệt ảnh. Không đạt thì căn tự về rổ chung, đạt thì được giữ thêm 30 ngày.
+Người hỗ trợ hoặc Ban quản lý giao căn. Partner giữ 1 căn; Elite giữ 1 căn và thêm 1 căn Villa Sông. Gõ ĐỘC QUYỀN để xem căn của mình.
+- Mỗi kỳ 30 ngày phải có tối thiểu 2 lượt đưa khách tham quan thực tế được người hỗ trợ duyệt ảnh. Không đạt thì căn tự về rổ chung, đạt thì được giữ thêm 30 ngày.
 - NMG khác vẫn bán được căn độc quyền. Khi đó người giữ căn phải trực tiếp hỗ trợ tư vấn. Sau khi cọc được xác nhận, trợ lý hỏi người bán có được hỗ trợ không; nếu không, Ban quản lý kiểm tra và có thể thu hồi khoản 0,5%.
 
 # Data khách quảng cáo và luật 15 phút
@@ -75,4 +75,4 @@ Chỉ Elite được giao. Nhận data thì phải gọi khách trong 15 phút, 
 
 # Thưởng 500.000đ của Connector
 
-Điều kiện: đã lên Connector (trả lời đúng 5 câu hỏi), tham dự kick-off và đăng tin check-in tại sự kiện trên trang cá nhân. Gửi ảnh chụp tin đó vào khung chat kèm chữ "kick-off", đội trưởng duyệt là đủ điều kiện. Mỗi người nhận một lần, Ban tổ chức chi thưởng.
+Điều kiện: đã lên Connector (trả lời đúng 5 câu hỏi), tham dự kick-off và đăng tin check-in tại sự kiện trên trang cá nhân. Gửi ảnh chụp tin đó vào khung chat kèm chữ "kick-off", người hỗ trợ duyệt là đủ điều kiện. Mỗi người nhận một lần, Ban tổ chức chi thưởng.

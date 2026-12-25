@@ -2,7 +2,7 @@
   "name": "ai-zalo-ctv",
   "version": "0.1.0",
   "private": true,
-  "description": "Prototype: AI hỗ trợ đội trưởng và CTV bán BĐS qua Zalo (giả lập chat + Zalo cá nhân)",
+  "description": "Prototype: AI hỗ trợ đội trưởng và NMG bán BĐS qua Zalo (giả lập chat + Zalo cá nhân)",
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",

@@ -4,7 +4,7 @@
 //  - Căn độc quyền: 30 ngày, tối thiểu 2 lượt khách tham quan; người giữ nhận thêm 0,5% khi căn bán được
 //    (tự bán: tổng tối đa 3,5%, nên Elite tự bán căn của mình không cộng thêm)
 //  - Luật 15 phút khi Elite nhận data khách: lỡ 3 lần liên tiếp thì ngưng data và khoá phí độc quyền
-//  - Khách quan tâm CTV ghi nhận, và thưởng 500k của Connector dự kick-off có tin check-in
+//  - Khách quan tâm NMG ghi nhận, và thưởng 500k của Connector dự kick-off có tin check-in
 //
 // Dữ liệu trong db.json:
 //  leads:      { id: 'KH1'|'D1', memberKey, name, phone, source: 'self'|'ads', note, createdAt, dueAt?, calledAt?, missed? }
@@ -48,7 +48,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
   const project = (u) => db().projects.find((p) => p.id === u?.projectId);
 
   // ---------- phí NMG ----------
-  // hoa hồng bán hàng của một người ở một dự án. Đội trưởng tự bán: mức khởi điểm.
+  // hoa hồng bán hàng của một người ở một dự án. Người hỗ trợ tự bán: mức khởi điểm.
   const rateOf = (m, p) => (p?.nmg ? RATE[m?.level] || RATE.connector : p?.commissionRate || 0);
 
   // ---------- căn độc quyền ----------
@@ -74,14 +74,14 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
     for (const x of activeOf(m.key)) if (!onlyRiver || isRiver(store.unit(x.unitCode))) await revoke(x, reason);
   }
 
-  // ĐỘC QUYỀN <mã căn> <số CTV>
+  // ĐỘC QUYỀN <mã căn> <số NMG>
   async function DOCQUYEN(ctx, args) {
     const u = store.unit(args[0]);
     const m = store.memberByNo(String(args[1]).replace("#", ""));
     if (!u) return ctx.reply(`Không có căn ${args[0]} trong giỏ hàng.`);
     const p = project(u);
     if (!p?.nmg || p.status === "closed") return ctx.reply(`Căn ${u.code} thuộc dự án không áp dụng cơ chế độc quyền NMG.`);
-    if (!m || m.role !== "ctv" || m.status !== "active" || (ctx.member.role === "leader" && m.teamId !== ctx.member.teamId)) return ctx.reply("Không tìm thấy NMG này trong đội của anh/chị.");
+    if (!m || m.role !== "ctv" || m.status !== "active" || (ctx.member.role === "leader" && m.teamId !== ctx.member.teamId)) return ctx.reply("Không tìm thấy NMG này trong số NMG anh/chị hỗ trợ.");
     if (m.level !== "partner" && m.level !== "elite") return ctx.reply(`${label(m)} chưa lên Partner nên chưa nhận căn độc quyền được.`);
     const cur = exclusiveOf(u.code);
     if (cur) return ctx.reply(`Căn ${u.code} đang giao độc quyền cho ${label(store.member(cur.memberKey))} đến ${day(cur.expiresAt)}.`);
@@ -106,19 +106,19 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
   async function THUHOI(ctx, args) {
     const x = exclusiveOf(args[0]);
     const m = x && store.member(x.memberKey);
-    if (!x || (ctx.member.role === "leader" && m?.teamId !== ctx.member.teamId)) return ctx.reply(`Căn ${args[0]} không có độc quyền nào của đội mình.`);
+    if (!x || (ctx.member.role === "leader" && m?.teamId !== ctx.member.teamId)) return ctx.reply(`Căn ${args[0]} không có độc quyền nào của NMG anh/chị hỗ trợ.`);
     const reason = args.slice(1).join(" ").trim();
     if (!reason) return ctx.reply(`Anh/chị ghi lý do giúp em, ví dụ: THU HỒI ${x.unitCode} không hỗ trợ NMG khác`);
     await revoke(x, reason);
     return ctx.reply(`Đã thu hồi độc quyền căn ${x.unitCode} của ${label(m)}.`);
   }
   const exLine = (x) => `Căn ${x.unitCode} · đến ${day(x.expiresAt)} · khách tham quan ${visitsOf(x)}/${EXCLUSIVE_VISITS}`;
-  // ĐỘC QUYỀN: CTV xem căn của mình, đội trưởng xem cả đội, admin xem hết
+  // ĐỘC QUYỀN: NMG xem căn của mình, người hỗ trợ xem cả đội, admin xem hết
   async function myExclusives(ctx) {
     const m = ctx.member;
     if (m.role === "ctv") {
       const mine = activeOf(m.key);
-      if (!mine.length) return ctx.reply("Dạ anh/chị chưa có căn độc quyền nào ạ. Lên Partner thì đội trưởng giao căn độc quyền cho anh/chị.");
+      if (!mine.length) return ctx.reply("Dạ anh/chị chưa có căn độc quyền nào ạ. Lên Partner thì người hỗ trợ giao căn độc quyền cho anh/chị.");
       return ctx.reply(`Dạ căn độc quyền của anh/chị ạ:\n${mine.map(exLine).join("\n")}${m.dataLocked ? "\n⚠️ Phí độc quyền đang tạm khoá, anh/chị giải trình với Ban quản lý để mở lại." : ""}`);
     }
     const list = exclusives().filter((x) => x.status === "active" && (m.role === "admin" || store.member(x.memberKey)?.teamId === m.teamId));
@@ -126,7 +126,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
   }
 
   // ---------- nối với booking ----------
-  // CTV khác giữ căn độc quyền: báo chủ rổ vào hỗ trợ, và cho người bán biết ai hỗ trợ (không gửi SĐT khách cho chủ rổ)
+  // NMG khác giữ căn độc quyền: báo chủ rổ vào hỗ trợ, và cho người bán biết ai hỗ trợ (không gửi SĐT khách cho chủ rổ)
   async function onHold(b, seller) {
     const x = exclusiveOf(b.unitCode);
     if (!x || x.memberKey === seller.key) return;
@@ -206,7 +206,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
   }
 
   // ---------- data khách từ quảng cáo (chỉ Elite), luật 15 phút ----------
-  // admin: DATA <số CTV> <tên khách> <SĐT> [ghi chú]
+  // admin: DATA <số NMG> <tên khách> <SĐT> [ghi chú]
   async function DATA(ctx, args) {
     const m = store.memberByNo(args[0].replace("#", ""));
     if (!m || m.role !== "ctv" || m.status !== "active") return ctx.reply("Không tìm thấy NMG này.");
@@ -221,7 +221,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
     await sendTo(m, `📲 Khách mới từ quảng cáo Villa Ny'ah (${lead.id}):\n${name} – ${phone}${rest ? `\nGhi chú: ${rest}` : ""}\nAnh/chị gọi khách trong ${CALL_MIN} phút, gọi xong gõ ĐÃ GỌI ${lead.id} giúp em nhé.`);
     return ctx.reply(`Đã giao data ${lead.id} cho ${label(m)}, hạn liên hệ ${CALL_MIN} phút.`);
   }
-  // CTV: ĐÃ GỌI <D1>
+  // NMG: ĐÃ GỌI <D1>
   async function DAGOI(ctx, args) {
     const l = leads().find((x) => x.id === args[0].toUpperCase() && x.memberKey === ctx.member.key && x.source === "ads");
     if (!l) return ctx.reply("Dạ em không thấy mã data này của anh/chị ạ.");
@@ -244,7 +244,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
     await sendTo(m, `⏰ Data ${l.id} (khách ${l.name}) đã quá ${CALL_MIN} phút chưa liên hệ, lỡ ${m.missedData}/${MAX_MISSED} lần liên tiếp.` + (lock ? `\nEm tạm ngưng giao data và khoá phí độc quyền ${pctVN(EXCLUSIVE_FEE)}. Anh/chị giải trình với Ban quản lý để mở lại ạ.` : `\nAnh/chị gọi khách ngay giúp em rồi gõ ĐÃ GỌI ${l.id} nhé.`));
     await sendMany(activeAdmins(), `⏰ ${label(m)} chưa gọi data ${l.id} (${l.name}) sau ${CALL_MIN} phút, lỡ ${m.missedData}/${MAX_MISSED} lần liên tiếp.${lock ? `\n🔒 Đã ngưng data và khoá phí độc quyền. Mở lại sau khi giải trình: MỞ KHOÁ ${m.no}` : ""}`);
   }
-  // admin: MỞ KHOÁ <số CTV> sau khi giải trình
+  // admin: MỞ KHOÁ <số NMG> sau khi giải trình
   async function MOKHOA(ctx, args) {
     const m = store.memberByNo(args[0].replace("#", ""));
     if (!m?.dataLocked) return ctx.reply("NMG này không bị khoá.");
@@ -278,7 +278,7 @@ export function createNmg({ store, sendTo, sendMany, label, activeAdmins, now = 
 
   // ---------- kiểm tra định kỳ (mỗi phút) ----------
   async function tick() {
-    // máy chủ vừa tắt một lúc: CTV không báo được nên lùi hạn 15 phút tương ứng, không tính lỡ oan
+    // máy chủ vừa tắt một lúc: NMG không báo được nên lùi hạn 15 phút tương ứng, không tính lỡ oan
     const gap = db().nmgTickAt ? now() - Date.parse(db().nmgTickAt) : 0;
     if (gap > 3 * 60000) for (const l of leads()) if (l.dueAt && !l.calledAt && !l.missed && l.dueAt > db().nmgTickAt) l.dueAt = stamp(Date.parse(l.dueAt) + gap);
     db().nmgTickAt = stamp();

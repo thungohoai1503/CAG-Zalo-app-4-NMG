@@ -18,13 +18,13 @@ const aiMode = env.AI_MODE || (env.ANTHROPIC_API_KEY ? "claude" : "offline");
 const ai = createAI({ knowledgeDir: path.join(root, "knowledge"), mode: aiMode, model: env.CLAUDE_MODEL || "claude-opus-5-5" });
 
 const adapters = {};
-// nhật ký trò chuyện cho đội trưởng xem lại (LS, LSDOI), mỗi ngày một file, giữ CHATLOG_DAYS ngày
+// nhật ký trò chuyện cho người hỗ trợ xem lại (LS, LSDOI), mỗi ngày một file, giữ CHATLOG_DAYS ngày
 const chatlog = createChatLog({ dir: path.join(root, env.DATA_DIR || "data", "chatlog"), retentionDays: Number(env.CHATLOG_DAYS || 90) });
 chatlog.prune();
 // link mời + mã QR từng đội: lượt quét ghi vào data/invites.jsonl
 const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store, external: env.INVITE_STATIC === "1" });
 const publicUrl = (env.PUBLIC_URL || "").trim();
-// bài kiểm tra: câu hỏi soạn riêng (scripts/nap-cau-hoi.js) và chép từ web app. Chưa đủ câu cơ bản thì đội trưởng duyệt như cũ.
+// bài kiểm tra: câu hỏi soạn riêng (scripts/nap-cau-hoi.js) và chép từ web app. Chưa đủ câu cơ bản thì người hỗ trợ duyệt như cũ.
 const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });
 // giỏ hàng lấy từ web app booking (chỉ đọc file SQLite của web app). Để trống WEBAPP_DB = dùng giỏ hàng mẫu.
 const webappDb = (env.WEBAPP_DB || "").trim() ? path.resolve(root, env.WEBAPP_DB.trim()) : "";
@@ -45,8 +45,8 @@ const zaloInfo = env.ZALO_ENABLED === "1" ? { status: { state: "starting", note:
 startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort }, zalo: zaloInfo, admin: { chatlog, invites, publicUrl, password: (env.ADMIN_WEB_PASSWORD || "").trim() } });
 // cổng công khai: chỉ trang mời + ảnh QR (đưa ra Internet bằng Cloudflare Tunnel). Không mở cổng PORT ra ngoài.
 startInviteServer({ invites, store, port: publicPort, publicUrl, botPhone: env.ZALO_BOT_PHONE || "" });
-if (!quiz.enabled()) console.log("[quiz] Chưa có đủ câu hỏi cơ bản (node scripts/nap-cau-hoi.js): CTV mới chờ đội trưởng duyệt như cũ.");
-if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của đội trưởng chưa có link mời.");
+if (!quiz.enabled()) console.log("[quiz] Chưa có đủ câu hỏi cơ bản (node scripts/nap-cau-hoi.js): NMG mới chờ người hỗ trợ duyệt như cũ.");
+if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của người hỗ trợ chưa có link mời.");
 if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin ngân hàng /api/bank đang tắt.");
 
 if (zaloInfo) {
@@ -90,7 +90,7 @@ setInterval(() => core.expireHolds().catch(console.error), 60000);
 setInterval(() => core.nmgTick().catch(console.error), 60000);
 core.expireRelays().catch(console.error); // phiên VAO quá hạn trong lúc máy chủ tắt
 setInterval(() => core.expireRelays().catch(console.error), 60000);
-// ảnh CTV gửi chờ quá PROOF_REMIND_MIN phút (mặc định 30) mà đội trưởng chưa duyệt: nhắc đội trưởng một lần
+// ảnh NMG gửi chờ quá PROOF_REMIND_MIN phút (mặc định 30) mà người hỗ trợ chưa duyệt: nhắc người hỗ trợ một lần
 setInterval(() => core.remindPendingProofs(Number(env.PROOF_REMIND_MIN || 30) * 60000).catch(console.error), 60000);
 setInterval(() => core.remindOpenQuestions(Number(env.REMIND_AFTER_MIN || 120) * 60000).catch(console.error), 10 * 60000);
 

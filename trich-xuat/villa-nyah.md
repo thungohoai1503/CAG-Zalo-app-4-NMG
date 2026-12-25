@@ -1,12 +1,12 @@
 # Villa Ny'ah: nội dung trích từ Tablen
 
-Trích ngày 21/12/2026 từ bàn **Villa Ny'ah SSOT**: [Tablen](https://gen2.tablen.com/dashboard/ee4f9be2-88af-48b9-b2a2-57b62f6cfd2a) · [Drive](https://drive.google.com/drive/folders/1FP7jl2ILjlXyOVCLpfuPfEgOhJn5OJLj)
+Trích ngày 21/12/2026, cập nhật 25/12/2026, từ bàn **Villa Ny'ah SSOT**: [Tablen](https://gen2.tablen.com/dashboard/ee4f9be2-88af-48b9-b2a2-57b62f6cfd2a) · [Drive](https://drive.google.com/drive/folders/1FP7jl2ILjlXyOVCLpfuPfEgOhJn5OJLj)
 
 **Bản nháp, bot chưa đọc file này.** Duyệt xong mới chuyển vào `knowledge/`.
 
 ## 1. Thông tin dự án
 
-Nguồn: file "Thông tin Villa Ny'ah.docx", thread Quy định pháp lý, Nga Vũ Ngọc, 19/12/2026. [Tablen](https://gen2.tablen.com/dashboard/ee4f9be2-88af-48b9-b2a2-57b62f6cfd2a/64ab91b0-6d6d-4ffa-bb8a-d8262db6669e) · [Drive](https://drive.google.com/file/d/1PnwTOxiZRFSJeF5fVuJPZAC2MlhP3tzq/view)
+Nguồn: file "Thông tin Villa Ny'ah.pdf" (thay bản docx, cập nhật 24/12/2026), thread Quy định pháp lý, Nga Vũ Ngọc, 19/12/2026. [Tablen](https://gen2.tablen.com/dashboard/ee4f9be2-88af-48b9-b2a2-57b62f6cfd2a/64ab91b0-6d6d-4ffa-bb8a-d8262db6669e) · [Drive](https://drive.google.com/file/d/1BuR41I8Br16RnZYB5kMjq4ofTV_OoyNg/view)
 
 | Mục | Nội dung |
 |---|---|
@@ -21,7 +21,7 @@ Nguồn: file "Thông tin Villa Ny'ah.docx", thread Quy định pháp lý, Nga V
 | Mật độ xây dựng | Khoảng 47% |
 | Công viên cây xanh | 12.702,2 m² (11,66% toàn khu) |
 | Công trình công cộng | 9.786,9 m²: trường tiểu học, nhà trẻ – mẫu giáo, y tế, thương mại, dịch vụ, sân thể thao |
-| Tiện ích giai đoạn 1 | Hồ bơi, nhà thuyền, sales gallery, đình, sân bóng rổ, đường dạo ven sông |
+| Tiện ích đợt 1 của giai đoạn 1 | 12 tiện ích: hồ bơi, nhà thuyền, sân bóng rổ, đường dạo ven sông, sân bi sắt, sân khấu ngoài trời, khu vui chơi trẻ em, khu tượng checkpoint, khu biểu tượng landmark, nhà hàng, khu thể thao ngoài trời, trạm sạc xanh (bản cũ có sales gallery và đình, bản mới đã bỏ) |
 | Hình thức sở hữu | Lâu dài (đất ở) |
 | Dự kiến bàn giao | Đợt 1: quý 2/2028 |
 | Tiêu chuẩn bàn giao | *(file gốc để trống)* |
@@ -93,4 +93,4 @@ Nguồn: thread Lộ trình NMG, 18–19/12/2026. [Tablen](https://gen2.tablen.c
 - Bảng giá, tiến độ thanh toán, mức cọc, thời gian giữ chỗ, tài khoản nhận cọc.
 - Mặt bằng phân lô (thread có nhưng chưa có file).
 - Tiêu chuẩn bàn giao, tình trạng pháp lý để được bán.
-- Nội dung về Đình Club (mới có dàn ý).
+- Đình Club: đã có bài giới thiệu 22/12/2026 ([Tablen](https://gen2.tablen.com/dashboard/ee4f9be2-88af-48b9-b2a2-57b62f6cfd2a/24b152e9-8699-45f8-af8f-a03f222d8f40)); 25/12/2026 thêm vị trí, thiết kế, sức chứa, 2 Đình Club; còn thiếu diện tích, cách đặt chỗ, chi phí. Bài này ghi 282 căn dùng chung, PDF còn ghi 273: ngày 25/12/2026 đã xác nhận giai đoạn 1 là 282 căn, chờ số từng dòng (178 + 32 + 63 mới đủ 273). Không có trong giai đoạn 1 (24/12/2026); bot để riêng ở knowledge/dinh-club.md.
