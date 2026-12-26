@@ -127,15 +127,16 @@ export function mount(root, api) {
   // ---------- tin nhắn ----------
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
-    // chữ ký đã cho biết ai viết; chỉ ghi thêm khi là lời nhắc nội bộ hoặc câu trợ lý soạn
+    // chữ ký đã cho biết ai viết; chỉ ghi thêm khi là lời nhắc nội bộ
     if (m.from === "nhac") b.append(el("small", "", `Nội bộ, khách không thấy · ${m.by}`));
-    else if (m.via) b.append(el("small", "", m.via === "troly" ? `${m.sig} soạn · ${m.by} duyệt` : `${m.by} nhắn qua trợ lý`));
     if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
     const p = el("p", "", m.text), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
     if (m.sig) p.append("\n", el("span", "sig", `-${m.sig}`));
-    b.append(p, t); b.dataset.n = m.n || "";
+    b.append(p, t); b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
     return b;
   }
+  // các tin cách nhau dưới 5 phút là một cụm, chỉ tin cuối cụm mới hiện giờ
+  new MutationObserver(() => { for (const b of log.querySelectorAll(".msg")) { const s = b.nextElementSibling; b.classList.toggle("giua", !!s?.at && s.at - b.at < 3e5 && !b.classList.contains("wait")); } }).observe(log, { childList: true });
   const bottom = () => { log.scrollTop = log.scrollHeight; fresh.hidden = true; };
   log.onscroll = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 60) fresh.hidden = true; };
   function add(list, first) {

@@ -30,6 +30,7 @@
 .msg{position:relative;max-width:78%;align-self:flex-start;padding:8px 12px;border-radius:12px;background:var(--kh);box-shadow:0 1px 1px rgb(8 28 54/.07);overflow-wrap:anywhere}
 .msg.kh{margin-left:42px}.msg .av{position:absolute;left:-42px;top:0;width:34px;height:34px;font-size:13px}.msg.kh+.msg.kh .av{display:none}
 .msg p{white-space:pre-wrap}.app .msg :is(small,time){display:block;font-size:13px;color:inherit;opacity:.8}.msg .sig{opacity:.8}
+.msg.giua time{display:none}
 .msg.nv{align-self:flex-end;background:var(--nv)}.msg.nv.me{background:var(--toi)}.msg.nhac{align-self:flex-end;background:var(--note)}.msg.wait{opacity:.65}
 .app .fresh{align-self:center;min-height:44px;margin:-52px 0 8px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600;z-index:1}
 .tabs{display:flex;gap:20px;padding:0 16px;border-bottom:1px solid var(--line)}.tabs button{min-height:44px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim)}.tabs [aria-pressed=true]{color:var(--ink);font-weight:600;border-color:var(--me)}
