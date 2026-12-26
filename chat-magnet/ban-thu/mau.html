@@ -43,6 +43,7 @@ function chay(luu) {
     core.send(core.agent("n2"), "K2", "Dạ em chào chị Hoa, em là Tuấn ở Magnet ạ. Chị thích Villa mấy phòng ngủ ạ?");
   }
   const v = () => core.agent(nv);
+  const hai = createDraft({ core, soan: soanMau });
   bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => aid === nv && veZalo() });
   function doi(id) {
     if (nghe) nghe({ me: core.me(v()), id, row: id && core.row(v(), id), msgs: id ? core.fresh(v(), id, seq) : [] });
@@ -69,8 +70,8 @@ function chay(luu) {
   function veVai() { $("ds-nv").replaceChildren(...core.db.agents.map((a) => { const n = core.list(a).length; return nut((a.role === "manager" ? "Manager " : "") + a.name + (n ? ` (${n})` : ""), a.id === nv, () => { nv = a.id; mo(); }); })); }
   function mo() {
     ui?.close(); nghe = null; seq = core.db.seq; veVai(); veZalo();
-    ui = mount($("app"), { me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
-      act: (viec, d) => ({ send: () => core.send(v(), d.id, d.text), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+    ui = mount($("app"), { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
+      act: (viec, d) => ({ send: () => hai.send(v(), d.id, d.text), soan: () => hai.draft(v(), d.id, d.dan, d.cu), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
   }
   $("f-zl").onsubmit = (e) => { e.preventDefault(); const t = $("tin-zl").value; $("tin-zl").value = ""; bot.hear(nv, t); };
   $("ok").onclick = () => bot.hear(nv, "OK");

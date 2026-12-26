@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCore } from "../core.js";
-import { createAssistant, soanMau } from "../tro-ly.js";
+import { createAssistant, createDraft, soanMau } from "../tro-ly.js";
 
 const nap = () => new Promise((k) => setImmediate(k));
 function setup(soan = soanMau, n = 1) {
@@ -138,4 +138,30 @@ test("trùng tên: ký cả họ tên; có sign thì dùng sign", () => {
   const { core } = setup();
   core.sync([{ id: "a", name: "Trần Hương", role: "nmg" }, { id: "b", name: "Lê Hương", role: "nmg" }, { id: "c", name: "Vũ Dung", role: "manager", sign: "Dung NHD" }]);
   assert.deepEqual(["a", "b", "c"].map((i) => core.signOf(core.agent(i))), ["Trần Hương", "Lê Hương", "Dung NHD"]);
+});
+
+test("H·ai trên trang chat: chỉ soạn, không tự gửi; gửi y nguyên ký H·ai, sửa rồi ký tên người gửi", async () => {
+  const s = setup(soanMau, 2);
+  await s.kh("A", "lô 29 ở đâu");
+  const a = s.core.agent("n1"), h = createDraft({ core: s.core, soan: soanMau });
+  const { text } = await h.draft(a, "K1");
+  assert.match(text, /mặt sông/);
+  assert.deepEqual(s.got("A"), []);
+  h.send(a, "K1", text); h.send(a, "K1", text);
+  const l = await h.draft(a, "K1", "thêm lô này là căn góc", text);
+  h.send(a, "K1", l.text + " Chị xem nhé.");
+  assert.deepEqual(s.got("A").map((x) => x.split("\n-")[1]), ["H·ai", "1", "1"]);
+  await assert.rejects(h.draft(s.core.agent("n2"), "K1"), /Không tìm thấy/);
+});
+
+test("H·ai trên trang chat: không đưa SĐT khách cho AI kể cả khi manager nhờ; mất quyền giữa chừng thì không trả câu", async () => {
+  let nhan, xong;
+  const s = setup(soanMau, 2);
+  await s.kh("A", "lô 29 ở đâu, gọi 0911 222 333");
+  const h = createDraft({ core: s.core, soan: (x) => { nhan = x; return new Promise((k) => (xong = k)); } });
+  const p = h.draft(s.m, "K1"); xong("x"); await p;
+  assert.doesNotMatch(JSON.stringify(nhan), /222/);
+  const q = h.draft(s.core.agent("n1"), "K1");
+  s.core.transfer(s.m, "K1", "n2"); xong("x");
+  await assert.rejects(q, /Không tìm thấy/);
 });

@@ -10,6 +10,30 @@ const OK = /^(OK|OKE|OKAY|OKIE|YES|DONG Y|DUOC|GUI|GUI DI|GUI LUON)( EM| NHE| NH
 const LATER = /^(DE SAU|BO QUA|KHACH KHAC)( EM| NHE| NHA| A)*$/;
 const NO = /^(KHONG|KO|NO|HUY|DUNG|DUNG GUI|KHONG GUI|KHOAN)( EM| NHE| NHA| A)*$/;
 
+// H·ai ngay trên trang chat (menu góc phải): soạn câu trả lời, hoặc viết theo ý người dùng dặn. Chỉ đưa vào ô nhập, không tự gửi.
+export function createDraft({ core, soan }) {
+  const nho = new Map(); // câu H·ai vừa soạn cho từng người, từng khách: gửi y nguyên thì ký -H·ai, sửa rồi thì ký tên người gửi
+  async function draft(v, cid, dan = "", cu = "") {
+    dan = String(dan || "").trim().slice(0, 2000); cu = String(cu || "").trim().slice(0, 2000);
+    const l = core.open(v, cid).filter((m) => m.from !== "nhac"), sau = l.findLastIndex((m) => m.from === "nv") + 1, i = sau < l.length ? sau : l.findLastIndex((m) => m.from === "kh");
+    // manager đọc được SĐT khách, nhưng AI thì không cần
+    const chu = (m) => (m.from === "kh" ? core.hidePhone(m.text) : m.text);
+    const hoi = i < 0 ? "" : l.slice(i).filter((m) => m.from === "kh").slice(-3).map(chu).join("\n");
+    const truoc = l.slice(0, Math.max(i, 0)).slice(-8).map((m) => `${m.from === "kh" ? "Khách" : "Magnet"}: ${chu(m)}`).join("\n");
+    const text = await soan({ hoi, truoc, ten: core.row(v, cid)?.name || "", cu, dan });
+    core.open(v, cid); // khách có thể đã bị chuyển trong lúc soạn: hết quyền thì báo lỗi
+    if (text && text !== dan) nho.set(`${v.id} ${cid}`, text);
+    return { text: text || null };
+  }
+  function send(v, cid, text) {
+    const k = `${v.id} ${cid}`, ai = nho.get(k) === String(text ?? "").trim();
+    const r = core.send(v, cid, text, ai ? "troly" : undefined);
+    nho.delete(k);
+    return r;
+  }
+  return { draft, send };
+}
+
 export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.now(), onSay = () => {} }) {
   const S = (core.db.bot ||= { log: {}, q: {}, direct: {}, token: 0 });
   const queue = (aid) => (S.q[aid] ||= []);

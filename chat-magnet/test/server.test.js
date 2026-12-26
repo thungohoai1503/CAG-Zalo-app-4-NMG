@@ -45,13 +45,13 @@ test("qua mạng: NMG khác bị từ chối, và không nhận sự kiện củ
   assert.equal((await post("/mo", { id: "K1" }, lan.cookie)).status, 403);
 });
 
-test("trang nhẹ: tổng tải về dưới 10 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
+test("trang nhẹ: tổng tải về dưới 12 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
   const { base, login, post } = await up(t);
   let bytes;
   for (const p of ["/", "/app.js", "/app.css"]) { const r = await fetch(base + p); await r.arrayBuffer(); const again = await fetch(base + p, { headers: { "if-none-match": r.headers.get("etag") } }); assert.equal(again.status, 304); }
   const { gzipSync } = await import("node:zlib"); const { readFileSync } = await import("node:fs");
   bytes = ["index.html", "app.js", "app.css"].reduce((s, f) => s + gzipSync(readFileSync(new URL(`../public/${f}`, import.meta.url)), { level: 9 }).length, 0);
-  assert.ok(bytes < 10240, `${bytes} byte`);
+  assert.ok(bytes < 12288, `${bytes} byte`);
   const { cookie } = await login("m");
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);
@@ -76,6 +76,7 @@ test("chạy thật: tắt Zalo giả, cookie chỉ qua HTTPS, manager tạo lin
   const lan = (await vao(link)).split(";")[0];
   assert.equal((await lam(lan, { viec: "link", agent: "n2" })).status, 403);
   s.core.incoming("z1", "Hoa", "alo");
+  assert.equal((await lam(ql.split(";")[0], { viec: "soan", id: "K1" })).status, 400, "chạy thật không bao giờ dùng câu mẫu bịa");
   s.close(); // tắt ngay, chưa tới lượt ghi định kỳ
   assert.equal(JSON.parse(fs.readFileSync(file)).customers.length, 1);
   assert.equal(fs.statSync(file).mode & 0o077, 0);

@@ -20,7 +20,8 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H·ai soạn bằng Sonnet (`soan-ai.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H·ai dùng câu mẫu.
 - H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
 - Câu soạn có con số không nằm trong tài liệu hay lời NMG thì bỏ, hỏi lại NMG.
-- H·ai hiện chỉ chạy khi có Zalo giả.
+- H·ai nhắn NMG qua Zalo hiện chỉ chạy khi có Zalo giả.
+- Trên trang chat, bấm logo Magnet ở góc phải để nhờ H·ai soạn hoặc viết theo ý. Câu soạn chỉ vào ô nhập, người dùng tự bấm Gửi: gửi y nguyên thì ký `-H·ai`, sửa rồi thì ký tên người gửi. Chạy thật thì cần khoá API và tài liệu khách thật, không bao giờ dùng câu mẫu.
 
 ## Chạy thật
 Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).

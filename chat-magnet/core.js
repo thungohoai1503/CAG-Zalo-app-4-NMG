@@ -200,7 +200,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     if (!canSee(v, c)) return null;
     const last = (db.msgs[cid] || []).findLast((m) => visible(v, m));
     const r = { id: c.id, name: c.name, last: last ? out(v, last).text.slice(0, 90) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
-    return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, need: c.need, queued: c.queued, phone: c.phone } : r;
+    return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
   const open = (v, cid, limit = 50) => (need(v, cid), (db.msgs[cid] || []).filter((m) => visible(v, m)).slice(-limit).map((m) => out(v, m)));
@@ -210,5 +210,5 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}\n-${m.sig}` : m.text })) : []; };
 
-  return { db, rule: R, agent, signOf, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, agent, signOf, hidePhone, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

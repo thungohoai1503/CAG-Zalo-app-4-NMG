@@ -10,7 +10,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { createCore, Denied } from "./core.js";
 import { createSoanAI, docTaiLieu, MODEL } from "./soan-ai.js";
-import { createAssistant, soanMau, LO_MAU } from "./tro-ly.js";
+import { createAssistant, createDraft, soanMau, LO_MAU } from "./tro-ly.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -52,6 +52,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   }
   core = createCore({ state: saved, now, rule, onChange });
   core.db.sessions ||= {};
+  if (live && soan === soanMau) soan = null; // câu mẫu có thông tin bịa, không bao giờ dùng với khách thật
+  const hai = soan && createDraft({ core, soan });
   // trợ lý chỉ chạy ở bản thử (Zalo giả); chạy thật cần nối kênh Zalo của bot và AI
   if (!live) bot = createAssistant({ core, soan, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, bot.log(aid)); } });
   core.sync(agents);
@@ -80,7 +82,9 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   });
   const stream = (req, res, set, s) => { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" }); set.add(s); req.on("close", () => set.delete(s)); };
   const DO = {
-    send: (v, d) => core.send(v, d.id, d.text), note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
+    send: (v, d) => (hai || core).send(v, d.id, d.text),
+    soan: (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return hai.draft(v, d.id, d.dan, d.cu); },
+    note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
     direct: (v, d) => bot?.direct(v.id, d.id),
     link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },
@@ -121,13 +125,13 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
       if (req.method === "GET" && p === "/su-kien") {
         const reset = core.list(v);
         stream(req, res, staff, { res, v, seq: core.db.seq, has: new Set(reset.map((r) => r.id)) });
-        return write(res, { me: core.me(v), reset, ...(v.role === "manager" ? { team: core.team(v) } : {}) });
+        return write(res, { me: core.me(v), hai: !!hai, reset, ...(v.role === "manager" ? { team: core.team(v) } : {}) });
       }
       if (req.method === "POST" && p === "/mo") return json(res, 200, core.open(v, (await body(req)).id));
       if (req.method === "POST" && p === "/lam") {
         const d = await body(req);
         if (!Object.hasOwn(DO, d.viec)) return json(res, 400, { error: "Không rõ việc cần làm." });
-        return json(res, 200, DO[d.viec](v, d) || {});
+        return json(res, 200, (await DO[d.viec](v, d)) || {});
       }
       json(res, 404, { error: "Không có trang này." });
     } catch (e) { if (!res.headersSent) json(res, e instanceof Denied ? 403 : 400, { error: e.message }); else res.end(); }
@@ -152,10 +156,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
   const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Dung", role: "manager" });
   // H·ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
-  let soan = soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
-  if (process.env.ANTHROPIC_API_KEY && !publicUrl) {
+  let soan = publicUrl ? null : soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
+  const that = docTaiLieu(path.join(data, "tai-lieu-khach"));
+  if (process.env.ANTHROPIC_API_KEY && (that || !publicUrl)) {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
-    const model = process.env.CLAUDE_MODEL || MODEL, that = docTaiLieu(path.join(data, "tai-lieu-khach"));
+    const model = process.env.CLAUDE_MODEL || MODEL;
     soan = createSoanAI({ client: new Anthropic(), model, taiLieu: that || Object.entries(LO_MAU).map(([k, v]) => `Lô ${k}: ${v}`).join("\n") });
     kieu = `${model}, ${that ? "tài liệu thật" : "thông tin lô bịa để thử"}`;
   }
