@@ -9,6 +9,7 @@ export function mount(root, api) {
   const MAU = ["#0b6bcb", "#7a4fc0", "#0b7a5b", "#b3472f", "#8a5a00", "#a83a78", "#36648b"];
   const avatar = (name) => { const a = el("span", "av", name.trim().split(/\s+/).slice(-2).map((x) => x[0]).join("").toUpperCase()); a.style.background = MAU[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % MAU.length]; a.setAttribute("aria-hidden", "true"); return a; };
   const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
+  const MAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.2 6.6A16.500 16.500 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.400M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></svg>';
   const now = api.now || Date.now;
   const day = (t) => { const d = new Date(t), n = new Date(now()); if (d.toDateString() === n.toDateString()) return "Hôm nay"; n.setDate(n.getDate() - 1); return d.toDateString() === n.toDateString() ? "Hôm qua" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }); };
   const boss = api.me.role === "manager";
@@ -127,11 +128,11 @@ export function mount(root, api) {
   // ---------- tin nhắn ----------
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
-    // chữ ký đã cho biết ai viết; chỉ ghi thêm khi là lời nhắc nội bộ
-    if (m.from === "nhac") b.append(el("small", "", `Nội bộ, khách không thấy · ${m.by}`));
     if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
     const p = el("p", "", m.text), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
     if (m.sig) p.append("  ", el("span", "sig", `—${m.sig}`));
+    // lời nhắc nội bộ: con mắt gạch chéo sau chữ ký = khách không thấy
+    if (m.from === "nhac") { const i = el("span", "an"); i.innerHTML = MAT; i.title = "Khách không thấy"; i.setAttribute("role", "img"); i.setAttribute("aria-label", "Nội bộ, khách không thấy"); (p.querySelector(".sig") || p).append(" ", i); }
     b.append(p, t); b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
     return b;
   }

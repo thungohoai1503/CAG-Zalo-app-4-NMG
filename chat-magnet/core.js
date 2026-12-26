@@ -194,7 +194,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
 
   // ---------- đọc dữ liệu (đã lọc theo quyền) ----------
   const visible = (v, m) => m.from !== "nhac" || isManager(v) || m.to === v.id;
-  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig ? { sig: m.sig } : {}) });
+  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig || m.from === "nhac" ? { sig: m.sig || signOf(agent(m.by)) } : {}) });
   function row(v, cid) {
     const c = customer(cid);
     if (!canSee(v, c)) return null;
