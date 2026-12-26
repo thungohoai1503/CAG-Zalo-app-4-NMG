@@ -103,12 +103,12 @@ export function mount(root, api) {
   }
   // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
   // H·ai chỉ soạn; người dùng bấm "Dùng câu này" để đưa vào ô nhập, xem lại rồi tự gửi. Lời trao đổi giữ trên máy này, tải lại trang là hết.
-  const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgTab = el("div", "tabs"), mgForm = el("form", "send"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
+  const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgForm = el("form", "send"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
   { const dau = el("header"), gui = el("button", "go mg-gui"), [bang, nutBang, moBang] = camXuc(mgBox, () => mgBox.oninput()), logo = root.querySelector(".logo");
     mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").remove(); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
     gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Tin nhắn"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
-    dau.append(mgDong); mgForm.append(nutBang, mgBox, phu("Nhờ Magnet", BA_CHAM, nhoMg), phu("Ảnh, tệp và link của khách", HINH_ANH, khoTin), gui); mgThan.append(mgLog, mgTab, bang, mgForm); kMg.append(dau, mgThan); main.append(kMg);
+    dau.append(mgDong); mgForm.append(nutBang, mgBox, phu("Nhờ Magnet", BA_CHAM, nhoMg), phu("Ảnh, tệp và link của khách", HINH_ANH, khoTin), gui); mgThan.append(mgLog, bang, mgForm); kMg.append(dau, mgThan); main.append(kMg);
     who.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
     mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; mgForm.classList.toggle("co", !!mgBox.value.trim()); };
     mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
@@ -156,8 +156,6 @@ export function mount(root, api) {
     }));
     mgLog.scrollTop = mgLog.scrollHeight;
     mgBox.oninput();
-    const nhan = button("", "Nhắn Magnet", () => mgBox.focus()); nhan.setAttribute("aria-pressed", "true");
-    mgTab.replaceChildren(nhan, ...(api.hai ? [button("", ...viecSoan())] : []));
   }
   // [chữ, việc] nhờ H·ai soạn: đang gõ dở thì viết lại câu đó
   function viecSoan() {
