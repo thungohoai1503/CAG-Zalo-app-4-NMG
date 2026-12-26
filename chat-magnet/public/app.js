@@ -284,7 +284,7 @@ export function mount(root, api) {
   function menu() {
     const w = el("div", "menu"), b = button("logo", null, () => keo(true));
     // logo MG màu bản nền trắng, nằm trong hình tròn
-    b.innerHTML = '<svg class="mg" viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><i class="cham"></i><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    b.innerHTML = '<svg class="mg" viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     w.append(b); root.append(w);
   }
   // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
@@ -294,7 +294,7 @@ export function mount(root, api) {
   let dangTl = null; // tin đang được trả lời trong khung Magnet, chỉ có trong lúc xử lý câu vừa nhắn
   const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgForm = el("form", "send"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
   { const dau = el("header"), gui = el("button", "go mg-gui"), [bang, nutBang, moBang] = camXuc(mgBox, () => mgBox.oninput()), logo = root.querySelector(".logo");
-    mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").remove(); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
+    mgDong.innerHTML = logo.innerHTML; mgDong.setAttribute("aria-label", "Đóng khung Magnet");
     gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Tin nhắn"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
     dau.append(mgDong); mgForm.append(nutBang, mgBox, gui); mgThan.append(mgLog, bang, tlMg.d, mgForm); cuChi(mgLog); kMg.append(dau, mgThan); main.append(kMg);
@@ -358,7 +358,7 @@ export function mount(root, api) {
   // tin đồng nghiệp nhắn trong nhóm mà chưa xem
   const moiNhat = () => [...rows.values()].filter((r) => r.moi && daBao.get(r.id) !== r.moi.n);
   function docNhom() { const r = rows.get(cur); if (r?.moi && daDoc !== r.moi.n) { daDoc = r.moi.n; Promise.resolve().then(() => api.act("doc", { id: cur })).catch(() => (daDoc = 0)); } }
-  // Magnet nhắc việc: hiện chấm trên logo, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
+  // Magnet nhắc việc: logo nhún nhảy, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
   const treo = new Map(), chua = new Map(), daNhac = new Map(), daBao = new Map(); let daDoc = 0, nhom = [], nChung = 0, docN = 0, gap = "";
   const xung = (t) => (api.me.xung ? t.replace(/Anh\/chị/g, api.me.xung[0].toUpperCase() + api.me.xung.slice(1)).replace(/anh\/chị/g, api.me.xung) : t);
   function nhac(r) {
