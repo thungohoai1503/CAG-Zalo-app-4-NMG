@@ -58,7 +58,7 @@ function chay(luu) {
     khung.addEventListener("pointermove", (e) => Math.hypot(e.clientX - px, e.clientY - py) > 8 && thoi()); for (const t of ["pointerup", "pointercancel", "pointerleave"]) khung.addEventListener(t, thoi); khung.addEventListener("contextmenu", (e) => e.target.closest("header") && e.preventDefault());
     function doiVai() {
       const d = the("dialog", "sheet"), b = the("div", "body"), nut = (t, fn) => { const x = the("button", "dong", t); x.type = "button"; x.onclick = () => { d.close(); fn(); }; b.append(x); }, vai = (v) => () => { xem[i] = v; mo(); };
-      d.setAttribute("aria-label", "Đổi vai để thử"); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; b.append(the("h2", "", "Đổi vai để thử"));
+      d.setAttribute("aria-label", "Đổi vai để thử"); d.onclose = () => d.remove(); let ha = null; d.addEventListener("pointerdown", (e) => (ha = e.target), true); d.addEventListener("click", (e) => { if (e.detail && !ha) { e.preventDefault(); e.stopPropagation(); } }, true); d.onclick = (e) => { if (e.target === d && ha === d) d.close(); }; b.append(the("h2", "", "Đổi vai để thử"));
       for (const a of core.db.agents) nut(a.role === "manager" ? `${a.name}, manager` : a.name, vai(a.id));
       for (const [z, t] of Object.entries(KHACH)) nut(`Khách ${t}`, vai(`kh:${z}`));
       nut("Hương nhắn với H·ai trong Zalo", vai("zl:n1")); nut("Cho 16 phút trôi qua", () => { lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); });
@@ -70,7 +70,7 @@ function chay(luu) {
       const v = () => core.agent(ai);
       ui = mount(goc, { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
         tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
-        act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text), doc: () => core.docNhom(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+        act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text, d.tl)), chuyen: () => void core.chuyenTin(v(), d.id, d.n, d.toi), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text, { tl: d.tl }), doc: () => core.docNhom(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to, d.tl), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
     }
     // Zalo của khách (OA Magnet) và Zalo của NMG (H·ai): cùng kiểu dáng với khung chat
     function zalo() {
@@ -85,6 +85,7 @@ function chay(luu) {
         const l = khach ? core.customerView(id) : bot.log(id);
         log.replaceChildren(...l.map((m, j) => {
           const b = the("div", m.me ? "msg nv me" : "msg kh"); if (!m.me) { const a = the("span", "av"); a.innerHTML = MG; b.append(a); }
+          if (m.tl) { const q = the("div", "tl"); q.append(the("b", "", m.tl.ten), the("span", "", m.tl.text)); b.append(q); }
           if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem)); } if (m.text) b.append(the("p", "", m.text));
           if (m.cid && core.row(core.agent(id), m.cid)) { const k = the("button", "lk", `Chat trực tiếp với ${core.row(core.agent(id), m.cid).name}`); k.type = "button"; k.onclick = () => { bot.direct(id, m.cid); xem[i] = id; mo(); ui.show(m.cid); }; b.append(k); }
           if (j === l.length - 1) b.append(the("time", "", new Date(m.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })));

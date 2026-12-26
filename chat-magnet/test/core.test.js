@@ -178,3 +178,38 @@ test("nhóm ở trang danh sách: NMG chỉ thấy lời mình và manager, khô
   assert.equal(core.me(y).chungMoi, true); core.docChung(y); assert.equal(core.me(y).chungMoi, false); assert.equal(core.me(m).chungMoi, false);
   assert.throws(() => core.nhanChung(m, "alo"), /nhắn cho ai/); assert.throws(() => core.nhanChung({ id: "la" }, "x"));
 });
+
+test("trả lời một tin: câu trích theo quyền người xem, tin nội bộ không bao giờ lộ cho khách", () => {
+  const { core, a, m, owner } = setup(2);
+  const k = core.incoming("z", "Minh Anh", "gọi chị 0901234567 nhé"), v = a(owner(k)), kh = core.open(v, k)[0].n;
+  const nb = core.note(m, k, "khách này khó tính").n;
+  core.send(v, k, "Dạ vâng", undefined, undefined, undefined, kh);
+  assert.deepEqual(core.open(v, k).at(-1).tl, { n: kh, ten: "Minh Anh", text: "gọi chị [SĐT lưu ở NHD] nhé" });
+  assert.match(core.open(m, k).at(-1).tl.text, /0901234567/);
+  assert.equal(core.customerView("z").at(-1).tl.ten, "Minh Anh");
+  core.send(v, k, "trích nhầm", undefined, undefined, undefined, nb);
+  assert.equal(core.open(v, k).at(-1).tl, undefined);
+  assert.ok(!JSON.stringify(core.customerView("z")).includes("khó tính"));
+  core.note(v, k, "Dạ", { tl: nb }); assert.equal(core.open(m, k).findLast((x) => x.from === "nhac").tl.text, "khách này khó tính");
+  // nhóm ở trang danh sách: trích lời NMG này trong tin gửi NMG kia thì người kia không đọc được câu trích
+  core.nhanChung(a("n1"), "chuyện riêng của n1"); const n = core.chung(m).at(-1).n;
+  core.nhanChung(m, "xem nhé", "n2", n); assert.equal(core.chung(a("n2")).at(-1).tl, undefined); assert.equal(core.chung(m).at(-1).tl.n, n);
+});
+
+test("chuyển tiếp: chỉ tới khách mình được xem, che SĐT, tin nội bộ không tới khách", () => {
+  const { core, a, m } = setup(2);
+  const [k1, k2, k3] = ["x", "y", "z"].map((z) => core.incoming(z, `Khách ${z}`, "số chị 0901234567")), n1 = a("n1");
+  for (const [k, to] of [[k1, "n1"], [k2, "n2"], [k3, "n1"]]) if (core.db.customers.find((c) => c.id === k).owner !== to) core.transfer(m, k, to);
+  const goc = core.open(m, k1)[0].n, dem = () => Object.values(core.db.msgs).flat().length, truoc = dem();
+  assert.throws(() => core.chuyenTin(n1, k1, goc, [{ id: k3 }, { id: k2 }]), Denied);
+  assert.throws(() => core.chuyenTin(n1, k2, core.db.msgs[k2][0].n, [{ id: k1 }]), Denied);
+  assert.throws(() => core.chuyenTin(n1, k1, goc, []), /nơi nhận/);
+  assert.equal(dem(), truoc); // sai một nơi thì không gửi nơi nào
+  core.chuyenTin(m, k1, goc, [{ id: k3 }, { id: k1, nhom: true }]);
+  assert.equal(core.customerView("z").at(-1).text, "số chị [SĐT lưu ở NHD]  —Manager");
+  assert.equal(core.open(n1, k1).at(-1).text, "Khách x: “số chị [SĐT lưu ở NHD]”");
+  const nb = core.note(m, k1, "nội bộ").n;
+  assert.throws(() => core.chuyenTin(m, k1, nb, [{ id: k3 }]), Denied);
+  core.nhanChung(m, "riêng n2", "n2"); assert.throws(() => core.chuyenTin(n1, "", core.db.chung.at(-1).n, [{ id: k1, nhom: true }]), Denied);
+  core.send(m, k1, "", undefined, { loai: "danhthiep", ai: "m" }); assert.throws(() => core.chuyenTin(n1, k1, core.db.msgs[k1].at(-1).n, [{ id: k3 }]), Denied);
+});

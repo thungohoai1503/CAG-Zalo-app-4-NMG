@@ -99,7 +99,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   async function traTep(res, v, k) {
     const t = Object.hasOwn(core.db.tep, k) && core.db.tep[k];
     if (!t) throw new Denied("Không tìm thấy tệp này.");
-    core.open(v, t.cid, 1);
+    if (![t.cid, ...(t.them || [])].some((c) => core.row(v, c))) throw new Denied("Không tìm thấy tệp này.");
     const b = kho ? await fs.promises.readFile(path.join(kho, k)) : nhoTep.get(k);
     res.writeHead(200, { "content-type": t.type, "content-length": b.length, "cache-control": "private, no-cache", "content-security-policy": "default-src 'none'; sandbox", "content-disposition": t.type === "application/pdf" ? "attachment" : "inline" });
     res.end(b);
@@ -112,10 +112,12 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     return core.send(v, d.id, d.text, undefined, k);
   }
   const DO = {
-    send: (v, d) => (d.kem ? guiKem(v, d) : (hai || core).send(v, d.id, d.text)),
+    send: (v, d) => (d.kem ? guiKem(v, d) : hai ? hai.send(v, d.id, d.text, d.tl) : core.send(v, d.id, d.text, undefined, undefined, undefined, d.tl)),
+    // tệp chuyển sang khách khác thì người xem được khách đó cũng tải được
+    chuyen: (v, d) => { const k = core.chuyenTin(v, d.id, d.n, d.toi); for (const s of k ? [k.src, ...(k.ds || []).map((a) => a.src)] : []) { const t = String(s).slice(5); if (String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t)) (core.db.tep[t].them ||= []).push(...d.toi.map((x) => x.id)); } save(); },
     tha: (v, d) => core.react(v, d.id, d.n),
     ...Object.fromEntries(["soan", "duyet", "thoi"].map((k) => [k, (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return k === "soan" ? hai.soanNhom(v, d.id, d.dan, d.cu) : hai[k](v, d.id, d.n, !!d.sua); }])),
-    note: (v, d) => void core.note(v, d.id, d.text), doc: (v, d) => core.docNhom(v, d.id), chung: (v) => core.chung(v), nhanChung: (v, d) => core.nhanChung(v, d.text, d.to), docChung: (v) => core.docChung(v), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
+    note: (v, d) => void core.note(v, d.id, d.text, { tl: d.tl }), doc: (v, d) => core.docNhom(v, d.id), chung: (v) => core.chung(v), nhanChung: (v, d) => core.nhanChung(v, d.text, d.to, d.tl), docChung: (v) => core.docChung(v), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
     direct: (v, d) => bot?.direct(v.id, d.id),
     link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },

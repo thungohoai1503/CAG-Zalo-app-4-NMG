@@ -25,9 +25,9 @@ export function createDraft({ core, soan }) {
     if (text && text !== dan) nho.set(`${v.id} ${cid}`, text);
     return { text: text || null };
   }
-  function send(v, cid, text) {
+  function send(v, cid, text, tl) {
     const k = `${v.id} ${cid}`, ai = nho.get(k) === String(text ?? "").trim();
-    const r = core.send(v, cid, text, ai ? "troly" : undefined);
+    const r = core.send(v, cid, text, ai ? "troly" : undefined, undefined, undefined, tl);
     nho.delete(k);
     return r;
   }

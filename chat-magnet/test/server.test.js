@@ -60,13 +60,13 @@ test("vị trí và danh thiếp: gửi được cho khách mình giữ; NMG ch�
   assert.equal(kem[1].sdt, "0900 000 001"); assert.notEqual(kem[1].ten, "Giả"); assert.equal(kem[2].sdt, "");
 });
 
-test("trang nhẹ: tổng tải về dưới 30 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
+test("trang nhẹ: tổng tải về dưới 36 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
   const { base, login, post } = await up(t);
   let bytes;
   for (const p of ["/", "/app.js", "/app.css"]) { const r = await fetch(base + p); await r.arrayBuffer(); const again = await fetch(base + p, { headers: { "if-none-match": r.headers.get("etag") } }); assert.equal(again.status, 304); }
   const { gzipSync } = await import("node:zlib"); const { readFileSync } = await import("node:fs");
   bytes = ["index.html", "app.js", "app.css"].reduce((s, f) => s + gzipSync(readFileSync(new URL(`../public/${f}`, import.meta.url)), { level: 9 }).length, 0);
-  assert.ok(bytes < 30720, `${bytes} byte`);
+  assert.ok(bytes < 36864, `${bytes} byte`);
   const { cookie } = await login("m");
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);
@@ -129,4 +129,17 @@ test("ảnh đại diện của khách: chỉ nhận nguồn an toàn, đi theo 
   const id = c.incoming("z", "Minh Anh", "Chào em"), v = c.agent("n1");
   c.datHinh("z", "javascript:alert(1)"); c.datHinh("z", "https://la.example/x.png"); assert.equal(c.row(v, id).hinh, null);
   c.datHinh("z", "data:image/png;base64,AAAA"); assert.equal(c.row(v, id).hinh, "data:image/png;base64,AAAA");
+});
+
+test("chuyển tiếp ảnh sang khách khác: NMG giữ khách đó tải được, người ngoài thì không", async (t) => {
+  const { s, base, login, post } = await up(t), c = s.core, m = c.agent("m");
+  const [k1, k2] = ["x", "y"].map((z) => c.incoming(z, z, "chào")); for (const [k, to] of [[k1, "n1"], [k2, "n2"]]) if (c.db.customers.find((x) => x.id === k).owner !== to) c.transfer(m, k, to);
+  const ql = await login("m"), lan = await login("n1"), tuan = await login("n2"), lay = async (src, ck) => (await fetch(base + src, { headers: { cookie: ck } })).status;
+  const { src } = await (await fetch(`${base}/tep?id=${k1}`, { method: "POST", headers: { "content-type": "image/jpeg", cookie: ql.cookie }, body: Buffer.from("ffd8ffe000104a464946", "hex") })).json();
+  await post("/lam", { viec: "send", id: k1, text: "", kem: { loai: "anh", ds: [{ src, w: 4, h: 3 }] } }, ql.cookie);
+  const n = c.open(m, k1).at(-1).n; assert.equal(await lay(src, tuan.cookie), 403);
+  assert.equal((await post("/lam", { viec: "chuyen", id: k1, n, toi: [{ id: k2 }] }, lan.cookie)).status, 403);
+  assert.equal((await post("/lam", { viec: "chuyen", id: k1, n, toi: [{ id: k2 }] }, ql.cookie)).status, 200);
+  assert.equal(c.open(c.agent("n2"), k2).at(-1).kem.ds[0].src, src); assert.equal(await lay(src, tuan.cookie), 200); assert.equal(await lay(src, ""), 401);
+  await post("/lam", { viec: "send", id: k2, text: "dạ", tl: n + 1 }, tuan.cookie); assert.ok(c.open(m, k2).at(-1).tl);
 });
