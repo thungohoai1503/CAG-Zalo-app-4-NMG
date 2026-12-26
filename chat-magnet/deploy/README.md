@@ -14,9 +14,9 @@ Cần một máy chủ Ubuntu 24.04 mới, 1 CPU, 1 GB RAM, chưa chạy trang w
    ```bash
    sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw --force enable
    ```
-4. **Code:** khi nhánh này đã gộp vào `main` thì bỏ phần `-b …`.
+4. **Code:**
    ```bash
-   sudo git clone -b claude/peaceful-planck-nq2b2h https://github.com/thungohoai1503/CAG-Zalo-app-4-NMG.git /opt/chat-magnet
+   sudo git clone https://github.com/thungohoai1503/CAG-Zalo-app-4-NMG.git /opt/chat-magnet
    ```
    ```bash
    sudo useradd --system --home /opt/chat-magnet chatmagnet
