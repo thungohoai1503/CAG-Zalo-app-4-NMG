@@ -88,6 +88,7 @@ function chay(luu) {
           if (m.tl) { const q = the("div", "tl"); q.append(the("b", "", m.tl.ten), the("span", "", m.tl.text)); b.append(q); }
           if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem)); } if (m.text) b.append(the("p", "", m.text));
           if (m.cid && core.row(core.agent(id), m.cid)) { const k = the("button", "lk", `Chat trực tiếp với ${core.row(core.agent(id), m.cid).name}`); k.type = "button"; k.onclick = () => { bot.direct(id, m.cid); xem[i] = id; mo(); ui.show(m.cid); }; b.append(k); }
+          if (m.vao) { const k = the("button", "lk", "Mở Chat Magnet"); k.type = "button"; k.onclick = () => { xem[i] = id; mo(); }; b.append(k); }
           if (j === l.length - 1) b.append(the("time", "", new Date(m.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })));
           if (m.cx) b.append(the("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`)); return b;
         })); log.scrollTop = 1e9;

@@ -25,7 +25,7 @@ Cần: máy chủ Ubuntu nhỏ (1 CPU, 1 GB RAM), Node.js 20 trở lên ở `/us
    ```bash
    sudo systemctl daemon-reload && sudo systemctl enable --now chat-magnet && sudo systemctl reload caddy
    ```
-5. **Đăng nhập:** link của manager nằm trong `sudo journalctl -u chat-magnet`. Link của NMG do manager tạo ngay trên trang. Mỗi link dùng một lần, trong 24 giờ.
+5. **Đăng nhập:** link của manager nằm trong `sudo journalctl -u chat-magnet`. Link của NMG do manager tạo ngay trên trang. Mỗi link dùng một lần, trong 24 giờ. Mất điện thoại thì manager nhắn “Khóa máy của …” trong khung Magnet.
 
 Kiểm tra: `https://chat-magnet.nhadat.company/khoe` trả về `{"ok":true}`.
 

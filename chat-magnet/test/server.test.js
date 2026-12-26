@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { start } from "../server.js";
 
 const agents = () => [{ id: "n1", name: "Lan", role: "nmg" }, { id: "n2", name: "Tuấn", role: "nmg" }, { id: "m", name: "QL", role: "manager" }];
+const dung = (base, link, cookie = "", doi) => fetch(base + "/vao", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ k: new URL(link, base).pathname.slice(5), doi }) });
 async function up(t) {
   const s = await start({ port: 0, agents: agents(), rule: { hours: null } });
   t.after(() => s.close());
   const base = `http://127.0.0.1:${s.port}`;
-  const login = async (id) => { const link = s.loginLink(id); const r = await fetch(base + link, { redirect: "manual" }); return { link, cookie: r.headers.get("set-cookie").split(";")[0] }; };
+  const login = async (id) => { const link = s.loginLink(id); const r = await dung(base, link); return { link, cookie: r.headers.get("set-cookie").split(";")[0] }; };
   const post = (p, d, cookie = "") => fetch(base + p, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(d) });
   // đọc luồng sự kiện cho tới khi điều kiện đúng
   async function listen(cookie) {
@@ -24,7 +25,7 @@ test("không đăng nhập thì không đọc được gì; link chỉ dùng m�
   assert.equal((await fetch(base + "/su-kien")).status, 401);
   assert.equal((await post("/mo", { id: "K1" })).status, 401);
   const { link } = await login("n1");
-  assert.equal((await fetch(base + link, { redirect: "manual" })).status, 403);
+  assert.equal((await dung(base, link)).status, 403);
 });
 
 test("qua mạng: NMG khác bị từ chối, và không nhận sự kiện của khách không phải của mình", async (t) => {
@@ -82,7 +83,7 @@ test("chạy thật: tắt Zalo giả, cookie chỉ qua HTTPS, manager tạo lin
   assert.equal((await fetch(B + "/gia-zalo")).status, 404);
   assert.equal((await fetch(B + "/gia/nhan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"zid":"z","text":"x"}' })).status, 404);
   assert.equal((await fetch(B + "/gia/su-kien?zid=z")).status, 404);
-  const vao = async (link) => (await fetch(B + new URL(link).pathname, { redirect: "manual" })).headers.get("set-cookie");
+  const vao = async (link) => (await dung(B, link)).headers.get("set-cookie");
   const lam = (cookie, d) => fetch(B + "/lam", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(d) });
   const ql = await vao(s.loginLink("m"));
   assert.match(ql, /^__Host-mg=.*HttpOnly; Secure; SameSite=Lax; Path=\//);
@@ -150,4 +151,37 @@ test("tìm tin: tải cả đoạn chat, chỉ cho người được xem khách;
   const lan = await login("n1"), tuan = await login("n2"), l = await (await post("/lam", { viec: "het", id: k }, lan.cookie)).json();
   assert.equal(l.length, 71); assert.equal(l[0].text, "gọi [SĐT lưu ở NHD]"); assert.equal(c.open(m, k).length, 50);
   assert.equal((await post("/lam", { viec: "het", id: k }, tuan.cookie)).status, 403);
+});
+
+test("key trong link: tải trước không mất key, máy người khác thì hỏi, link cũ vẫn mở được trên máy đã vào, chỉ lưu dấu băm", async (t) => {
+  const { s, base, login } = await up(t), link = s.loginLink("n1", "K1"), key = new URL(link, base).pathname.slice(5);
+  assert.match(link, /#K1$/); assert.ok(!JSON.stringify(s.core.db).includes(key));
+  for (let i = 0; i < 3; i++) { const r = await fetch(base + link); assert.equal(r.status, 200); assert.equal(r.headers.get("set-cookie"), null); }
+  const ql = await login("m"), r = await dung(base, link, ql.cookie);
+  assert.equal(r.status, 409); assert.deepEqual(await r.json(), { cua: "Lan", may: "QL" });
+  const lan = (await dung(base, link)).headers.get("set-cookie").split(";")[0];
+  assert.equal((await dung(base, link)).status, 403); assert.equal((await dung(base, link, lan)).status, 200);
+  const cu = s.loginLink("n1"); for (const c of Object.values(s.core.db.codes)) c.until = Date.now() - 1;
+  assert.equal((await dung(base, cu)).status, 403, "quá 24 giờ");
+  const moi = await dung(base, s.loginLink("n1"), ql.cookie, true); assert.match(moi.headers.get("set-cookie"), /^mg=/);
+  assert.equal((await fetch(base + "/toi")).status, 401); assert.equal((await fetch(base + "/toi", { headers: { cookie: lan } })).status, 200);
+});
+
+test("tắt máy chủ rồi mở lại thì link đã gửi vẫn dùng được", async (t) => {
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "key-")); t.after(() => fs.rmSync(dir, { recursive: true }));
+  const o = { port: 0, file: path.join(dir, "c.json"), agents: agents() }; let s = await start(o); const link = s.loginLink("n1"); s.close(); s = await start(o); t.after(() => s.close());
+  assert.equal((await dung(`http://127.0.0.1:${s.port}`, link)).status, 200);
+});
+
+test("khóa máy: thoát mọi máy, bỏ key, H·ai ngừng gửi; chỉ manager làm được, mời lại thì mở", async (t) => {
+  const { s, base, login, post, listen } = await up(t), c = s.core, lan = await login("n1"), ql = await login("m");
+  const k = c.incoming("a", "Hoa", "alo"); if (c.db.customers[0].owner !== "n1") c.transfer(c.agent("m"), k, "n1");
+  await new Promise((r) => setTimeout(r, 30)); await s.bot.hear("n1", "mở"); assert.ok(s.bot.log("n1").at(-1).vao);
+  const sot = s.loginLink("n1"), khoa = (id, ck) => post("/lam", { viec: "khoaMay", agent: id }, ck);
+  assert.equal((await khoa("n2", lan.cookie)).status, 403); assert.equal((await khoa("n1", ql.cookie)).status, 200);
+  assert.equal((await post("/mo", { id: k }, lan.cookie)).status, 401); assert.equal((await dung(base, sot)).status, 403);
+  const n = s.bot.log("n1").length, tin = c.customerView("a").length; await s.bot.hear("n1", "mở"); await s.bot.hear("n1", "ok"); c.incoming("a", "Hoa", "còn đó không?"); await new Promise((r) => setTimeout(r, 30)); s.bot.tick();
+  assert.equal(s.bot.log("n1").length, n); assert.equal(c.customerView("a").length, tin + 1);
+  c.incoming("b", "Mai", "alo"); c.incoming("d", "Vy", "alo"); assert.ok(c.db.customers.slice(1).every((x) => x.owner !== "n1"));
+  const { link } = await (await post("/lam", { viec: "link", agent: "n1" }, ql.cookie)).json(); assert.equal((await dung(base, link)).status, 200);
 });

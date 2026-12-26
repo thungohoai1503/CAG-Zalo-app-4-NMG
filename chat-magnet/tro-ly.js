@@ -5,6 +5,7 @@
 export const BOT = { remindMin: 5, directMin: 30, readMs: 2500 };
 const MIN = 60000;
 const flat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toUpperCase().replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
+const MO = /^(MO|MO (MAGNET|CHAT MAGNET|LINK)|LINK|LINK MOI|((EM|ANH|CHI) )?(XIN|CHO|GUI|LAY)( (EM|ANH|CHI))?( XIN)? LINK( MOI| DANG NHAP)?|DANG NHAP)( EM| NHE| NHA| A| DI)*$/;
 // không nhận "đúng" và "dạ": bỏ dấu thì trùng với "dừng", "đã"
 const OK = /^(OK|OKE|OKAY|OKIE|YES|DONG Y|DUOC|GUI|GUI DI|GUI LUON)( EM| NHE| NHA| A)*$/;
 const LATER = /^(DE SAU|BO QUA|KHACH KHAC)( EM| NHE| NHA| A)*$/;
@@ -91,7 +92,7 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
       if (x.shown) say(aid, gone);
       pump(aid);
     }
-    if (!c.owner || !c.wait || isDirect(c.owner, cid)) return;
+    if (!c.owner || !c.wait || core.agent(c.owner)?.khoa || isDirect(c.owner, cid)) return;
     const q = queue(c.owner), x = q.find((y) => y.cid === cid), { n } = pending(core.agent(c.owner), cid);
     if (!x) q.push({ cid, n, text: null, shown: 0, token: 0 });
     else if (x.n !== n) { x.n = n; x.shown = 0; x.text = null; }
@@ -116,7 +117,9 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
   // NMG nhắn cho trợ lý
   async function hear(aid, raw) {
     const a = core.agent(aid), text = String(raw ?? "").trim().slice(0, 2000);
-    if (!a || a.off || a.role !== "nmg" || !text) return;
+    if (!a || a.off || a.khoa || !text) return; // máy bị khóa thì người cầm điện thoại không gửi được gì cho khách
+    if (MO.test(flat(text))) { put(aid, { me: true, text }); return put(aid, { text: "Dạ link mới đây ạ. Link chỉ dành cho anh/chị, dùng một lần trong 24 giờ, đừng chuyển cho ai nhé.", vao: true }); }
+    if (a.role !== "nmg") return;
     put(aid, { me: true, text });
     const q = queue(aid), x = q[0], k = flat(text);
     if (!x) return say(aid, "Dạ hiện chưa có khách nào đang chờ anh/chị ạ.");
@@ -149,13 +152,14 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
   }
 
   function tick() {
-    for (const c of core.db.customers) if (c.owner && c.wait) {
+    for (const c of core.db.customers) if (c.owner && c.wait && !core.agent(c.owner)?.khoa) {
       sync(c.id);
       const left = c.due && Math.ceil((c.due - now()) / MIN);
       if (left > 0 && left <= BOT.remindMin && c.reminded !== c.due && !isDirect(c.owner, c.id)) { c.reminded = c.due; say(c.owner, `Khách ${c.name} còn ${left} phút là chuyển cho người khác. Anh/chị trả lời giúp em nhé.`, c.id); }
     }
   }
-  return { sync, hear, direct, tick, log: (aid) => S.log[aid] || [] };
+  const khoa = (aid) => { S.q[aid] = []; };
+  return { sync, hear, direct, tick, khoa, log: (aid) => S.log[aid] || [] };
 }
 
 // ---------- soạn mẫu cho bản chạy thử: dữ liệu lô là BỊA, chỉ để bấm thử. Bản thật thay bằng AI đọc giỏ hàng thật. ----------

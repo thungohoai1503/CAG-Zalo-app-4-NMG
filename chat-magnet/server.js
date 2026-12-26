@@ -55,20 +55,31 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   if (live && soan === soanMau) soan = null; // câu mẫu có thông tin bịa, không bao giờ dùng với khách thật
   const hai = soan && createDraft({ core, soan });
   // trợ lý chỉ chạy ở bản thử (Zalo giả); chạy thật cần nối kênh Zalo của bot và AI
-  if (!live) bot = createAssistant({ core, soan, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, bot.log(aid)); } });
+  if (!live) bot = createAssistant({ core, soan, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, zaloNmg(aid)); } });
   core.sync(agents);
   for (const [k, s] of Object.entries(core.db.sessions)) if (s.until < Date.now()) delete core.db.sessions[k];
 
-  // link đăng nhập dùng một lần; máy đã đăng nhập thì giữ 30 ngày. Gửi lại link cho người khác là vô hiệu.
-  const codes = new Map();
-  const loginLink = (id) => { const c = crypto.randomBytes(18).toString("base64url"); codes.set(hash(c), { id, until: Date.now() + CODE_MS }); return `${publicUrl || ""}/vao/${c}`; };
+  // Mọi link gửi cho nhân viên đều kèm key riêng: dùng một lần, trong 24 giờ; máy đã vào thì giữ 30 ngày. Link đã mở mà chuyển cho người khác là vô hiệu.
+  // Chỉ lưu dấu băm của key, nên đọc được file dữ liệu cũng không vào được.
+  const codes = (core.db.codes ||= {});
+  const loginLink = (id, cid) => { for (const k in codes) if (codes[k].until < Date.now()) delete codes[k]; const c = crypto.randomBytes(18).toString("base64url"); codes[hash(c)] = { id, until: Date.now() + CODE_MS }; save(); return `${publicUrl || ""}/vao/${c}${cid ? `#${cid}` : ""}`; };
+  // tin của H·ai trên Zalo: gắn link lúc gửi, không ghi link vào dữ liệu
+  const linkCua = new WeakMap();
+  function zaloNmg(aid) { const a = core.agent(aid); return bot.log(aid).map((m) => { if ((!m.cid && !m.vao) || !a || a.off || a.khoa) return m; if (!linkCua.has(m)) linkCua.set(m, loginLink(aid, m.cid)); return { ...m, link: linkCua.get(m) }; }); }
+  // mất điện thoại: mọi máy của người đó thoát ngay, key chưa dùng cũng bỏ
+  function khoaMay(v, id) {
+    core.khoaMay(v, id); bot?.khoa(id);
+    for (const o of [codes, core.db.sessions]) for (const k in o) if (o[k].id === id) delete o[k];
+    for (const s of [...staff]) if (s.v.id === id) s.res.end();
+    save();
+  }
   function viewer(req) {
     const t = (req.headers.cookie || "").split(/;\s*/).find((x) => x.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
     const s = t && core.db.sessions[hash(t)];
     const v = s && s.until > Date.now() && core.agent(s.id);
-    return v && !v.off ? v : null;
+    return v && !v.off && !v.khoa ? v : null;
   }
-  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
+  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/vao/": ["vao.html", "text/html"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
   if (live) delete FILES["/gia-zalo"];
   const cache = {};
   for (const [u, [f, type]] of Object.entries(FILES)) { const raw = fs.readFileSync(path.join(here, "public", f)); cache[u] = { gz: zlib.gzipSync(raw, { level: 9 }), type, etag: `"${hash(raw).slice(0, 16)}"` }; }
@@ -120,8 +131,9 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     ...Object.fromEntries(["soan", "duyet", "thoi"].map((k) => [k, (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return k === "soan" ? hai.soanNhom(v, d.id, d.dan, d.cu) : hai[k](v, d.id, d.n, !!d.sua); }])),
     note: (v, d) => void core.note(v, d.id, d.text, { tl: d.tl }), doc: (v, d) => core.docNhom(v, d.id), chung: (v) => core.chung(v), nhanChung: (v, d) => core.nhanChung(v, d.text, d.to, d.tl), docChung: (v) => core.docChung(v), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
+    khoaMay: (v, d) => khoaMay(v, d.agent),
     direct: (v, d) => bot?.direct(v.id, d.id),
-    link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },
+    link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); a.khoa = false; return { link: loginLink(a.id) }; },
   };
 
   const server = http.createServer(async (req, res) => {
@@ -131,28 +143,31 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     try {
       if (p === "/khoe") return json(res, 200, { ok: true });
       if (live && p.startsWith("/gia")) return json(res, 404, { error: "Không có trang này." });
-      if (req.method === "GET" && Object.hasOwn(cache, p)) {
-        const f = cache[p];
+      const trang = p.startsWith("/vao/") ? "/vao/" : p;
+      if (req.method === "GET" && Object.hasOwn(cache, trang)) {
+        const f = cache[trang];
         if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, { etag: f.etag }); return res.end(); }
         res.writeHead(200, { "content-type": `${f.type}; charset=utf-8`, "content-encoding": "gzip", etag: f.etag, "cache-control": "no-cache" });
         return res.end(f.gz);
       }
-      if (req.method === "GET" && p.startsWith("/vao/")) {
-        const k = hash(p.slice(5)), c = codes.get(k);
-        // máy này đã đăng nhập rồi thì bấm lại link cũ vẫn vào được
-        if (!c || c.until < Date.now()) { res.writeHead(viewer(req) ? 302 : 403, viewer(req) ? { location: "/" } : { "content-type": "text/plain; charset=utf-8" }); return res.end(viewer(req) ? "" : "Link đã dùng hoặc hết hạn. Nhờ NHD gửi link mới nhé."); }
-        codes.delete(k);
+      // mở trang /vao/… chưa làm mất key; trang chạy lên mới gọi vào đây để dùng key
+      if (req.method === "POST" && p === "/vao") {
+        const d = await body(req), k = hash(String(d.k || "")), c = Object.hasOwn(codes, k) && codes[k], v = viewer(req), a = c && c.until > Date.now() && core.agent(c.id);
+        if (!a || a.off || a.khoa) return json(res, v ? 200 : 403, v ? {} : { error: "Link đã dùng hoặc hết hạn." }); // máy đã đăng nhập thì link cũ vẫn mở được
+        if (v && v.id !== a.id && !d.doi) return json(res, 409, { cua: a.name, may: v.name });
+        delete codes[k]; save();
+        if (v?.id === a.id) return json(res, 200, {});
         const t = crypto.randomBytes(24).toString("base64url");
-        core.db.sessions[hash(t)] = { id: c.id, until: Date.now() + SESSION_MS };
-        save();
-        res.writeHead(302, { location: "/", "set-cookie": `${COOKIE}=${t}; HttpOnly;${live ? " Secure;" : ""} SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}` });
-        return res.end();
+        core.db.sessions[hash(t)] = { id: a.id, until: Date.now() + SESSION_MS };
+        res.setHeader("set-cookie", `${COOKIE}=${t}; HttpOnly;${live ? " Secure;" : ""} SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}`);
+        return json(res, 200, {});
       }
+      if (req.method === "GET" && p === "/toi") return json(res, viewer(req) ? 200 : 401, {});
       // ---------- Zalo giả (bản thật sẽ thay bằng webhook và API của OA) ----------
       if (req.method === "POST" && p === "/gia/nhan") { const d = await body(req); core.incoming(String(d.zid), d.name, d.text); return json(res, 200, {}); }
       if (req.method === "GET" && p === "/gia/su-kien") { const zid = url.searchParams.get("zid"); stream(req, res, buyers, { res, zid }); return write(res, core.customerView(zid)); }
       if (req.method === "POST" && p === "/gia/nmg/nhan") { const d = await body(req); await bot.hear(String(d.zid), d.text); return json(res, 200, {}); }
-      if (req.method === "GET" && p === "/gia/nmg/su-kien") { const aid = url.searchParams.get("zid"); stream(req, res, phones, { res, aid }); return write(res, bot.log(aid)); }
+      if (req.method === "GET" && p === "/gia/nmg/su-kien") { const aid = url.searchParams.get("zid"); stream(req, res, phones, { res, aid }); return write(res, zaloNmg(aid)); }
       // ---------- nhân viên ----------
       const v = viewer(req);
       if (!v) return json(res, 401, { error: "Bạn chưa đăng nhập." });

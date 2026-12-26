@@ -198,3 +198,9 @@ test("nhóm Magnet: H·ai soạn, người kia đồng ý được; có tin mớ
   s.core.transfer(s.m, "K1", "n2"); assert.equal(nhom(s.core.agent("n2")).length, 0, "NMG nhận khách sau không đọc được nhóm cũ");
   await assert.rejects(h.soanNhom(a, "K1"), /Không tìm thấy/);
 });
+
+test("nhắn “mở” thì có link mới, không lẫn với câu muốn nói với khách", async () => {
+  const s = setup(); await s.kh("A", "lô 29 ở đâu?");
+  for (const t of ["Mở", "mở link nhé", "cho em xin link", "Gửi link mới", "đăng nhập"]) { await s.nmg(t); assert.equal(s.bot.log("n1").at(-1).vao, true, t); }
+  await s.nmg("mở bán tháng 3 ạ"); assert.ok(!s.bot.log("n1").at(-1).vao); await s.nmg("gửi link dự án cho khách"); assert.ok(!s.bot.log("n1").at(-1).vao);
+});

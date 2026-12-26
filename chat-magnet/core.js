@@ -71,7 +71,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
 
   // ---------- chia khách: xoay vòng có trọng số, bỏ qua người đã từng giữ khách này ----------
   function pick(c) {
-    const list = db.agents.filter((a) => a.role === "nmg" && !a.off && !a.busy && !a.locked && !c.held.includes(a.id));
+    const list = db.agents.filter((a) => a.role === "nmg" && !a.off && !a.busy && !a.locked && !a.khoa && !c.held.includes(a.id));
     if (!list.length) return null;
     let total = 0;
     for (const a of list) { const w = weight(a.id); total += w; a.cur = (a.cur || 0) + w; }
@@ -237,6 +237,8 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
     } else throw new Error("Không rõ việc cần ghi.");
     onChange(c.id);
   }
+  // mất điện thoại: không vào được, không nhận khách mới, tới khi manager gửi link đăng nhập mới
+  function khoaMay(v, id) { needManager(v); const a = agent(id); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); a.khoa = true; onChange(null); }
   function unlock(v, id) { needManager(v); const a = agent(id); if (a) { a.locked = false; a.missed = 0; onChange(null); } }
   function busy(v, on) { v.busy = !!on; onChange(null); }
 
@@ -287,5 +289,5 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh"), ...trichTin(null, m, c.id) })) : []; };
 
-  return { db, rule: R, BOT_SIGN, agent, signOf, hidePhone, moTa, incoming, datHinh, send, chuyenTin, react, khachTha, note, nhanChung, chung, docChung, docNhom, nhap, xongNhap, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, BOT_SIGN, agent, signOf, hidePhone, moTa, incoming, datHinh, send, chuyenTin, react, khachTha, note, nhanChung, chung, docChung, docNhom, nhap, xongNhap, transfer, mark, unlock, khoaMay, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

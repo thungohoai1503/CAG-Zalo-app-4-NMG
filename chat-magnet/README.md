@@ -2,7 +2,7 @@
 
 Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager xem và phụ. Tách hẳn khỏi bot đang chạy, chưa nối Zalo OA thật.
 
-- Chạy: `node chat-magnet/server.js`, không cần cài gì. Màn hình in link Zalo giả và link đăng nhập từng người (dùng một lần, máy đó nhớ 30 ngày).
+- Chạy: `node chat-magnet/server.js`, không cần cài gì. Màn hình in link Zalo giả và link đăng nhập từng người.
 - Gộp thành một file bấm thử: `node chat-magnet/ban-thu/dong-goi.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Màn hình chỉ có app; nhấn giữ title để đổi vai (NMG, manager, khách) hoặc cho 16 phút trôi qua.
 - `core.js`: luật chia khách và quyền xem. `server.js`: đăng nhập, đẩy tin. `public/`: giao diện, không dùng thư viện.
 
@@ -16,6 +16,7 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - Mỗi lúc chỉ hỏi về một khách, luôn kèm tên. Chưa OK thì không gửi gì cho khách.
 - Tin gửi khách luôn có chữ ký nằm cùng hàng với chữ cuối câu, sau 2 khoảng trắng: câu trợ lý soạn ký `—H·ai` (kể cả khi NMG duyệt), lời NMG tự gõ ký `—Hương`, manager ký `—Dung`. Hai người trùng tên thì ký cả họ tên, hoặc đặt `sign` trong danh sách nhân sự.
 - Không có thông tin thì nói không có, không đoán. Câu nào hỏi giá cũng hỏi lại NMG.
+- **Đăng nhập không cần mật khẩu:** mọi link H·ai gửi đều kèm key riêng của người nhận, dùng một lần trong 24 giờ, mở ra là vào đúng khách; máy đó nhớ 30 ngày. Ứng dụng chat tải trước link để xem trước thì key vẫn còn. Link hết hạn: nhắn “mở” cho H·ai để lấy link mới. Mất điện thoại: manager nhắn “Khóa máy của Hương” trong khung Magnet, mở lại bằng “Mời Hương đăng nhập”. Khi nối Zalo thật, phải gắn đúng tài khoản Zalo của từng người trước khi H·ai gửi link.
 - NMG mở link hoặc tự nhắn thì trợ lý thôi soạn cho khách đó 30 phút.
 - Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H·ai soạn bằng Sonnet (`soan-ai.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H·ai dùng câu mẫu.
 - H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).

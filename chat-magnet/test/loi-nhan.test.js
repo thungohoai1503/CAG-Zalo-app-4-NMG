@@ -72,3 +72,8 @@ test("trang danh sách: manager gọi tên ai thì nhắn người đó", async 
   const { goiTen } = await import("../public/app.js"), g = (t) => { const x = goiTen(t, nmg); return x && (x.all ? "*" : x.ai.map((a) => a.id).join()); };
   for (const [t, id] of [["Hương ơi gọi Anh Khánh ngay nhé", "n1"], ["Nhắc em Tuấn gọi khách", "n2"], ["Mọi người ơi họp nhé", "*"], ["Hà ơi", "n3,n4"], ["Lê Hà ơi", "n4"], ["Khách này gấp", null], ["Hươngg ơi", null]]) assert.equal(g(t), id, t);
 });
+
+test("manager khóa máy", () => {
+  for (const t of ["Khóa máy của Hương", "khoá máy Hương nhé", "Khóa điện thoại của chị Hương"]) { const y = hieu(t, o); assert.equal(y.viec, "khoa", t); assert.deepEqual(y.ai.map((a) => a.name), ["Hương"], t); }
+  assert.equal(v("Khóa máy của Hương", { boss: false }), "dan");
+});

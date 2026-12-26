@@ -68,6 +68,7 @@ export function hieu(cau, { boss = false, khach = "", nmg = [], doi = "" } = {})
   }
   if ((m = k.match(/^(?:(?:ghi|ghi nhan|danh dau)(?: (.+?))?(?: da)?|(.+?) da) (tham quan|coc)( roi)?$/)) && (!(m[1] || m[2]) || la(m[1] || m[2]) || m[1] === "da")) return { viec: m[3] === "coc" ? "deposit" : "visit" };
   if (boss && (m = k.match(/^(?:moi|gui link|lay link|tao link)(?: (.+?))? dang nhap$/))) return { viec: "moi", ai: m[1] ? tim(m[1]) : [], ten: m[1] };
+  if (boss && (m = k.match(/^khoa(?: het)?(?: cac)? (?:may|dien thoai)(?: cua)?(?: (.+))?$/))) return { viec: "khoa", ai: m[1] ? tim(m[1]) : [], ten: m[1] };
   return { viec: "dan" };
 }
 // Trong nhóm về một khách, câu không phải lời nhờ quen thuộc: là nói với H·ai hay đồng nghiệp nói với nhau?
@@ -94,7 +95,7 @@ export const HOI_DS = /^(con |co )?(ai|(nhung )?khach nao|may khach|bao nhieu kh
 export function hieuDs(cau, { boss = false, khach = [], nmg = [], doi = "" } = {}) {
   const k = chuan(cau).replace(/\?/g, "").trim(), co = (ten) => ` ${k} `.includes(` ${boDau(ten).trim()} `), dai = (l) => l.filter((x) => co(x.name)).sort((a, b) => b.name.length - a.name.length);
   const ai = dai(khach), kh = ai[0], n = boss ? dai(nmg)[0] : null, chung = hieu(cau, { boss, nmg, doi });
-  if (["ok", "khong", "giup", "moi"].includes(chung.viec) || (doi && chung.viec === doi)) return chung;
+  if (["ok", "khong", "giup", "moi", "khoa"].includes(chung.viec) || (doi && chung.viec === doi)) return chung;
   if (kh) {
     if (ai[1] && boDau(ai[1].name) === boDau(kh.name)) return { viec: "trung", ten: kh.name };
     const y = hieu(cau, { boss, khach: kh.name, nmg }), ten = boDau(kh.name).trim();
@@ -417,7 +418,7 @@ export function mount(root, api) {
     if (cur && y.viec === "dan" && HOI_DS.test(boDau(t))) { const z = hoiDs(); if (["loc", "tomtat"].includes(z.viec)) y = z; }
     const r = rows.get(cur || y.kh || cho1?.kh), ds = nmg.filter((a) => a.id !== r?.ownerId);
     const l = loi.get(id) || [], them = (x) => l.push({ sau: cuoiNhom(), ...x }), dap = (text, x) => { if (loi.get(id) !== l) return; [].concat(text).forEach((t, i, a) => them({ ...(t.khach ? t : { text: t }), rieng: i === a.length - 1, ...x })); if ((cur || "") === id) veMg(); };
-    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true, sau: cuoiNhom() }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x, rieng: true, sau: doi.sau }); if ((cur || "") === id) veMg(); }); };
+    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true, sau: cuoiNhom() }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r?.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x, rieng: true, sau: doi.sau }); if ((cur || "") === id) veMg(); }); };
     const hoiLai = (text, ok) => { treo.set(id, { ok, lai: () => hoiLai(text, ok), sau: cuoiNhom() }); dap(`${text} Anh/chị nhắn OK để em làm, không thì nhắn Không ạ.`); };
     const chon = (text, doi, d) => { treo.set(id, { doi, kh: r?.id }); const ranh = d.filter((a) => !a.locked && !a.busy).sort((a, b) => a.holding - b.holding || b.score - a.score).slice(0, 2); dap(`${text} ${doi === "chuyen" && !/trùng/.test(text) && ranh[0] ? `${noiTen(ranh)} đang giữ ít khách nhất.` : d.length < 7 ? `${noiTen(d, "hay")}?` : "Anh/chị nhắn tên giúp em ạ."}`); };
     loi.set(id, l); treo.delete(id);
@@ -438,7 +439,7 @@ export function mount(root, api) {
         const ten = [r.owner, ...nhom.filter((m) => !m.me && m.via !== "hai").map((m) => m.sig)].filter(Boolean);
         if (y.viec === "dan" && api.hai && noiVoiHai(t, { khach: r.name, ten, sau: cuoi?.via === "hai" && cuoi.me })) return hoi(t, boHai(t));
         const la = y.viec === "nhan" && y.ai.length && !y.ai.some((a) => a.id === r.ownerId);
-        if (["dan", "sua", "soan", "vietlai"].includes(y.viec) || (y.viec === "nhan" && !la) || (!boss && ["chuyen", "visit", "deposit", "moi"].includes(y.viec))) return noi();
+        if (["dan", "sua", "soan", "vietlai"].includes(y.viec) || (y.viec === "nhan" && !la) || (!boss && ["chuyen", "visit", "deposit", "moi", "khoa"].includes(y.viec))) return noi();
         if (y.viec === "report" && y.text) return Promise.resolve().then(() => api.act("mark", { id, what: "report", text: y.text })).catch((e) => dap(e.message));
       }
     }
@@ -449,7 +450,7 @@ export function mount(root, api) {
       const cuoi = nhom.at(-1), traLoi = cuoi && !cuoi.me && (l.at(-1)?.sau ?? 0) < cuoi.n, goi = boss && goiTen(t, nmg), hoiAi = /\?\s*$|(^| )(may|bao nhieu|the nao|sao roi|ra sao)( |$)/.test(boDau(t)) && !/(^| )oi([ ,]|$)/.test(boDau(t));
       const gui = (to) => guiNhom(t, to).catch(() => {});
       if (cho1?.nhanGi) { const g = goiTen(t, nmg); if (g && (g.all || g.ai.length === 1)) return guiNhom(cho1.nhanGi, g.all ? "*" : g.ai[0].id).catch(() => {}); }
-      if (goi && !(hoiAi && ["loc", "diem"].includes(y.viec)) && !(y.viec === "nhan" && r) && !["moi", "chuyen"].includes(y.viec)) {
+      if (goi && !(hoiAi && ["loc", "diem"].includes(y.viec)) && !(y.viec === "nhan" && r) && !["moi", "khoa", "chuyen"].includes(y.viec)) {
         if (goi.all) return gui("*");
         if (goi.ai.length === 1) return gui(goi.ai[0].id);
         them({ me: true, text: t }); return chon("Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em:", "", goi.ai), void treo.set(id, { nhanGi: t });
@@ -485,6 +486,11 @@ export function mount(root, api) {
       if (!api.link) return dap("Bản chạy thử không có link đăng nhập ạ.");
       if (y.ai.length !== 1) return chon("Anh/chị muốn mời ai ạ?", "moi", y.ai.length ? y.ai : nmg);
       return api.link(y.ai[0].id).then((x) => dap(`Anh/chị gửi link này cho ${y.ai[0].name}. Link dùng một lần, trong 24 giờ:\n${x.link.startsWith("/") ? location.origin + x.link : x.link}`), (e) => dap(e.message));
+    }
+    if (y.viec === "khoa") {
+      if (!api.link) return dap("Bản chạy thử không có máy nào để khóa ạ.");
+      if (y.ai.length !== 1) return chon("Anh/chị muốn khóa máy của ai ạ?", "khoa", y.ai.length ? y.ai : nmg);
+      const a = y.ai[0]; return hoiLai(`Khóa mọi máy của ${a.name}? ${a.name} thoát ngay, H·ai ngừng nhắn và ${a.name} không nhận khách mới, tới khi anh/chị mời đăng nhập lại.`, () => lam("khoaMay", { agent: a.id }, `Dạ em đã khóa mọi máy của ${a.name}. Khi có máy mới, anh/chị nhắn em “Mời ${a.name} đăng nhập” ạ.`));
     }
     // tham quan, cọc: cộng điểm cho NMG và không gỡ được, nên hỏi lại
     const v = y.viec === "visit" ? "tham quan" : "cọc";
