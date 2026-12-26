@@ -24,7 +24,7 @@ export const normalize = (s) =>
     .replace(/Đ/g, "D")
     .toUpperCase();
 
-// quyền lợi gửi NMG ngay sau khi lên hạng (theo lộ trình NMG trên Tablen; sửa thì sửa cả knowledge/hang-ctv.md).
+// quyền lợi gửi NMG ngay sau khi lên hạng (theo lộ trình NMG trên Tablen; sửa thì sửa cả knowledge/nmg-levels.md).
 // Kiểu trình bày: mỗi quyền lợi một biểu tượng, từ khoá đậm, con số tô màu ([[…]] là kiểu chữ, xem src/rich.js).
 const BENEFITS = {
   connector: [

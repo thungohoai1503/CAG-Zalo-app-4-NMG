@@ -24,7 +24,7 @@ chatlog.prune();
 // link mời + mã QR từng đội: lượt quét ghi vào data/invites.jsonl
 const invites = createInvites({ file: path.join(root, env.DATA_DIR || "data", "invites.jsonl"), store, external: env.INVITE_STATIC === "1" });
 const publicUrl = (env.PUBLIC_URL || "").trim();
-// bài kiểm tra: câu hỏi soạn riêng (scripts/nap-cau-hoi.js) và chép từ web app. Chưa đủ câu cơ bản thì người hỗ trợ duyệt như cũ.
+// bài kiểm tra: câu hỏi soạn riêng (scripts/load-questions.js) và chép từ web app. Chưa đủ câu cơ bản thì người hỗ trợ duyệt như cũ.
 const quiz = createQuiz({ file: path.join(root, env.DATA_DIR || "data", "quiz.json"), store });
 // giỏ hàng lấy từ web app booking (chỉ đọc file SQLite của web app). Để trống WEBAPP_DB = dùng giỏ hàng mẫu.
 const webappDb = (env.WEBAPP_DB || "").trim() ? path.resolve(root, env.WEBAPP_DB.trim()) : "";
@@ -45,7 +45,7 @@ const zaloInfo = env.ZALO_ENABLED === "1" ? { status: { state: "starting", note:
 startSimServer({ core, store, sim, ai, port: Number(env.PORT || 3300), bank, invite: { publicUrl, port: publicPort }, zalo: zaloInfo, admin: { chatlog, invites, publicUrl, password: (env.ADMIN_WEB_PASSWORD || "").trim() } });
 // cổng công khai: chỉ trang mời + ảnh QR (đưa ra Internet bằng Cloudflare Tunnel). Không mở cổng PORT ra ngoài.
 startInviteServer({ invites, store, port: publicPort, publicUrl, botPhone: env.ZALO_BOT_PHONE || "" });
-if (!quiz.enabled()) console.log("[quiz] Chưa có đủ câu hỏi cơ bản (node scripts/nap-cau-hoi.js): NMG mới chờ người hỗ trợ duyệt như cũ.");
+if (!quiz.enabled()) console.log("[quiz] Chưa có đủ câu hỏi cơ bản (node scripts/load-questions.js): NMG mới chờ người hỗ trợ duyệt như cũ.");
 if (!publicUrl) console.log("[moi] Chưa đặt PUBLIC_URL: lệnh QR của người hỗ trợ chưa có link mời.");
 if (!bank.token) console.log("[bank] Chưa đặt BANK_TOKEN: cổng nhận tin ngân hàng /api/bank đang tắt.");
 

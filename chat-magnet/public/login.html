@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#2f78f0"><title>Magnet</title><link rel="icon" href="/logo.svg" type="image/svg+xml">
+<style>:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;font:17px/1.5 system-ui;overflow-wrap:anywhere}img{width:72px;height:72px;padding:8px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0003}p{margin:0;max-width:320px}[hidden]{display:none!important}form,button,input{width:100%;max-width:320px}input,button{font:inherit;min-height:48px;padding:0 14px;border-radius:24px;border:1px solid light-dark(#c9d1dc,#46505e);background:transparent;color:inherit}button{border:0;background:#1f68e5;color:#fff;font-weight:600}.phu{background:transparent;color:inherit}label{display:block;margin-bottom:8px}</style></head>
+<body><img src="/logo.svg" alt=""><p id="chu" role="status">Đang mở…</p><button id="doi" hidden></button><button id="giu" class="phu" hidden></button>
+<form id="f" hidden><label for="link">Hoặc dán link vào đây</label><input id="link" autocomplete="off" autocapitalize="off" spellcheck="false"></form>
+<script>{
+// Key chỉ mất hiệu lực khi trang này chạy thật: ứng dụng chat tải trước link để hiện ảnh xem trước thì key vẫn còn nguyên.
+const $ = (i) => document.getElementById(i), noi = (t) => ($("chu").textContent = t), xin = "Nhắn “mở” cho H·ai trên Zalo để lấy link mới, hoặc nhờ manager gửi nhé.";
+let k = location.pathname.slice(5), kh = /^#K\d+$/.test(location.hash) ? location.hash : "";
+const vao = () => location.replace("/" + kh);
+async function mo(doi) {
+  $("doi").hidden = $("giu").hidden = $("f").hidden = true; noi("Đang mở…");
+  let r, j; try { r = await fetch("/vao", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k, doi }) }); j = await r.json(); } catch { noi("Mạng đang yếu, chưa mở được."); $("doi").textContent = "Thử lại"; $("doi").onclick = () => mo(doi); return void ($("doi").hidden = false); }
+  if (r.ok) return vao();
+  if (j.may) { noi(`Link này của ${j.cua}, còn máy đang mở bằng tên ${j.may}.`); $("doi").textContent = `Đổi sang ${j.cua}`; $("doi").onclick = () => mo(true); $("giu").textContent = `Giữ ${j.may}`; $("giu").onclick = vao; return void ($("doi").hidden = $("giu").hidden = false); }
+  noi(`${k ? "Link này đã dùng hoặc hết hạn." : "Máy này chưa đăng nhập."} ${xin}`); $("f").hidden = false;
+}
+const dan = () => { const m = $("link").value.match(/\/vao\/([\w-]{20,})(#K\d+)?/); if (m) { k = m[1]; kh = m[2] || kh; $("link").value = ""; mo(); } };
+$("link").oninput = dan; $("f").onsubmit = (e) => { e.preventDefault(); dan(); if (!$("f").hidden) noi("Link chưa đúng. Chép cả link H·ai gửi rồi dán lại nhé."); };
+mo();
+}</script></body></html>

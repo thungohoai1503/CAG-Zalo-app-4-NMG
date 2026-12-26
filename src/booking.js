@@ -720,7 +720,7 @@ Khách chuyển xong anh/chị nhắn em một tiếng nhé.`
   return { route, expireHolds, cartContext, syncUnit, preview, onBankMessage, applyCatalog, usedSlots, depositOf, depositQr, upsertProject, upsertUnit, deleteUnit, importUnits, ownCatalog, parsePrice: num };
 }
 
-// ---------- dữ liệu thử: 36 căn block A/B/C, giá khớp bảng giá trong test/knowledge/du-an-mau.md ----------
+// ---------- dữ liệu thử: 36 căn block A/B/C, giá khớp bảng giá trong test/knowledge/sample-project.md ----------
 export function seedCart(store) {
   const db = store.db;
   db.projects = [{ id: "P1", name: "Khu nhà phố Mẫu", commissionRate: 1.5, holdHours: 24, deposit: 100_000_000 }];

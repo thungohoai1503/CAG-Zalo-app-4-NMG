@@ -1,0 +1,22 @@
+[Unit]
+Description=Chat Magnet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=chatmagnet
+WorkingDirectory=/opt/chat-magnet
+Environment=CHAT_PUBLIC_URL=https://chat-magnet.nhadat.company
+Environment=CHAT_DATA=/var/lib/chat-magnet
+ExecStart=/usr/bin/node chat-magnet/server.js
+Restart=always
+RestartSec=2
+StateDirectory=chat-magnet
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
