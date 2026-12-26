@@ -38,7 +38,7 @@ test("NMG nói lại: trợ lý đưa xem trước, OK mới gửi đúng câu �
   assert.deepEqual(s.got("Miss A"), []);
   await s.nmg("Chào chị, em gọi chị lúc 3 giờ nhé");
   await s.nmg("gửi đi");
-  assert.deepEqual(s.got("Miss A"), ["Chào chị, em gọi chị lúc 3 giờ nhé  –1"]);
+  assert.deepEqual(s.got("Miss A"), ["Chào chị, em gọi chị lúc 3 giờ nhé  —1"]);
 });
 
 test("không có thông tin thì không bịa; OK lúc đó không gửi gì", async () => {
@@ -120,17 +120,17 @@ test("chữ ký: H·ai cho câu trợ lý soạn, tên NMG cho lời NMG, tên m
   s.core.sync([{ id: "n1", name: "Trần Thị Hương", role: "nmg" }, { id: "n9", name: "Lê Dung", role: "manager" }]);
   const huong = s.core.agent("n1"), dung = s.core.agent("n9");
   await s.kh("A", "lô 29 ở đâu");
-  assert.match(s.last(), /công viên ạ\.  –H·ai”/, "NMG xem trước đúng chữ ký khách sẽ thấy");
+  assert.match(s.last(), /công viên ạ\.  —H·ai”/, "NMG xem trước đúng chữ ký khách sẽ thấy");
   await s.nmg("ok");
-  assert.match(s.got("A")[0], /  –H·ai$/);
+  assert.match(s.got("A")[0], /  —H·ai$/);
   await s.kh("A", "giá bao nhiêu"); await s.nmg("Để em hỏi rồi báo chị nhé"); 
-  assert.match(s.last(), /báo chị nhé  –Hương”/);
+  assert.match(s.last(), /báo chị nhé  —Hương”/);
   await s.nmg("ok");
   s.core.send(huong, "K1", "Em gửi chị ạ"); s.core.send(dung, "K1", "Chào chị");
-  assert.deepEqual(s.got("A").slice(1), ["Để em hỏi rồi báo chị nhé  –Hương", "Em gửi chị ạ  –Hương", "Chào chị  –Dung"]);
+  assert.deepEqual(s.got("A").slice(1), ["Để em hỏi rồi báo chị nhé  —Hương", "Em gửi chị ạ  —Hương", "Chào chị  —Dung"]);
   // gõ sẵn chữ ký thì không ký đôi; không ký được tên người khác
-  s.core.send(huong, "K1", "Dạ vâng - Hương"); s.core.send(huong, "K1", "Dạ vâng\n-Dung"); s.core.send(huong, "K1", "Dạ vâng  –Hương"); s.core.send(huong, "K1", "Căn view sông Hương");
-  assert.deepEqual(s.got("A").slice(4), ["Dạ vâng  –Hương", "Dạ vâng  –Hương", "Dạ vâng  –Hương", "Căn view sông Hương  –Hương"]);
+  s.core.send(huong, "K1", "Dạ vâng - Hương"); s.core.send(huong, "K1", "Dạ vâng\n-Dung"); s.core.send(huong, "K1", "Dạ vâng  —Hương"); s.core.send(huong, "K1", "Căn view sông Hương");
+  assert.deepEqual(s.got("A").slice(4), ["Dạ vâng  —Hương", "Dạ vâng  —Hương", "Dạ vâng  —Hương", "Căn view sông Hương  —Hương"]);
   assert.throws(() => s.core.send(huong, "K1", "-Hương"), /trống/);
 });
 
@@ -150,7 +150,7 @@ test("H·ai trên trang chat: chỉ soạn, không tự gửi; gửi y nguyên k
   h.send(a, "K1", text); h.send(a, "K1", text);
   const l = await h.draft(a, "K1", "thêm lô này là căn góc", text);
   h.send(a, "K1", l.text + " Chị xem nhé.");
-  assert.deepEqual(s.got("A").map((x) => x.split("  –")[1]), ["H·ai", "1", "1"]);
+  assert.deepEqual(s.got("A").map((x) => x.split("  —")[1]), ["H·ai", "1", "1"]);
   await assert.rejects(h.draft(s.core.agent("n2"), "K1"), /Không tìm thấy/);
 });
 

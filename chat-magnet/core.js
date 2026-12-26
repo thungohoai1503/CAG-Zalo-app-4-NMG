@@ -93,7 +93,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   }
 
   // ---------- nhân viên ----------
-  // ---------- chữ ký cuối mỗi tin gửi khách, cùng hàng với chữ cuối: –Hương, –Dung, –H·ai (gạch vừa, trước gạch có 2 khoảng trắng) ----------
+  // ---------- chữ ký cuối mỗi tin gửi khách, cùng hàng với chữ cuối: —Hương, —Dung, —H·ai (gạch dài, trước gạch có 2 khoảng trắng) ----------
   // trùng tên thì ký cả họ tên, hoặc đặt "sign" trong danh sách nhân sự
   function signOf(a) {
     const short = (x) => x.sign || x.name.trim().split(/\s+/).at(-1);
@@ -208,7 +208,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(isManager(v) ? {} : { score: score(v.id) }) });
   const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
-  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  –${m.sig}` : m.text })) : []; };
+  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}` : m.text })) : []; };
 
   return { db, rule: R, agent, signOf, hidePhone, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }
