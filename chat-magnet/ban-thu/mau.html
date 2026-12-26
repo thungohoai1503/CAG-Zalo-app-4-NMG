@@ -53,9 +53,9 @@ function chay(luu) {
     let goc, ui, nghe, seq, ai;
     khung.append(gio); cot.append(khung); document.getElementById("ban").append(cot);
     // đổi vai để thử: nhấn giữ title. Không có nút nào trên màn hình vì app thật không có việc này
-    let giu; const thoi = () => clearTimeout(giu);
-    khung.addEventListener("pointerdown", (e) => { thoi(); if (e.target.closest("header") && !e.target.closest("button,input")) giu = setTimeout(doiVai, 600); });
-    for (const t of ["pointerup", "pointercancel", "pointerleave"]) khung.addEventListener(t, thoi); khung.addEventListener("contextmenu", (e) => e.target.closest("header") && e.preventDefault());
+    let giu, px, py; const thoi = () => clearTimeout(giu);
+    khung.addEventListener("pointerdown", (e) => { thoi(); px = e.clientX; py = e.clientY; if (e.target.closest("header") && !e.target.closest("button,input")) giu = setTimeout(doiVai, 600); });
+    khung.addEventListener("pointermove", (e) => Math.hypot(e.clientX - px, e.clientY - py) > 8 && thoi()); for (const t of ["pointerup", "pointercancel", "pointerleave"]) khung.addEventListener(t, thoi); khung.addEventListener("contextmenu", (e) => e.target.closest("header") && e.preventDefault());
     function doiVai() {
       const d = the("dialog", "sheet"), b = the("div", "body"), nut = (t, fn) => { const x = the("button", "dong", t); x.type = "button"; x.onclick = () => { d.close(); fn(); }; b.append(x); }, vai = (v) => () => { xem[i] = v; mo(); };
       d.setAttribute("aria-label", "Đổi vai để thử"); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; b.append(the("h2", "", "Đổi vai để thử"));

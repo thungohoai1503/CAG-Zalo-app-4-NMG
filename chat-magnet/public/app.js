@@ -193,8 +193,22 @@ export function mount(root, api) {
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form]) x.inert = mo; // đang bị khung Magnet che
-    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus(); }
+    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
+  // kéo khung bằng ngón tay; vuốt nhanh thì theo hướng vuốt, thả chậm thì về phía gần hơn
+  { let g = null, chan = false; 
+    root.addEventListener("pointerdown", (e) => { chan = false; g = null; const t = e.target, mo = root.classList.contains("keo"), dau = t.closest("header,.menu"); if (e.button || !e.isPrimary || t.closest("input,textarea,.emo,dialog") || !(mo ? t.closest(".mg-khung") : dau) || (e.pointerType === "mouse" && !dau)) return; g = { x: e.clientX, y: e.clientY, mo, dau, v: 0, t: e.timeStamp, cu: e.clientX }; });
+    root.addEventListener("pointermove", (e) => {
+      if (!g) return; const dx = e.clientX - g.x;
+      if (!g.q) {
+        if (Math.hypot(dx, e.clientY - g.y) < 8) return; if (Math.abs(dx) < Math.abs(e.clientY - g.y) || dx > 0 !== g.mo) return (g = null);
+        root.setPointerCapture(e.pointerId); root.classList.add("theo"); if (!g.mo) keo(true); g.x = e.clientX; g.q = g.dau ? kMg.firstChild.offsetWidth - 94 : kMg.offsetWidth; chan = true;
+      }
+      const dt = e.timeStamp - g.t; if (dt > 0) { g.v = (e.clientX - g.cu) / dt; g.t = e.timeStamp; g.cu = e.clientX; } root.style.setProperty("--k", (g.k = Math.max(0, Math.min(1, +g.mo - (e.clientX - g.x) / g.q))));
+    });
+    const tha = (e) => { const d = g; g = null; if (!d?.q) return; const v = e.timeStamp - d.t > 80 ? 0 : d.v, mo = e.type === "pointercancel" ? d.mo : Math.abs(v) > 0.4 ? v < 0 : d.k > 0.5; root.classList.remove("theo"); root.style.removeProperty("--k"); if (!mo) keo(false); };
+    root.addEventListener("pointerup", tha); root.addEventListener("pointercancel", tha);
+    root.addEventListener("click", (e) => { if (chan) { chan = false; e.stopPropagation(); e.preventDefault(); } }, true); }
   // lời nhắc của mọi khách, đọc ở trang danh sách thì coi như đã xem
   function nhacDs() {
     taiChung();
