@@ -5,6 +5,10 @@ export function mount(root, api) {
   const button = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
   const hm = (t) => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
   const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+  // ảnh đại diện: chữ cái đầu của hai từ cuối, màu cố định theo tên
+  const MAU = ["#0b6bcb", "#7a4fc0", "#0b7a5b", "#b3472f", "#8a5a00", "#a83a78", "#36648b"];
+  const avatar = (name) => { const a = el("span", "av", name.trim().split(/\s+/).slice(-2).map((x) => x[0]).join("").toUpperCase()); a.style.background = MAU[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % MAU.length]; a.setAttribute("aria-hidden", "true"); return a; };
+  const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
   const now = api.now || Date.now;
   const day = (t) => { const d = new Date(t), n = new Date(now()); if (d.toDateString() === n.toDateString()) return "Hôm nay"; n.setDate(n.getDate() - 1); return d.toDateString() === n.toDateString() ? "Hôm qua" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }); };
   const boss = api.me.role === "manager";
@@ -88,8 +92,8 @@ export function mount(root, api) {
   const rank = (r) => (r.need ? 0 : r.late ? 1 : 2);
   function drawRow(r) {
     let b = nodes.get(r.id);
-    if (!b) { b = button("row", null, () => show(r.id)); b.append(el("b"), el("time"), el("span"), el("i")); nodes.set(r.id, b); }
-    const [n, t, l, s] = b.children, [text, cls] = status(r);
+    if (!b) { b = button("row", null, () => show(r.id)); b.append(avatar(r.name), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
+    const [, n, t, l, s] = b.children, [text, cls] = status(r);
     n.textContent = r.name; t.textContent = !r.at ? "" : day(r.at) === "Hôm nay" ? hm(r.at) : day(r.at); l.textContent = r.last;
     s.textContent = boss && r.owner ? `${r.owner} · ${text}` : text; s.className = cls;
     b.classList.toggle("on", r.id === cur);
@@ -109,7 +113,7 @@ export function mount(root, api) {
     for (const id of nodes.keys()) if (!rows.has(id)) nodes.delete(id);
     title.textContent = boss ? `Manager ${api.me.name}` : "Khách của tôi";
     sub.textContent = [boss ? `Tất cả ${rows.size} khách` : `${rows.size} khách`, api.me.score != null && `điểm CSKH ${api.me.score}`, api.me.locked && "đang ngưng nhận khách"].filter(Boolean).join(" · ");
-    find.hidden = rows.size < 6 && !key; none.hidden = !!want.length;
+    none.hidden = !!want.length;
     none.textContent = key ? `Không có khách nào khớp “${q.value.trim()}”.` : "Chưa có khách nào. Khách mới sẽ hiện ngay ở đây.";
     root.classList.toggle("chat", !!cur);
     const r = rows.get(cur);
@@ -126,6 +130,7 @@ export function mount(root, api) {
     // chữ ký đã cho biết ai viết; chỉ ghi thêm khi là lời nhắc nội bộ hoặc câu trợ lý soạn
     if (m.from === "nhac") b.append(el("small", "", `Nội bộ, khách không thấy · ${m.by}`));
     else if (m.via) b.append(el("small", "", m.via === "troly" ? `${m.sig} soạn · ${m.by} duyệt` : `${m.by} nhắn qua trợ lý`));
+    if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
     const p = el("p", "", m.text), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
     if (m.sig) p.append("\n", el("span", "sig", `-${m.sig}`));
     b.append(p, t); b.dataset.n = m.n || "";
@@ -162,9 +167,11 @@ export function mount(root, api) {
     mode = m;
     const owner = rows.get(cur)?.owner;
     const label = { send: "Nhắn khách", note: owner ? `Nhắc riêng ${owner}` : "", report: "Báo kết quả", hai: "Dặn H·ai" };
-    box.placeholder = { send: "Khách sẽ thấy tin này", note: `Chỉ ${owner} thấy, khách không thấy`, report: "Khách cần gì, hẹn khi nào", hai: "Muốn nói gì với khách?" }[m];
+    box.placeholder = { send: "Tin nhắn", note: `Chỉ ${owner} thấy, khách không thấy`, report: "Khách cần gì, hẹn khi nào", hai: "Muốn nói gì với khách?" }[m];
     box.setAttribute("aria-label", label[m]);
-    go.textContent = { send: "Gửi", note: "Nhắc", report: "Lưu", hai: "Nhờ" }[m];
+    const nut = { send: "Gửi", note: "Nhắc", report: "Lưu", hai: "Nhờ" }[m];
+    if (m === "send") go.innerHTML = GUI; else go.textContent = nut;
+    go.setAttribute("aria-label", nut);
     form.className = m;
     tabs.replaceChildren(...["send", boss ? "note" : "report", m === "hai" && "hai"].filter((k) => label[k]).map((k) => { const b = button("", label[k], () => { setMode(k); box.focus(); }); b.setAttribute("aria-pressed", k === m); return b; }));
   }
