@@ -4,7 +4,7 @@
 <body><header><b>OA Magnet</b><label>Tôi là <input id="ten" value="Minh Anh"></label></header><div id="log"></div><form id="f"><input id="tin" placeholder="Nhắn cho OA Magnet" autocomplete="off" aria-label="Tin nhắn"><button>Gửi</button></form>
 <script>{
 const $ = (i) => document.getElementById(i), nmg = new URLSearchParams(location.search).get("nmg"), goc = nmg ? "/gia/nmg" : "/gia"; let es;
-if (nmg) { document.title = "Zalo giả · NMG"; document.querySelector("b").textContent = "Trợ lý Magnet"; document.querySelector("label").hidden = true; $("ten").value = nmg; $("tin").placeholder = "Nhắn OK hoặc câu muốn nói"; }
+if (nmg) { document.title = "Zalo giả · NMG"; document.querySelector("b").textContent = "H•ai, trợ lý Magnet"; document.querySelector("label").hidden = true; $("ten").value = nmg; $("tin").placeholder = "Nhắn OK hoặc câu muốn nói"; }
 function noi() { es?.close(); es = new EventSource(goc + "/su-kien?zid=" + encodeURIComponent($("ten").value)); es.onmessage = (e) => { $("log").replaceChildren(...JSON.parse(e.data).map((m) => { const p = document.createElement("p"); p.textContent = (m.by ? m.by + ": " : "") + m.text; if (m.me) p.className = "me"; if (m.cid) { const a = document.createElement("a"); a.href = "/#" + m.cid; a.target = "_blank"; a.textContent = "Chat trực tiếp với khách"; p.append("\n", a); } return p; })); $("log").scrollTop = 1e9; }; }
 $("ten").onchange = noi; noi();
 $("f").onsubmit = (e) => { e.preventDefault(); const text = $("tin").value.trim(); if (!text) return; $("tin").value = ""; fetch(goc + "/nhan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ zid: $("ten").value, name: $("ten").value, text }) }); };

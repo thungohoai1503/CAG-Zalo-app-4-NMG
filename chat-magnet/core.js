@@ -1,6 +1,7 @@
 // LÕI CHAT MAGNET: chia khách theo điểm CSKH, chuyển khi quá hạn, và AI ĐƯỢC XEM GÌ.
 // Không dùng thư viện, không đụng mạng hay file: chạy được cả trên máy chủ lẫn trong trình duyệt (bản bấm thử).
 // Mọi dữ liệu đưa ra cho người dùng đều đi qua row() / open() / fresh(), nơi kiểm tra quyền xem.
+export const BOT_SIGN = "H•ai"; // trợ lý ảo tên Hai, viết H•ai để thấy là AI
 export const RULE = {
   replyMin: 15, // NMG phải trả lời khách mới trong bấy nhiêu phút
   maxTries: 3, // qua bấy nhiêu NMG chưa ai trả lời thì báo manager
@@ -92,11 +93,26 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   }
 
   // ---------- nhân viên ----------
+  // ---------- chữ ký cuối mỗi tin gửi khách: -Hương, -Dung, -H•ai ----------
+  // trùng tên thì ký cả họ tên, hoặc đặt "sign" trong danh sách nhân sự
+  function signOf(a) {
+    const short = (x) => x.sign || x.name.trim().split(/\s+/).at(-1);
+    return db.agents.some((x) => x !== a && !x.off && short(x) === short(a)) && !a.sign ? a.name.trim() : short(a);
+  }
+  // bỏ chữ ký gõ tay ở cuối, để không ký hai lần và không ai ký tên người khác
+  function unsign(text) {
+    for (const s of [BOT_SIGN, ...db.agents.flatMap((a) => [signOf(a), a.name])]) {
+      const t = text.trimEnd(), end = t.slice(-s.length), head = t.slice(0, -s.length).trimEnd();
+      if (end.toLowerCase() === s.toLowerCase() && /(^|\s)[-–—]$/.test(head)) return head.slice(0, -1).trimEnd();
+    }
+    return text;
+  }
+  // via: "troly" = câu trợ lý soạn, người duyệt là v; "ho" = lời của v, trợ lý chỉ gửi hộ
   function send(v, cid, text, via) {
     const c = need(v, cid);
-    text = clean(text, 2000);
+    text = unsign(clean(text, 1900).normalize("NFC"));
     if (!text) throw new Error("Tin đang trống.");
-    const m = add(c, { from: "nv", by: v.id, text, ...(via ? { via } : {}) });
+    const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(v), ...(via ? { via } : {}) });
     const t = turnOf(c);
     if (c.due && t && t.points == null) {
       if (v.id === c.owner) { t.points = R.onTime; v.missed = 0; } else t.helped = true; // manager đỡ hộ: không tính điểm
@@ -156,7 +172,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   // cập nhật danh sách nhân sự; ai không còn trong danh sách thì mất quyền, khách của họ báo manager giao lại
   function sync(list) {
     for (const a of db.agents) if (!list.some((x) => x.id === a.id)) a.off = true;
-    for (const { id, name, role } of list) { const a = agent(id); if (a) { a.name = name; a.role = role; a.off = false; } else db.agents.push({ id, name, role }); }
+    for (const { id, name, role, sign } of list) { const a = agent(id); if (a) { a.name = name; a.role = role; a.sign = sign; a.off = false; } else db.agents.push({ id, name, role, sign }); }
     for (const c of db.customers) { const a = c.owner && agent(c.owner); if (a && (a.off || a.role !== "nmg")) { give(c, null, "hệ thống", `${a.name} không còn trong danh sách`); onChange(c.id); } }
   }
 
@@ -178,7 +194,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
 
   // ---------- đọc dữ liệu (đã lọc theo quyền) ----------
   const visible = (v, m) => m.from !== "nhac" || isManager(v) || m.to === v.id;
-  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}) });
+  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig ? { sig: m.sig } : {}) });
   function row(v, cid) {
     const c = customer(cid);
     if (!canSee(v, c)) return null;
@@ -192,7 +208,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(isManager(v) ? {} : { score: score(v.id) }) });
   const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
-  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", by: m.by && agent(m.by)?.name, text: m.text })) : []; };
+  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}\n-${m.sig}` : m.text })) : []; };
 
-  return { db, rule: R, agent, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, agent, signOf, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

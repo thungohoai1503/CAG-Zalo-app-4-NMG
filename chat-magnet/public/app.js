@@ -59,8 +59,8 @@ export function mount(root, api) {
   }
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
-    if (m.from !== "kh") b.append(el("small", "", m.from === "nhac" ? `Nội bộ · ${m.by}` : m.by + (m.via ? " · trợ lý soạn, NMG duyệt" : "")));
-    b.append(el("p", "", m.text), el("time", "", m.wait ? "đang gửi" : hm(m.at)));
+    if (m.from !== "kh") b.append(el("small", "", m.from === "nhac" ? `Nội bộ · ${m.by}` : m.via === "troly" ? `${m.sig} soạn · ${m.by} duyệt` : m.by + (m.via ? " · nhắn qua trợ lý" : "")));
+    b.append(el("p", "", m.sig ? `${m.text}\n-${m.sig}` : m.text), el("time", "", m.wait ? "đang gửi" : hm(m.at)));
     b.dataset.n = m.n || "";
     return b;
   }

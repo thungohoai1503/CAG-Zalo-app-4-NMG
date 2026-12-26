@@ -14,6 +14,7 @@ Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager
 ## Trợ lý nhắn NMG (`tro-ly.js`)
 Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nhắn câu khác để sửa, hoặc mở link chat trực tiếp.
 - Mỗi lúc chỉ hỏi về một khách, luôn kèm tên. Chưa OK thì không gửi gì cho khách.
+- Tin gửi khách luôn có chữ ký ở dòng cuối: câu trợ lý soạn ký `-H•ai` (kể cả khi NMG duyệt), lời NMG tự gõ ký `-Hương`, manager ký `-Dung`. Hai người trùng tên thì ký cả họ tên, hoặc đặt `sign` trong danh sách nhân sự.
 - Không có thông tin thì nói không có, không đoán. Câu nào hỏi giá cũng hỏi lại NMG.
 - NMG mở link hoặc tự nhắn thì trợ lý thôi soạn cho khách đó 30 phút.
 - Bản thử dùng câu soạn mẫu và thông tin lô BỊA (`LO_MAU`), chưa gọi AI, chỉ chạy khi có Zalo giả.

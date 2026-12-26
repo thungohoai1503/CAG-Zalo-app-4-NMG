@@ -138,7 +138,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   return new Promise((ok) => server.listen(port, host, () => ok({ core, bot, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
 }
 
-// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]
+// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]; thêm "sign" nếu muốn chữ ký khác tên
 export function readStaff(f) {
   const list = JSON.parse(fs.readFileSync(f, "utf8"));
   if (!Array.isArray(list) || !list.every((a) => /^[\w-]{1,30}$/.test(a.id) && a.name && ["nmg", "manager"].includes(a.role)) || new Set(list.map((a) => a.id)).size !== list.length) throw new Error(`${f}: mỗi người cần id không trùng, name, và role là nmg hoặc manager.`);
@@ -149,7 +149,7 @@ export function readStaff(f) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const publicUrl = process.env.CHAT_PUBLIC_URL || null;
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
-  const mau = ["Lan", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Manager NHD", role: "manager" });
+  const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Dung", role: "manager" });
   const s = await start({
     file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
     agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },

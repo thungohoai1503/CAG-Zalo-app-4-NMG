@@ -38,7 +38,7 @@ test("NMG nói lại: trợ lý đưa xem trước, OK mới gửi đúng câu �
   assert.deepEqual(s.got("Miss A"), []);
   await s.nmg("Chào chị, em gọi chị lúc 3 giờ nhé");
   await s.nmg("gửi đi");
-  assert.deepEqual(s.got("Miss A"), ["Chào chị, em gọi chị lúc 3 giờ nhé"]);
+  assert.deepEqual(s.got("Miss A"), ["Chào chị, em gọi chị lúc 3 giờ nhé\n-1"]);
 });
 
 test("không có thông tin thì không bịa; OK lúc đó không gửi gì", async () => {
@@ -113,4 +113,29 @@ test("từ chối, để sau, nhắc trước hạn, và che SĐT", async () => 
   assert.match(s.last(), /Khách B hỏi/);
   s.t.now += 10.5 * 60000; s.bot.tick(); s.bot.tick(); await nap();
   assert.equal(s.bot.log("n1").filter((m) => /Khách A còn \d phút/.test(m.text)).length, 1);
+});
+
+test("chữ ký: H•ai cho câu trợ lý soạn, tên NMG cho lời NMG, tên manager khi can thiệp", async () => {
+  const s = setup();
+  s.core.sync([{ id: "n1", name: "Trần Thị Hương", role: "nmg" }, { id: "n9", name: "Lê Dung", role: "manager" }]);
+  const huong = s.core.agent("n1"), dung = s.core.agent("n9");
+  await s.kh("A", "lô 29 ở đâu");
+  assert.match(s.last(), /công viên ạ\.\n-H•ai”/, "NMG xem trước đúng chữ ký khách sẽ thấy");
+  await s.nmg("ok");
+  assert.match(s.got("A")[0], /\n-H•ai$/);
+  await s.kh("A", "giá bao nhiêu"); await s.nmg("Để em hỏi rồi báo chị nhé"); 
+  assert.match(s.last(), /báo chị nhé\n-Hương”/);
+  await s.nmg("ok");
+  s.core.send(huong, "K1", "Em gửi chị ạ"); s.core.send(dung, "K1", "Chào chị");
+  assert.deepEqual(s.got("A").slice(1), ["Để em hỏi rồi báo chị nhé\n-Hương", "Em gửi chị ạ\n-Hương", "Chào chị\n-Dung"]);
+  // gõ sẵn chữ ký thì không ký đôi; không ký được tên người khác
+  s.core.send(huong, "K1", "Dạ vâng - Hương"); s.core.send(huong, "K1", "Dạ vâng\n-Dung"); s.core.send(huong, "K1", "Căn view sông Hương");
+  assert.deepEqual(s.got("A").slice(4), ["Dạ vâng\n-Hương", "Dạ vâng\n-Hương", "Căn view sông Hương\n-Hương"]);
+  assert.throws(() => s.core.send(huong, "K1", "-Hương"), /trống/);
+});
+
+test("trùng tên: ký cả họ tên; có sign thì dùng sign", () => {
+  const { core } = setup();
+  core.sync([{ id: "a", name: "Trần Hương", role: "nmg" }, { id: "b", name: "Lê Hương", role: "nmg" }, { id: "c", name: "Vũ Dung", role: "manager", sign: "Dung NHD" }]);
+  assert.deepEqual(["a", "b", "c"].map((i) => core.signOf(core.agent(i))), ["Trần Hương", "Lê Hương", "Dung NHD"]);
 });
