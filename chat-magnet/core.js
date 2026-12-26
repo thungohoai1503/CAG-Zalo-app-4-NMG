@@ -201,6 +201,9 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
   function docNhom(v, cid) { const c = need(v, cid), l = moiCua(v, c); if (l) { (c.doc ||= {})[v.id] = l.n; onChange(c.id); } }
   // tin mới nhất trong nhóm do đồng nghiệp nhắn mà người này chưa xem
   const moiCua = (v, c) => (db.msgs[c.id] || []).findLast((m) => m.from === "nhac" && !m.via && m.by !== v.id && m.n > (c.doc?.[v.id] || 0) && visible(v, m));
+  // tin đầu tiên trong đoạn chat với khách mà người này chưa xem; đã tự nhắn tin nào thì coi như đã xem tới đó
+  const tinMoi = (v, c) => { const l = db.msgs[c.id] || [], den = Math.max(c.xem?.[v.id] || 0, l.findLast((m) => m.from !== "nhac" && m.by === v.id)?.n || 0); return l.find((m) => m.from !== "nhac" && m.n > den)?.n; };
+  function daXem(v, cid) { const c = need(v, cid); if (tinMoi(v, c)) { (c.xem ||= {})[v.id] = db.msgs[c.id].at(-1).n; onChange(c.id); } }
   // câu nháp còn chờ đồng ý
   const nhap = (v, cid) => { need(v, cid); return (db.msgs[cid] || []).findLast((m) => m.cau && !m.xong && visible(v, m)); };
   function xongNhap(m, cid) { m.xong = true; m.sua = ++db.seq; onChange(cid); }
@@ -277,8 +280,8 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
   function row(v, cid) {
     const c = customer(cid);
     if (!canSee(v, c)) return null;
-    const last = (db.msgs[cid] || []).findLast((m) => m.from !== "nhac"), moi = moiCua(v, c);
-    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last, cid)) : "", at: last?.at || 0, due: c.due, wait: c.wait, khAt: (db.msgs[c.id] || []).findLast((m) => m.from === "kh")?.at || 0, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit, ...(moi ? { moi: { n: moi.n, ten: signOf(agent(moi.by)), text: moi.text.slice(0, 120) } } : {}) };
+    const last = (db.msgs[cid] || []).findLast((m) => m.from !== "nhac"), moi = moiCua(v, c), tin = tinMoi(v, c);
+    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last, cid)) : "", at: last?.at || 0, due: c.due, wait: c.wait, khAt: (db.msgs[c.id] || []).findLast((m) => m.from === "kh")?.at || 0, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit, ...(tin ? { tinMoi: tin } : {}), ...(moi ? { moi: { n: moi.n, ten: signOf(agent(moi.by)), text: moi.text.slice(0, 120) } } : {}) };
     return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
@@ -289,5 +292,5 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh"), ...trichTin(null, m, c.id) })) : []; };
 
-  return { db, rule: R, BOT_SIGN, agent, signOf, hidePhone, moTa, incoming, datHinh, send, chuyenTin, react, khachTha, note, nhanChung, chung, docChung, docNhom, nhap, xongNhap, transfer, mark, unlock, khoaMay, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, BOT_SIGN, agent, signOf, hidePhone, moTa, incoming, datHinh, send, chuyenTin, react, khachTha, note, nhanChung, chung, docChung, docNhom, daXem, nhap, xongNhap, transfer, mark, unlock, khoaMay, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

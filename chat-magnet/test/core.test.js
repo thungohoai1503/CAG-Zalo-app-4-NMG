@@ -218,3 +218,13 @@ test("hàng của khách có giờ khách nhắn lần cuối, tin của mình k
   let t = 1e12; const c = createCore({ now: () => t, rule: { hours: null } }); c.db.agents.push({ id: "n1", name: "Lan", role: "nmg" });
   const k = c.incoming("z", "Hoa", "alo"), a = c.agent("n1"); t += 4 * 864e5; c.send(a, k, "Dạ em chào chị"); assert.equal(c.row(a, k).khAt, 1e12); assert.equal(c.row(a, k).at, t);
 });
+
+test("tin chưa xem: tính riêng từng người, mở xem hoặc tự trả lời thì hết", () => {
+  const { core, a, m, owner } = setup(2), k = core.incoming("z", "K", "một"), x = a(owner(k)), y = a(x.id === "n1" ? "n2" : "n1");
+  const dau = core.row(x, k).tinMoi; assert.ok(dau); core.incoming("z", "K", "hai"); assert.equal(core.row(x, k).tinMoi, dau);
+  core.daXem(x, k); assert.equal(core.row(x, k).tinMoi, undefined); assert.equal(core.row(m, k).tinMoi, dau);
+  core.note(m, k, "nhắc riêng"); assert.equal(core.row(x, k).tinMoi, undefined); // tin nội bộ không tính
+  core.incoming("z", "K", "ba"); const ba = core.row(x, k).tinMoi; assert.ok(ba > dau);
+  core.send(x, k, "dạ"); assert.equal(core.row(x, k).tinMoi, undefined); assert.ok(core.row(m, k).tinMoi);
+  assert.throws(() => core.daXem(y, k), Denied);
+});

@@ -310,7 +310,7 @@ export function mount(root, api) {
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem, nutTk]) x.inert = mo; // đang bị khung Magnet che
-    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); mgLog.cuoi = !!cur || !!api.me.chungMoi; if (!mgLog.cuoi) mgLog.scrollTop = 0; veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; tlMg.dat(null); mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
+    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); mgLog.cuoi = !!cur || !!api.me.chungMoi; if (!mgLog.cuoi) mgLog.scrollTop = 0; veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; tlMg.dat(null); mgBox.oninput(); if (!cur) who.textContent = ""; xemTin(); root.querySelector(".logo").focus({ preventScroll: true }); }
   }
   // logo nhún 5 lần mà chưa ai bấm: khung Magnet từ từ hé ra một phần tư, dừng nửa giây rồi đóng nhanh; sau đó cứ 30 giây hé một lần. Chỉ là hé: chưa tính là đã xem
   let henHe = 0;
@@ -594,9 +594,16 @@ export function mount(root, api) {
     if (r.id === cur) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     return b;
   }
+  const vachMoi = el("p", "vach", "Tin nhắn mới"), vachCu = el("p", "vach cu", "Đã xem");
+  // đoạn chat đang mở và đang nhìn thấy thì tin của khách là đã xem
+  let xemN = 0; const khuat = () => document.hidden || root.classList.contains("keo");
+  function xemTin() { const r = rows.get(cur); if (r?.tinMoi && !khuat() && xemN !== r.tinMoi) { xemN = r.tinMoi; Promise.resolve().then(() => api.act("xem", { id: r.id })).catch(() => (xemN = 0)); } }
+  document.addEventListener("visibilitychange", xemTin);
   function draw() {
     const key = flat(q.value.trim()), all = [...rows.values()].filter((r) => !key || flat(`${r.name} ${r.owner || ""}`).includes(key));
-    const want = all.sort((a, b) => b.at - a.at).map(drawRow); // như Zalo: chat có tin mới nhất ở trên
+    // như Zalo: chat có tin mới nhất ở trên. Khách có tin chưa xem đứng trước, dưới vạch "Tin nhắn mới"; đang tìm thì không chia
+    all.sort((a, b) => b.at - a.at); const chuaXem = key ? [] : all.filter((r) => r.tinMoi), xemRoi = chuaXem.length ? all.filter((r) => !r.tinMoi) : all;
+    const want = [...(chuaXem.length ? [vachMoi, ...chuaXem.map(drawRow)] : []), ...(chuaXem.length && xemRoi.length ? [vachCu] : []), ...xemRoi.map(drawRow)];
     // chỉ dời các dòng sai chỗ, không vẽ lại cả danh sách
     want.forEach((b, i) => { if (ul.children[i] !== b) ul.insertBefore(b, ul.children[i] || null); });
     while (ul.children.length > want.length) ul.lastChild.remove();
@@ -605,7 +612,7 @@ export function mount(root, api) {
     sub.textContent = [`${rows.size} khách`, api.me.score != null && `điểm CSKH ${api.me.score}`, api.me.locked && "đang ngưng nhận khách"].filter(Boolean).join(" · ");
     none.hidden = !!want.length;
     none.textContent = key ? `Không có khách nào khớp “${q.value.trim()}”.` : "Chưa có khách nào. Khách mới sẽ hiện ngay ở đây.";
-    root.classList.toggle("chat", !!cur); quet();
+    root.classList.toggle("chat", !!cur); quet(); if (log.querySelector(".msg")) xemTin();
     const r = rows.get(cur);
     if (!r) return;
     const [text, cls] = status(r), line = el("small");
@@ -637,6 +644,7 @@ export function mount(root, api) {
   new MutationObserver(() => { for (const b of log.querySelectorAll(".msg")) { const s = b.nextElementSibling; b.classList.toggle("giua", !!s?.at && s.at - b.at < 3e5 && !b.classList.contains("wait")); b.classList.toggle("noi", !!s && s.loai === b.loai); } }).observe(log, { childList: true });
   const bottom = () => { log.scrollTop = log.scrollHeight; fresh.hidden = true; };
   log.onscroll = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 60) fresh.hidden = true; };
+  let vach = 0; // số của tin đầu tiên chưa xem trong đoạn chat đang mở; vạch đứng yên tới khi mình trả lời hoặc mở lại
   function add(list, first) {
     // tin tới trong lúc đang mở đoạn chat: gộp lại rồi xếp đúng thứ tự
     if (first) { const early = seen; seen = []; lastAt = 0; log.replaceChildren(); list = [...list, ...early.filter((m) => !list.some((x) => x.n === m.n))].sort((a, b) => a.n - b.n); }
@@ -644,8 +652,8 @@ export function mount(root, api) {
     else list = list.filter((m) => { const i = seen.findIndex((x) => x.n === m.n), b = log.querySelector(`[data-n="${m.n}"]`); if (i < 0) return true; seen[i] = m; if (m.from === "nhac") veMg(); if (b) { const f = b.contains(document.activeElement), x = bubble(m); b.replaceWith(x); if (f) x.querySelector(".tim")?.focus(); } return false; });
     seen.push(...list); veMg(); list = list.filter((m) => m.from !== "nhac"); // tin nội bộ chỉ hiện trong khung Magnet
     const near = first || log.scrollHeight - log.scrollTop - log.clientHeight < 60, f = document.createDocumentFragment();
-    let mine = false;
-    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; f.append(bubble(m)); mine ||= m.me; }
+    const mine = !first && list.some((m) => m.me); if (mine) { vach = 0; log.querySelector(".vach")?.remove(); } else if (!first && !vach && (!near || khuat())) vach = list[0]?.n || 0;
+    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; if (vach && m.n >= vach && !log.querySelector(".vach") && !f.querySelector(".vach")) f.append(el("p", "vach", "Tin nhắn mới")); f.append(bubble(m)); }
     if (!f.childNodes.length) return;
     log.append(f);
     // đang đọc đoạn cũ thì không kéo xuống, chỉ báo có tin mới
@@ -681,10 +689,10 @@ export function mount(root, api) {
     const o = !cur && tu?.isConnected && coBung() && khung(tu); if (!cur) cuonDs = ul.scrollTop;
     if (!cur) keo(false); // mở từ thẻ trong Magnet: đo chỗ của thẻ xong mới đóng khung
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
-    if (cur !== id) { tlChat.dat(null); tkMo(false); } cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
+    if (cur !== id) { tlChat.dat(null); tkMo(false); } cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true; vach = rows.get(id)?.tinMoi || 0;
     moEmo(false); moThem(false); box.value = drafts.get(id) || ""; draw(); if (o?.h) bungRa(tu, o, true); size(); mgBox.value = ""; veMg();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
-    try { const list = await api.open(id); if (cur === id) { add(list, true); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
+    try { const list = await api.open(id); if (cur === id) { add(list, true); const x = log.querySelector(".vach"); if (x) log.scrollTop = Math.min(log.scrollTop, x.offsetTop - log.offsetTop - 60); fresh.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 60; xemTin(); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
   }
   // chỉ nhắn khách ở đây; nhắc riêng NMG và báo kết quả thì nhắn trong khung Magnet
   box.placeholder = "Tin nhắn"; box.setAttribute("aria-label", "Nhắn khách"); go.innerHTML = GUI; go.setAttribute("aria-label", "Gửi"); form.className = "send";
