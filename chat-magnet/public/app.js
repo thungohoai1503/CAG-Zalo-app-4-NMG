@@ -1,5 +1,29 @@
 // Trang chat của NMG và manager. Không thư viện. Dùng chung cho máy chủ thật và bản bấm thử:
 // api = { me, list(), open(id), act(việc, dữ liệu), team(), on(hàm), link?(id), hai?, hist?, start?, now? }
+// ảnh, tệp, vị trí, link, ghi âm, sticker trong một tin. Không dùng innerHTML với dữ liệu của khách. xem(i): mở ảnh thứ i
+const ic = (d, s = 26, w = 1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export function veKem(k, xem) {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const img = (src, alt) => { const i = el("img"); i.loading = "lazy"; i.decoding = "async"; i.alt = alt; i.src = src; return i; };
+  const hinh = (d) => { const s = el("span", "bt"); s.innerHTML = ic(d); return s; };
+  const the = (href, a, ten, phu) => { const t = el(href ? "a" : "div", "the"), c = el("span", "chu"); if (href) { t.href = href; t.target = "_blank"; t.rel = "noopener noreferrer"; } c.append(el("b", "", ten), el("small", "", phu)); t.append(a, c); return t; };
+  if (k.loai === "anh") {
+    const l = el("div", `luoi n${Math.min(k.ds.length, 4)}`);
+    k.ds.slice(0, 4).forEach((a, i) => { const b = el(xem ? "button" : "span", "o-anh"); if (xem) { b.type = "button"; b.onclick = () => xem(i); b.setAttribute("aria-label", `Xem ảnh ${i + 1} trong ${k.ds.length}`); } b.append(img(a.src, "")); if (k.ds.length === 1) b.style.aspectRatio = Math.min(1.8, Math.max(0.7, a.w / a.h)); if (i === 3 && k.ds.length > 4) b.append(el("span", "them", `+${k.ds.length - 4}`)); l.append(b); });
+    return l;
+  }
+  if (k.loai === "tep") { const t = the(k.src, el("span", "pdf", k.ten.split(".").pop().slice(0, 4).toUpperCase()), k.ten, k.nang ? (k.nang > 1e6 ? `${(k.nang / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(k.nang / 1024))} KB`) : "Tệp"); if (k.src) t.download = k.ten; return t; }
+  if (k.loai === "vitri") { const t = the(`https://www.google.com/maps?q=${k.lat},${k.lng}`, hinh('<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'), k.ten, k.diachi || "Mở bản đồ"); t.classList.add("dut"); return t; }
+  if (k.loai === "link") return the(k.url, k.anh ? img(k.anh, "") : hinh('<path d="M10 14a4 4 0 0 0 6 .400l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-6-.400l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'), k.ten, new URL(k.url).hostname);
+  if (k.loai === "thoai") {
+    const t = el("div", "thoai"), b = el("button", "nghe"), v = el("span", "song"), s = el("small", "", `0:${String(Math.round(k.giay)).padStart(2, "0")}`), a = new Audio(); let d = false;
+    const ve = () => { b.innerHTML = ic(d ? '<path d="M9 6v12M15 6v12"/>' : '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', 22, 2.4); b.setAttribute("aria-label", d ? "Dừng" : "Nghe tin thoại"); };
+    a.preload = "none"; b.type = "button"; b.onclick = () => { if (d) a.pause(); else { a.src ||= k.src; a.play().catch(() => (s.textContent = "Không phát được")); } };
+    a.onplay = () => { d = true; ve(); }; a.onpause = a.onended = () => { d = false; ve(); }; a.ontimeupdate = () => v.style.setProperty("--di", `${(100 * a.currentTime) / (a.duration || k.giay || 1)}%`);
+    ve(); t.append(b, v, s); return t;
+  }
+  return el("span", "to", k.hinh);
+}
 export function mount(root, api) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
@@ -11,10 +35,11 @@ export function mount(root, api) {
   const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
   const MAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.2 6.6A16.500 16.500 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.400M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></svg>';
   const now = api.now || Date.now;
-  const day = (t) => { const d = new Date(t), n = new Date(now()); if (d.toDateString() === n.toDateString()) return "Hôm nay"; n.setDate(n.getDate() - 1); return d.toDateString() === n.toDateString() ? "Hôm qua" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }); };
+  const day = (t) => { const d = new Date(t), n = new Date(now()); return `${hm(t)} ${d.toDateString() === n.toDateString() ? "Hôm nay" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`; };
+  const gon = (t) => (new Date(t).toDateString() === new Date(now()).toDateString() ? hm(t) : new Date(t).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }));
   const boss = api.me.role === "manager";
   const rows = new Map(), nodes = new Map(), drafts = new Map();
-  let cur = null, mode = "send", stop = false, lastDay = "", seen = [], pushed = false, panel = null, timer;
+  let cur = null, mode = "send", stop = false, lastAt = 0, seen = [], pushed = false, panel = null, timer;
   root.textContent = "";
   root.className = boss ? "app boss" : "app"; // trang manager có màu riêng để không nhầm với trang NMG
 
@@ -35,8 +60,14 @@ export function mount(root, api) {
   back.setAttribute("aria-label", "Về danh sách khách");
   box.rows = 1; box.id = "tin"; box.enterKeyHint = "send";
   toast.setAttribute("role", "status"); log.setAttribute("aria-live", "polite"); fresh.hidden = true;
-  form.append(box, go); bar.append(back, who);
-  main.append(bar, log, fresh, tabs, form); root.append(side, main, toast);
+  const phu = (ten, d, fn) => { const b = button("phu", null, fn); b.innerHTML = ic(d); b.setAttribute("aria-label", ten); return b; };
+  const emo = el("div", "emo"), nutEmo = phu("Biểu tượng cảm xúc", '<rect x="3" y="3" width="18" height="18" rx="6"/><path d="M8.500 9.500v.5M15.500 9.500v.5M7.500 13.500c1 4 8 4 9 0z"/>', () => { emo.hidden = !emo.hidden; nutEmo.setAttribute("aria-expanded", !emo.hidden); });
+  emo.hidden = true; nutEmo.setAttribute("aria-expanded", "false");
+  emo.append(..."😊 😄 😍 🥰 😘 😅 🤗 🙏 👍 👌 👏 💪 ❤️ 🌹 🎉 🏡 🌊 ☀️ 📍 📞 📅 ✅ ⏰ 🚗".split(" ").map((x) => button("", x, () => { box.setRangeText(x, box.selectionStart, box.selectionEnd, "end"); size(); })));
+  const tep = el("input"); tep.type = "file"; tep.hidden = true; tep.onchange = () => { const l = [...tep.files]; tep.value = ""; if (l.length) xemTruoc(l); };
+  const moTep = (loai) => { tep.accept = loai; tep.multiple = loai !== "application/pdf"; tep.click(); };
+  form.append(nutEmo, box, phu("Gửi thêm", '<circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/>', them), phu("Gửi ảnh", '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.700"/><path d="M3 17c4-5 6-4 8-2s5 1 10-4"/>', () => moTep("image/*")), go, tep); bar.append(back, who);
+  main.append(bar, log, fresh, tabs, emo, form); root.append(side, main, toast);
   menu();
 
   let cu = ""; // câu đang có trong ô nhập lúc bắt đầu dặn H·ai
@@ -56,6 +87,7 @@ export function mount(root, api) {
       if (!api.hai) ds.push(el("p", "", "H·ai chưa được bật."));
       else if (!r) ds.push(el("p", "", "Mở một khách để nhờ H·ai soạn câu trả lời."));
       else ds.push(go ? item("Viết lại câu đang gõ", "Giữ ý, viết lại cho dễ nghe", () => ask(box.value.trim()).catch(() => {})) : item("Soạn câu trả lời", `Xem trước rồi mới gửi ${r.name}`, () => ask("").catch(() => {})), item("Dặn H·ai viết theo ý", "Ví dụ: thêm lô này là căn góc", () => { cu = mode === "send" ? box.value.trim() : ""; setMode("hai"); box.value = ""; size(); box.focus(); }));
+      if (r) ds.push(el("h2", "", "Khách này"), item("Ảnh, tệp và link", "Trong các tin gần đây", khoTin));
       if (boss && (r || api.link)) ds.push(el("h2", "", "Quản lý"));
       if (boss && r) ds.push(item(r.owner ? "Chuyển khách, ghi nhận" : "Giao khách", r.owner ? `Khách của ${r.owner}` : "Chưa giao cho ai", manage));
       if (boss && api.link) ds.push(item("Mời NMG đăng nhập", "", invite));
@@ -95,7 +127,7 @@ export function mount(root, api) {
     let b = nodes.get(r.id);
     if (!b) { b = button("row", null, () => show(r.id)); b.append(avatar(r.name), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
     const [, n, t, l, s] = b.children, [text, cls] = status(r);
-    n.textContent = r.name; t.textContent = !r.at ? "" : day(r.at) === "Hôm nay" ? hm(r.at) : day(r.at); l.textContent = r.last;
+    n.textContent = r.name; t.textContent = !r.at ? "" : gon(r.at) === "Hôm nay" ? hm(r.at) : gon(r.at); l.textContent = r.last;
     s.textContent = boss && r.owner ? `${r.owner} · ${text}` : text; s.className = cls;
     b.classList.toggle("on", r.id === cur);
     if (r.id === cur) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
@@ -129,24 +161,33 @@ export function mount(root, api) {
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
     if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
-    const p = el("p", "", m.text), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
-    if (m.sig) p.append("  ", el("span", "sig", `—${m.sig}`));
+    if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem, (i) => xemAnh(m.kem.ds[i].src))); }
+    const p = el("p"), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
+    // địa chỉ web trong tin bấm được
+    p.append(...m.text.split(/(https:\/\/[^\s"<>]+)/).filter(Boolean).map((x) => { if (!/^https:\/\//.test(x)) return x; const a = el("a", "", x); a.href = x; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }));
+    if (m.sig) p.append(m.text ? "  " : "", el("span", "sig", `—${m.sig}`));
     // lời nhắc nội bộ: con mắt gạch chéo sau chữ ký = khách không thấy
     if (m.from === "nhac") { const i = el("span", "an"); i.innerHTML = MAT; i.title = "Khách không thấy"; i.setAttribute("role", "img"); i.setAttribute("aria-label", "Nội bộ, khách không thấy"); (p.querySelector(".sig") || p).append(" ", i); }
-    b.append(p, t); b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
+    if (p.firstChild) b.append(p);
+    b.append(t);
+    if (m.cx) { const c = el("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`); c.setAttribute("aria-label", `${m.cx.so} cảm xúc`); b.append(c); }
+    if (m.from === "kh") { const h = button("tim", null, () => act("tha", { id: cur, n: m.n }).catch(() => {})); h.innerHTML = ic('<path d="M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15 12 20 12 20z"/>', 18, 1.7); h.setAttribute("aria-label", "Thả tim"); h.setAttribute("aria-pressed", !!m.cx?.toi); b.append(h); }
+    b.loai = m.from; b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
     return b;
   }
   // các tin cách nhau dưới 5 phút là một cụm, chỉ tin cuối cụm mới hiện giờ
-  new MutationObserver(() => { for (const b of log.querySelectorAll(".msg")) { const s = b.nextElementSibling; b.classList.toggle("giua", !!s?.at && s.at - b.at < 3e5 && !b.classList.contains("wait")); } }).observe(log, { childList: true });
+  new MutationObserver(() => { for (const b of log.querySelectorAll(".msg")) { const s = b.nextElementSibling; b.classList.toggle("giua", !!s?.at && s.at - b.at < 3e5 && !b.classList.contains("wait")); b.classList.toggle("noi", !!s && s.loai === b.loai); } }).observe(log, { childList: true });
   const bottom = () => { log.scrollTop = log.scrollHeight; fresh.hidden = true; };
   log.onscroll = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 60) fresh.hidden = true; };
   function add(list, first) {
     // tin tới trong lúc đang mở đoạn chat: gộp lại rồi xếp đúng thứ tự
-    if (first) { const early = seen; seen = []; lastDay = ""; log.replaceChildren(); list = [...list, ...early.filter((m) => !list.some((x) => x.n === m.n))].sort((a, b) => a.n - b.n); }
+    if (first) { const early = seen; seen = []; lastAt = 0; log.replaceChildren(); list = [...list, ...early.filter((m) => !list.some((x) => x.n === m.n))].sort((a, b) => a.n - b.n); }
+    // tin cũ có thay đổi (thả cảm xúc): vẽ lại đúng tin đó, không kéo màn hình
+    else list = list.filter((m) => { const i = seen.findIndex((x) => x.n === m.n), b = log.querySelector(`[data-n="${m.n}"]`); if (i < 0) return true; seen[i] = m; if (b) { const f = b.contains(document.activeElement), x = bubble(m); b.replaceWith(x); if (f) x.querySelector(".tim")?.focus(); } return false; });
     seen.push(...list);
     const near = first || log.scrollHeight - log.scrollTop - log.clientHeight < 60, f = document.createDocumentFragment();
     let mine = false;
-    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { const d = day(m.at); if (d !== lastDay) f.append(el("h2", "ngay", (lastDay = d))); f.append(bubble(m)); mine ||= m.me; }
+    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; f.append(bubble(m)); mine ||= m.me; }
     if (!f.childNodes.length) return;
     log.append(f);
     // đang đọc đoạn cũ thì không kéo xuống, chỉ báo có tin mới
@@ -154,12 +195,12 @@ export function mount(root, api) {
   }
 
   const keep = () => { if (cur) drafts.set(cur, { mode, text: box.value }); };
-  const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`; if (near) bottom(); };
+  const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
   function leave() { keep(); cur = null; pushed = false; panel?.close(); draw(); }
   async function show(id) {
     if (cur !== id) keep();
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
-    cur = id; log.textContent = ""; lastDay = ""; seen = []; fresh.hidden = true;
+    cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
     const d = drafts.get(id);
     setMode(d?.mode || "send"); box.value = d?.text || ""; draw(); size();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
@@ -174,7 +215,7 @@ export function mount(root, api) {
     const nut = { send: "Gửi", note: "Nhắc", report: "Lưu", hai: "Nhờ" }[m];
     if (m === "send") go.innerHTML = GUI; else go.textContent = nut;
     go.setAttribute("aria-label", nut);
-    form.className = m;
+    form.className = m; form.classList.toggle("co", !!box.value.trim()); emo.hidden = true; nutEmo.setAttribute("aria-expanded", "false");
     tabs.replaceChildren(...["send", boss ? "note" : "report", m === "hai" && "hai"].filter((k) => label[k]).map((k) => { const b = button("", label[k], () => { setMode(k); box.focus(); }); b.setAttribute("aria-pressed", k === m); return b; }));
   }
   form.onsubmit = (e) => {
@@ -182,7 +223,7 @@ export function mount(root, api) {
     const text = box.value.trim(), id = cur, m = mode;
     if (!id) return;
     if (!text) return box.focus();
-    box.value = ""; size(); drafts.delete(id);
+    box.value = ""; size(); drafts.delete(id); emo.hidden = true; nutEmo.setAttribute("aria-expanded", "false");
     if (m === "hai") return ask(text).catch(() => { if (cur === id && !box.value) { box.value = text; size(); } });
     const undo = () => { if (cur !== id) drafts.set(id, { mode: m, text }); else if (!box.value) { setMode(m); box.value = text; size(); } };
     if (m !== "send") return act(m === "note" ? "note" : "mark", { id, text, what: "report" }).then(() => { if (cur === id) setMode("send"); say(m === "note" ? "Đã nhắc riêng" : "Đã lưu kết quả"); }, undo);
@@ -203,6 +244,57 @@ export function mount(root, api) {
     const body = el("div", "body"); d.append(body); body.append(h);
     root.append(d); panel = d; d.showModal();
     return { d, body };
+  }
+  // ---------- gửi ảnh, tệp ----------
+  function them() {
+    const { d, body } = sheet("Gửi thêm"), pick = el("div", "chon"), dong = (t, fn) => button("dong", t, () => { d.close(); fn(); });
+    pick.append(dong("Ảnh", () => moTep("image/*")), dong("Tệp PDF", () => moTep("application/pdf")));
+    if (api.hai) pick.append(dong("Nhờ H·ai soạn câu trả lời", () => ask("").catch(() => {})));
+    body.append(pick, button("ghost", "Đóng", () => d.close()));
+  }
+  // thu nhỏ ảnh ngay trên máy: gửi nhanh, và bỏ luôn vị trí chụp nằm trong ảnh
+  async function thuNho(f) {
+    const i = await createImageBitmap(f), r = Math.min(1, 1600 / Math.max(i.width, i.height)), c = el("canvas"); c.width = Math.round(i.width * r); c.height = Math.round(i.height * r);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); i.close();
+    return { tep: await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82)), w: c.width, h: c.height };
+  }
+  // luôn cho xem lại trước khi gửi, để không gửi nhầm ảnh hoặc nhầm khách
+  async function xemTruoc(l) {
+    const id = cur, ten = rows.get(id)?.name, pdf = l[0].type === "application/pdf";
+    let ds;
+    try { if (pdf && l[0].size > 10485760) throw 0; ds = pdf ? [{ tep: l[0] }] : await Promise.all(l.slice(0, 9).map(thuNho)); } catch { return say(pdf ? "Tệp quá lớn, tối đa 10 MB" : "Không mở được ảnh này. Chọn ảnh khác nhé.", true); }
+    if (cur !== id) return;
+    const { d, body } = sheet(`Gửi ${ten}`), url = pdf ? [] : ds.map((a) => URL.createObjectURL(a.tep));
+    d.addEventListener("close", () => url.forEach((u) => URL.revokeObjectURL(u)));
+    const gui = button("go", pdf ? "Gửi tệp" : `Gửi ${ds.length} ảnh`, async () => {
+      gui.disabled = true; gui.textContent = "Đang gửi…";
+      try {
+        const src = (await Promise.all(ds.map((a) => api.tai(id, a.tep)))).map((r) => r.src);
+        await api.act("send", { id, text: "", kem: pdf ? { loai: "tep", ten: l[0].name, nang: l[0].size, src: src[0] } : { loai: "anh", ds: ds.map((a, i) => ({ src: src[i], w: a.w, h: a.h })) } });
+        d.close();
+      } catch (e) { gui.disabled = false; gui.textContent = "Gửi lại"; loi.textContent = e.message || "Chưa gửi được. Kiểm tra mạng rồi thử lại nhé."; }
+    }), loi = el("p", "loi"); loi.setAttribute("role", "alert");
+    body.append(veKem(pdf ? { loai: "tep", ten: l[0].name, nang: l[0].size } : { loai: "anh", ds: ds.map((a, i) => ({ src: url[i], w: a.w, h: a.h })) }));
+    if (!pdf && l.length > 9) body.append(el("p", "", "Mỗi lần gửi tối đa 9 ảnh. Chỉ 9 ảnh đầu được gửi."));
+    body.append(loi, gui, button("ghost", "Đóng", () => d.close())); gui.focus();
+  }
+  // ---------- xem ảnh toàn màn hình: vuốt, phím mũi tên, Esc ----------
+  function xemAnh(src) {
+    const ds = seen.flatMap((m) => (m.kem?.loai === "anh" ? m.kem.ds.map((a) => ({ ...a, m })) : [])); let i = Math.max(0, ds.findIndex((a) => a.src === src)), x0 = null;
+    const d = el("dialog", "xem"), im = el("img"), ten = el("p"), nut = (c, t, p, fn) => { const b = button(c, null, fn); b.innerHTML = ic(p, 28, 2); b.setAttribute("aria-label", t); return b; };
+    const di = (n) => { i = Math.min(ds.length - 1, Math.max(0, i + n)); const { m } = ds[i]; im.src = ds[i].src; im.alt = `Ảnh ${i + 1}`; ten.textContent = `${i + 1}/${ds.length} · ${m.from === "kh" ? rows.get(cur)?.name : m.sig} · ${day(m.at)}`; truoc.disabled = !i; sau.disabled = i === ds.length - 1; };
+    const truoc = nut("truoc", "Ảnh trước", '<path d="M15 5l-7 7 7 7"/>', () => di(-1)), sau = nut("sau", "Ảnh sau", '<path d="M9 5l7 7-7 7"/>', () => di(1));
+    d.setAttribute("aria-label", "Xem ảnh"); d.onkeydown = (e) => { if (e.key === "ArrowLeft") di(-1); if (e.key === "ArrowRight") di(1); };
+    im.onpointerdown = (e) => { x0 = e.clientX; }; im.onpointerup = (e) => { if (x0 != null && Math.abs(e.clientX - x0) > 40) di(e.clientX < x0 ? 1 : -1); x0 = null; }; im.draggable = false;
+    d.onclose = () => { d.remove(); if (panel === d) panel = null; };
+    d.append(nut("dong-x", "Đóng ảnh", '<path d="M6 6l12 12M18 6L6 18"/>', () => d.close()), im, truoc, sau, ten); root.append(d); di(0); panel = d; d.showModal();
+  }
+  function khoTin() {
+    const { d, body } = sheet("Ảnh, tệp và link"), co = seen.filter((m) => m.kem), anh = co.flatMap((m) => (m.kem.loai === "anh" ? m.kem.ds : [])), khac = co.filter((m) => ["tep", "link", "vitri"].includes(m.kem.loai));
+    if (anh.length) { const l = el("div", "kho"); l.append(...anh.map((a, i) => { const b = button("o-anh", null, () => { d.close(); xemAnh(a.src); }), im = el("img"); im.src = a.src; im.alt = ""; b.append(im); b.setAttribute("aria-label", `Xem ảnh ${i + 1}`); return b; })); body.append(el("h2", "", `Ảnh (${anh.length})`), l); }
+    if (khac.length) body.append(el("h2", "", `Tệp, link, vị trí (${khac.length})`), ...khac.map((m) => veKem(m.kem)));
+    if (!anh.length && !khac.length) body.append(el("p", "", "Chưa có ảnh hay tệp nào. Bấm biểu tượng ảnh cạnh ô nhập để gửi."));
+    body.append(button("ghost", "Đóng", () => d.close()));
   }
   function invite() {
     const { d, body } = sheet("Mời NMG đăng nhập"), out = el("input"), copy = button("go", "Chép link", () => { out.select(); (navigator.clipboard?.writeText(out.value) || Promise.reject()).then(() => { d.close(); say("Đã chép link"); }, () => (copy.textContent = "Giữ để chép link")); });

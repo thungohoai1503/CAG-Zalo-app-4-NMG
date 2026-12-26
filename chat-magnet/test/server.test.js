@@ -45,13 +45,13 @@ test("qua mạng: NMG khác bị từ chối, và không nhận sự kiện củ
   assert.equal((await post("/mo", { id: "K1" }, lan.cookie)).status, 403);
 });
 
-test("trang nhẹ: tổng tải về dưới 12 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
+test("trang nhẹ: tổng tải về dưới 18 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
   const { base, login, post } = await up(t);
   let bytes;
   for (const p of ["/", "/app.js", "/app.css"]) { const r = await fetch(base + p); await r.arrayBuffer(); const again = await fetch(base + p, { headers: { "if-none-match": r.headers.get("etag") } }); assert.equal(again.status, 304); }
   const { gzipSync } = await import("node:zlib"); const { readFileSync } = await import("node:fs");
   bytes = ["index.html", "app.js", "app.css"].reduce((s, f) => s + gzipSync(readFileSync(new URL(`../public/${f}`, import.meta.url)), { level: 9 }).length, 0);
-  assert.ok(bytes < 12288, `${bytes} byte`);
+  assert.ok(bytes < 18432, `${bytes} byte`);
   const { cookie } = await login("m");
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);
@@ -87,4 +87,23 @@ test("chạy thật: tắt Zalo giả, cookie chỉ qua HTTPS, manager tạo lin
   assert.equal((await fetch(`http://127.0.0.1:${s.port}/su-kien`, { headers: { cookie: lan } })).status, 401);
   assert.equal(s.core.row(s.core.agent("m"), "K1").need, true);
   await assert.rejects(start({ ...opt, publicUrl: "http://chat.example.com", agents: agents() }), /https/);
+});
+
+test("ảnh và tệp: chỉ người đang giữ khách tải được; sai loại, sai khách, link lạ đều bị từ chối", async (t) => {
+  const { s, base, login, post } = await up(t);
+  const [lan, tuan, ql] = [await login("n1"), await login("n2"), await login("m")];
+  s.core.incoming("z1", "Hoa", "alo"); s.core.incoming("z2", "Mai", "alo"); // K1 của Lan, K2 của Tuấn
+  const jpg = Buffer.from("ffd8ffe000104a464946", "hex"), tai = (id, cookie, type = "image/jpeg", body = jpg) => fetch(`${base}/tep?id=${id}`, { method: "POST", headers: { "content-type": type, cookie }, body });
+  const lay = async (src, cookie) => (await fetch(base + src, { headers: { cookie } })).status, gui = async (id, src, cookie) => (await post("/lam", { viec: "send", id, kem: { loai: "anh", ds: [{ src, w: 4, h: 3 }] } }, cookie)).status;
+  assert.equal((await tai("K1", tuan.cookie)).status, 403);
+  assert.equal((await tai("K1", lan.cookie, "text/html")).status, 400);
+  assert.equal((await tai("K1", lan.cookie, "image/png")).status, 400, "đuôi png nhưng ruột không phải png");
+  const { src } = await (await tai("K1", lan.cookie)).json();
+  assert.deepEqual([await lay(src, lan.cookie), await lay(src, ql.cookie), await lay(src, tuan.cookie), await lay(src, ""), await lay("/tep/../server.js", lan.cookie), await lay("/tep/constructor", lan.cookie)], [200, 200, 403, 401, 404, 403]);
+  assert.equal(await gui("K2", src, tuan.cookie), 400, "không gửi được tệp của khách khác");
+  assert.equal(await gui("K1", "https://la.example/a.jpg", lan.cookie), 400);
+  assert.equal(await gui("K1", src, lan.cookie), 200);
+  assert.equal(s.core.customerView("z1").at(-1).text, "—Lan", "ảnh cũng có chữ ký");
+  await post("/lam", { viec: "transfer", id: "K1", to: "n2" }, ql.cookie);
+  assert.deepEqual([await lay(src, lan.cookie), await lay(src, tuan.cookie)], [403, 200], "chuyển khách thì quyền xem ảnh đi theo");
 });

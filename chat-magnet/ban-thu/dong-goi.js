@@ -3,6 +3,6 @@ import fs from "node:fs";
 const doc = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
 // mỗi module một khối riêng để tên biến không đụng nhau
 const js = (f, ...ra) => `const { ${ra} } = (() => {\n${doc(f).replace(/^export /gm, "")}\nreturn { ${ra} };\n})();`;
-const html = doc("mau.html").replace("/*CSS*/", () => doc("../public/app.css")).replace("/*CORE*/", () => js("../core.js", "createCore")).replace("/*BOT*/", () => js("../tro-ly.js", "createAssistant", "createDraft", "soanMau")).replace("/*APP*/", () => js("../public/app.js", "mount"));
+const html = doc("mau.html").replace("/*CSS*/", () => doc("../public/app.css")).replace("/*CORE*/", () => js("../core.js", "createCore")).replace("/*BOT*/", () => js("../tro-ly.js", "createAssistant", "createDraft", "soanMau")).replace("/*APP*/", () => `${js("../public/app.js", "mount", "veKem")}\n${js("anh-mau.js", "napMau", "KHACH_GUI")}`);
 fs.writeFileSync(process.argv[2], html);
 console.log(`${process.argv[2]}: ${(html.length / 1024).toFixed(1)} KB`);

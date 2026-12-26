@@ -17,7 +17,7 @@ export function createDraft({ core, soan }) {
     dan = String(dan || "").trim().slice(0, 2000); cu = String(cu || "").trim().slice(0, 2000);
     const l = core.open(v, cid).filter((m) => m.from !== "nhac"), sau = l.findLastIndex((m) => m.from === "nv") + 1, i = sau < l.length ? sau : l.findLastIndex((m) => m.from === "kh");
     // manager đọc được SĐT khách, nhưng AI thì không cần
-    const chu = (m) => (m.from === "kh" ? core.hidePhone(m.text) : m.text);
+    const chu = (m) => core.hidePhone([core.moTa(m.kem), m.text].filter(Boolean).join(" "));
     const hoi = i < 0 ? "" : l.slice(i).filter((m) => m.from === "kh").slice(-3).map(chu).join("\n");
     const truoc = l.slice(0, Math.max(i, 0)).slice(-8).map((m) => `${m.from === "kh" ? "Khách" : "Magnet"}: ${chu(m)}`).join("\n");
     const text = await soan({ hoi, truoc, ten: core.row(v, cid)?.name || "", cu, dan });
@@ -41,12 +41,13 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
   const put = (aid, m) => { const l = (S.log[aid] ||= []); l.push({ at: now(), ...m }); if (l.length > 100) l.shift(); onSay(aid); };
   const say = (aid, text, cid) => put(aid, { text, ...(cid ? { cid } : {}) });
 
+  const chu = (m) => [core.moTa(m.kem), m.text].filter(Boolean).join(" ");
   // các câu khách nhắn mà chưa ai trả lời (đã che SĐT vì đọc bằng quyền của NMG)
   function pending(a, cid) {
     const l = core.open(a, cid).filter((m) => m.from !== "nhac"), i = l.findLastIndex((m) => m.from === "nv");
     const kh = l.slice(i + 1);
-    const truoc = l.slice(0, i + 1).slice(-8).map((m) => `${m.from === "kh" ? "Khách" : "Magnet"}: ${m.text}`).join("\n");
-    return { truoc, hoi: kh.slice(-3).map((m) => m.text).join("\n"), n: kh.at(-1)?.n || 0 };
+    const truoc = l.slice(0, i + 1).slice(-8).map((m) => `${m.from === "kh" ? "Khách" : "Magnet"}: ${chu(m)}`).join("\n");
+    return { truoc, hoi: kh.slice(-3).map(chu).join("\n"), n: kh.at(-1)?.n || 0 };
   }
   // NMG vừa mở link hoặc vừa tự nhắn trên trang chat: trợ lý không soạn cho khách này nữa
   function isDirect(aid, cid) {

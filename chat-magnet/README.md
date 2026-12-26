@@ -21,6 +21,8 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
 - Câu soạn có con số không nằm trong tài liệu hay lời NMG thì bỏ, hỏi lại NMG.
 - H·ai nhắn NMG qua Zalo hiện chỉ chạy khi có Zalo giả.
+- Tin có thể kèm ảnh (tối đa 9), tệp PDF, vị trí, link, ghi âm, sticker và cảm xúc. NMG và manager gửi được ảnh và PDF (tối đa 10 MB); ảnh được thu nhỏ ngay trên máy và bỏ vị trí chụp. Tệp nằm ở `data/tep/` (bản thử) hoặc `data/tep-that/`, chỉ người đang giữ khách và manager tải được. **Bản sao lưu hằng ngày chưa gồm hai thư mục này.**
+- Ảnh trong bản thử (`ban-thu/anh-mau.js`) là hình vẽ, thông tin là bịa.
 - Trên trang chat, bấm logo Magnet ở góc phải để nhờ H·ai soạn hoặc viết theo ý. Câu soạn chỉ vào ô nhập, người dùng tự bấm Gửi: gửi y nguyên thì ký `—H·ai`, sửa rồi thì ký tên người gửi. Chạy thật thì cần khoá API và tài liệu khách thật, không bao giờ dùng câu mẫu.
 
 ## Chạy thật

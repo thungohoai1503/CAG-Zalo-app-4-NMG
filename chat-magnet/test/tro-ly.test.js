@@ -165,3 +165,21 @@ test("H·ai trên trang chat: không đưa SĐT khách cho AI kể cả khi mana
   s.core.transfer(s.m, "K1", "n2"); xong("x");
   await assert.rejects(q, /Không tìm thấy/);
 });
+
+test("ảnh, vị trí, sticker: chỉ giữ trường đã biết, che SĐT trong tên với NMG và AI; thả tim không tính là trả lời", async () => {
+  const s = setup(soanMau, 1), a = s.core.agent("n1");
+  s.core.incoming("z", "Hoa", "", { loai: "vitri", ten: "Nhà em 0911 222 333", diachi: "gọi 0911222333", lat: 1, lng: 2, la: "x" });
+  const [m] = s.core.open(a, "K1");
+  assert.deepEqual(m.kem, { loai: "vitri", ten: "Nhà em [SĐT lưu ở NHD]", diachi: "gọi [SĐT lưu ở NHD]", lat: 1, lng: 2 });
+  assert.match(s.core.open(s.m, "K1")[0].kem.ten, /0911/);
+  assert.match(s.core.row(a, "K1").last, /^\[Vị trí\] Nhà em \[SĐT/);
+  assert.equal(s.core.incoming("z", "Hoa", "", { loai: "link", ten: "x", url: "javascript:alert(1)" }), null);
+  assert.equal(s.core.incoming("z", "Hoa", "", { loai: "anh", ds: [{ src: "https://theo-doi.example/a.png" }] }), null);
+  const cho = s.core.row(a, "K1").due, seq = s.core.db.seq;
+  s.core.react(a, "K1", m.n);
+  assert.equal(s.core.row(a, "K1").due, cho);
+  assert.deepEqual(s.core.fresh(a, "K1", seq)[0].cx, { hinh: ["❤️"], so: 1, toi: true });
+  s.core.react(a, "K1", m.n);
+  assert.equal(s.core.open(a, "K1")[0].cx, undefined);
+  assert.throws(() => s.core.react(a, "K1", m.n, "<b>"), /Không thả/);
+});

@@ -14,7 +14,7 @@ const es = new EventSource("/su-kien");
 es.onmessage = (e) => {
   const ev = JSON.parse(e.data);
   if (ev.team) team = ev.team;
-  if (!up) { up = true; mount(root, { hist: true, hai: ev.hai, start: location.hash.slice(1), me: ev.me, list: () => ev.reset, open: (id) => post("/mo", { id }), act: (viec, d) => post("/lam", { viec, ...d }), team: () => team, link: (agent) => post("/lam", { viec: "link", agent }), on: (f) => on.push(f) }); }
+  if (!up) { up = true; mount(root, { hist: true, hai: ev.hai, start: location.hash.slice(1), me: ev.me, list: () => ev.reset, open: (id) => post("/mo", { id }), tai: async (id, tep) => { const r = await fetch(`/tep?id=${encodeURIComponent(id)}`, { method: "POST", headers: { "content-type": tep.type }, body: tep }), j = await r.json(); if (!r.ok) throw new Error(j.error); return j; }, act: (viec, d) => post("/lam", { viec, ...d }), team: () => team, link: (agent) => post("/lam", { viec: "link", agent }), on: (f) => on.push(f) }); }
   else for (const f of on) f(ev);
 };
 es.onerror = () => { if (es.readyState === 2 && !up) root.firstChild.textContent = "Bạn chưa đăng nhập. Mở lại link mà NHD gửi cho bạn nhé."; };

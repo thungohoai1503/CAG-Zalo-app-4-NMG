@@ -14,7 +14,7 @@ html,body{height:100%;margin:0}body{display:flex;flex-direction:column;backgroun
 .khung{flex:1;min-height:0;container:khung/inline-size}#kh .log .msg{max-width:88%}
 #kh form{display:flex;gap:8px;padding:10px 14px}#kh input{flex:1;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#kh form button{font:inherit;font-weight:600;min-width:60px;min-height:44px;border:0;border-radius:12px;background:#0068ff;color:#fff}
 .kieu{display:flex;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);flex:none}.kieu[hidden]{display:none}.kieu button{font:inherit;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;min-height:44px;padding:0;cursor:pointer}.kieu button[aria-pressed=true]{color:var(--ink);font-weight:600;border-color:#0068ff}
-#zl{flex:1;min-height:0;display:flex;flex-direction:column}#zl[hidden],.khung[hidden]{display:none}#zl .log:empty::before{content:"Chưa có khách nào chờ. Khách nhắn là H·ai báo ngay ở đây.";color:var(--dim)}
+#log-kh p,#log-zl p{margin:0}#zl{flex:1;min-height:0;display:flex;flex-direction:column}#zl[hidden],.khung[hidden]{display:none}#zl .log:empty::before{content:"Chưa có khách nào chờ. Khách nhắn là H·ai báo ngay ở đây.";color:var(--dim)}
 #zl .msg .lk{display:inline-block;padding:10px 0 4px;color:light-dark(#0050c8,#8fb8ff);cursor:pointer;background:none;border:0;font:inherit;text-decoration:underline}
 #zl form{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}#zl input{flex:1 1 160px;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#zl form button{font:inherit;font-weight:600;min-width:60px;min-height:44px;border:0;border-radius:12px;background:#0068ff;color:#fff;cursor:pointer}#zl form #ok{background:var(--kh);color:var(--ink)}
 .doi{display:none}
@@ -23,7 +23,7 @@ html,body{height:100%;margin:0}body{display:flex;flex-direction:column;backgroun
 <div class="top"><h1>Chat Magnet chạy thử</h1><button id="doi" class="doi" type="button">Sang NMG và manager</button><button id="tua" type="button">Tua 16 phút</button></div>
 <p id="tin-he" role="status">Zalo giả, khách và NMG mẫu. Thử cho Minh Anh hỏi “lô 29 nằm ở đâu”, rồi đóng vai NMG nhắn OK. Thông tin lô là bịa, chỉ để thử.</p>
 <div class="hai">
-<section class="o" id="kh" aria-label="Zalo của khách"><div class="vai" id="ds-kh"></div><div class="log" id="log-kh"></div><form id="f-kh"><input id="tin-kh" placeholder="Khách nhắn OA Magnet" aria-label="Khách nhắn" autocomplete="off"><button>Gửi</button></form></section>
+<section class="o" id="kh" aria-label="Zalo của khách"><div class="vai" id="ds-kh"></div><div class="log" id="log-kh"></div><div class="vai" id="gui-kh"></div><form id="f-kh"><input id="tin-kh" placeholder="Khách nhắn OA Magnet" aria-label="Khách nhắn" autocomplete="off"><button>Gửi</button></form></section>
 <section class="o" id="nv" aria-label="Trang chat của NMG và manager"><div class="vai" id="ds-nv"></div><div class="kieu" id="kieu"></div><div id="zl"><div class="log" id="log-zl" aria-live="polite"></div><form id="f-zl"><input id="tin-zl" placeholder="Nhắn H·ai: OK, hoặc câu muốn nói" aria-label="NMG nhắn trợ lý" autocomplete="off"><button type="button" id="ok">OK</button><button>Gửi</button></form></div><div class="khung" id="khung"><div id="app"></div></div></section>
 </div>
 <script>{
@@ -34,13 +34,14 @@ const $ = (i) => document.getElementById(i);
 function chay(luu) {
   let lech = luu.lech || 0, kh = luu.kh || 0, nv = luu.nv || "n1", nghe = null, ui = null, seq = 0, bot = null, kieu = luu.kieu || "zalo";
   const now = () => Date.now() + lech;
-  const khach = luu.khach || ["Minh Anh", "Chị Hoa", "Anh Khánh"];
+  const khach = luu.khach || ["Minh Anh", "Chị Hoa", "Anh Khánh", "Anh Nam"], ma = (i) => (khach[i] === "Anh Nam" ? "zm" : `z${i}`);
   const core = createCore({ state: luu.db, now, rule: { hours: null }, onChange: doi });
   if (!luu.db) {
     core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })), { id: "m", name: "Dung", role: "manager" });
     core.incoming("z0", khach[0], "Lô 29 nằm ở đâu vậy em?");
     core.incoming("z1", khach[1], "Cho chị xin thông tin Villa với");
     core.send(core.agent("n2"), "K2", "Dạ em chào chị Hoa, em là Tuấn ở Magnet ạ. Chị thích Villa mấy phòng ngủ ạ?");
+    napMau(core, core.agent("m"), "n1", now());
   }
   const v = () => core.agent(nv);
   const hai = createDraft({ core, soan: soanMau });
@@ -64,18 +65,20 @@ function chay(luu) {
   function nut(ten, chon, fn) { const b = document.createElement("button"); b.type = "button"; b.textContent = ten; b.setAttribute("aria-pressed", chon); b.onclick = fn; return b; }
   function veKhach() {
     $("ds-kh").replaceChildren(...khach.map((t, i) => nut(t, i === kh, () => { kh = i; veKhach(); })), nut("+ Khách mới", false, () => { khach.push(`Khách ${khach.length + 1}`); kh = khach.length - 1; veKhach(); $("tin-kh").focus(); }));
-    $("log-kh").replaceChildren(...core.customerView(`z${kh}`).map((m) => { const d = document.createElement("div"), p = document.createElement("p"); d.className = "msg " + (m.me ? "nv me" : "kh"); if (!m.me) { const s = document.createElement("small"); s.textContent = "OA Magnet"; d.append(s); } p.textContent = m.text; d.append(p); return d; }));
+    $("log-kh").replaceChildren(...core.customerView(ma(kh)).map((m) => { const d = document.createElement("div"), p = document.createElement("p"); d.className = "msg " + (m.me ? "nv me" : "kh"); if (!m.me) { const s = document.createElement("small"); s.textContent = "OA Magnet"; d.append(s); } p.textContent = m.text; if (m.kem) { d.append(veKem(m.kem)); d.classList.add("kem", m.kem.loai); } if (m.text) d.append(p); if (m.cx) { const x = document.createElement("span"); x.className = "cx"; x.textContent = m.cx.hinh.join("") + " " + m.cx.so; d.append(x); } return d; }));
     $("log-kh").scrollTop = 1e9;
   }
   function veVai() { $("ds-nv").replaceChildren(...core.db.agents.map((a) => { const n = core.list(a).length; return nut((a.role === "manager" ? "Manager " : "") + a.name + (n ? ` (${n})` : ""), a.id === nv, () => { nv = a.id; mo(); }); })); }
   function mo() {
     ui?.close(); nghe = null; seq = core.db.seq; veVai(); veZalo();
     ui = mount($("app"), { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
-      act: (viec, d) => ({ send: () => hai.send(v(), d.id, d.text), soan: () => hai.draft(v(), d.id, d.dan, d.cu), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+      tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
+      act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.draft(v(), d.id, d.dan, d.cu), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
   }
   $("f-zl").onsubmit = (e) => { e.preventDefault(); const t = $("tin-zl").value; $("tin-zl").value = ""; bot.hear(nv, t); };
   $("ok").onclick = () => bot.hear(nv, "OK");
-  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(`z${kh}`, khach[kh], t); bao(`${khach[kh]} vừa nhắn: ${giu(`z${kh}`)}.`); };
+  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(ma(kh), khach[kh], t); bao(`${khach[kh]} vừa nhắn: ${giu(ma(kh))}.`); };
+  $("gui-kh").replaceChildren(...Object.entries(KHACH_GUI).map(([t, k]) => { const b = nut(t, false, () => { core.incoming(ma(kh), khach[kh], "", k()); bao(`${khach[kh]} vừa gửi: ${giu(ma(kh))}.`); }); b.removeAttribute("aria-pressed"); return b; }));
   $("tua").onclick = () => { const n = core.db.log.length; lech += 16 * 60000; core.tick(); bot.tick(); ui.draw(); veVai(); const x = core.db.log.slice(n); bao(x.length ? "Đã tua 16 phút. " + x.map((l) => `${core.db.customers.find((c) => c.id === l.cid).name}: ${core.agent(l.from)?.name} ${l.reason}, ${l.to ? "chuyển sang " + core.agent(l.to).name : "báo manager"}`).join(". ") + "." : "Đã tua 16 phút. Không có khách nào bị quá hạn."); };
   $("doi").onclick = () => { $("doi").textContent = document.body.classList.toggle("nv") ? "Sang khách" : "Sang NMG và manager"; veKhach(); veZalo(); };
   setInterval(() => { core.tick(); bot.tick(); }, 5000);

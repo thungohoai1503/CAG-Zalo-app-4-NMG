@@ -15,6 +15,22 @@ const MIN = 60000;
 const PHONE = /(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g;
 export const hidePhone = (s) => s.replace(PHONE, "[SĐT lưu ở NHD]");
 const clean = (s, max) => String(s ?? "").trim().slice(0, max);
+// ---------- ảnh, tệp, vị trí… đi kèm tin: chỉ giữ đúng các trường đã biết ----------
+const NGUON = /^(\/tep\/[\w-]{20,40}$|data:(image\/(png|jpeg|webp|svg\+xml)|audio\/[\w-]+|application\/pdf)[;,])/;
+export function sachKem(k) {
+  if (!k) return null;
+  const nguon = (x) => (typeof x === "string" && NGUON.test(x) ? x : null), so = (x) => (Number.isFinite(+x) ? +x : 0), web = (x) => (/^https:\/\/[^\s"<>]+$/.test(x) ? String(x).slice(0, 500) : null);
+  if (k.loai === "anh") { const ds = (Array.isArray(k.ds) ? k.ds : []).slice(0, 9).map((a) => ({ src: nguon(a?.src), w: so(a?.w) || 4, h: so(a?.h) || 3 })).filter((a) => a.src); return ds.length ? { loai: "anh", ds } : null; }
+  if (k.loai === "tep") return { loai: "tep", ten: clean(k.ten, 120) || "Tệp", nang: so(k.nang), src: nguon(k.src) };
+  if (k.loai === "vitri") return { loai: "vitri", ten: clean(k.ten, 120) || "Vị trí", diachi: clean(k.diachi, 200), lat: so(k.lat), lng: so(k.lng) };
+  if (k.loai === "link") return web(k.url) ? { loai: "link", ten: clean(k.ten, 160) || clean(k.url, 160), url: web(k.url), anh: nguon(k.anh) } : null;
+  if (k.loai === "thoai") return nguon(k.src) ? { loai: "thoai", giay: so(k.giay), src: k.src } : null;
+  if (k.loai === "sticker") return { loai: "sticker", hinh: clean(k.hinh, 8) || "🙂" };
+  return null;
+}
+// một dòng chữ thay cho phần đi kèm: dùng ở danh sách khách và khi H·ai đọc hội thoại
+export const moTa = (k) => (!k ? "" : k.loai === "anh" ? (k.ds.length > 1 ? `[${k.ds.length} hình ảnh]` : "[Hình ảnh]") : { tep: `[Tệp] ${k.ten}`, vitri: `[Vị trí] ${k.ten}`, link: `[Link] ${k.ten}`, thoai: "[Tin nhắn thoại]", sticker: "[Sticker]" }[k.loai]);
+const CAM_XUC = ["❤️", "👍", "😍", "😄", "😮", "😢"];
 export class Denied extends Error {}
 
 export function createCore({ state, now = () => Date.now(), rule = {}, onChange = () => {} } = {}) {
@@ -76,15 +92,15 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const auto = (c, reason) => give(c, c.tries >= R.maxTries ? null : pick(c), "hệ thống", reason);
 
   // ---------- khách nhắn vào OA ----------
-  function incoming(zid, name, text) {
-    text = clean(text, 2000);
-    if (!text) return null;
+  function incoming(zid, name, text, kem) {
+    text = clean(text, 2000); kem = sachKem(kem);
+    if (!text && !kem) return null;
     let c = db.customers.find((x) => x.zid === zid);
     if (!c) {
       c = { id: `K${db.customers.length + 1}`, zid, name: clean(name, 60) || "Khách Zalo", owner: null, held: [], tries: 0, need: false, queued: true, due: null, wait: null, phone: null };
       db.customers.push(c);
     }
-    add(c, { from: "kh", text });
+    add(c, { from: "kh", text, ...(kem ? { kem } : {}) });
     c.phone = text.match(PHONE)?.at(-1)?.replace(/\D/g, "").replace(/^84/, "0") || c.phone;
     c.wait ??= now();
     if (c.queued && openHour()) { c.queued = false; auto(c, "khách mới"); }
@@ -108,11 +124,12 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     return text;
   }
   // via: "troly" = câu trợ lý soạn, người duyệt là v; "ho" = lời của v, trợ lý chỉ gửi hộ
-  function send(v, cid, text, via) {
+  function send(v, cid, text, via, kem) {
     const c = need(v, cid);
     text = unsign(clean(text, 1900).normalize("NFC"));
-    if (!text) throw new Error("Tin đang trống.");
-    const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(v), ...(via ? { via } : {}) });
+    kem = sachKem(kem);
+    if (!text && !kem) throw new Error("Tin đang trống.");
+    const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(v), ...(via ? { via } : {}), ...(kem ? { kem } : {}) });
     const t = turnOf(c);
     if (c.due && t && t.points == null) {
       if (v.id === c.owner) { t.points = R.onTime; v.missed = 0; } else t.helped = true; // manager đỡ hộ: không tính điểm
@@ -123,6 +140,15 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     onChange(c.id);
     return m.n;
   }
+  // thả cảm xúc: không tính là trả lời. sua tăng lên để máy đang mở nhận bản mới của tin cũ
+  function tha(cid, ai, n, hinh) {
+    const m = (db.msgs[cid] || []).find((x) => x.n === n && x.from !== "nhac");
+    if (!m || !CAM_XUC.includes(hinh)) throw new Error("Không thả được cảm xúc cho tin này.");
+    m.cx ||= {}; if (m.cx[ai] === hinh) delete m.cx[ai]; else m.cx[ai] = hinh;
+    m.sua = ++db.seq; onChange(cid);
+  }
+  const react = (v, cid, n, hinh = "❤️") => tha(need(v, cid).id, v.id, n, hinh);
+  const khachTha = (zid, n, hinh) => { const c = db.customers.find((x) => x.zid === zid); if (c) tha(c.id, "kh", n, hinh); };
   // nhắc riêng: chỉ manager và đúng NMG đang giữ khách lúc đó đọc được
   function note(v, cid, text) {
     needManager(v);
@@ -194,21 +220,24 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
 
   // ---------- đọc dữ liệu (đã lọc theo quyền) ----------
   const visible = (v, m) => m.from !== "nhac" || isManager(v) || m.to === v.id;
-  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig || m.from === "nhac" ? { sig: m.sig || signOf(agent(m.by)) } : {}) });
+  const cx = (m, toi) => { const l = Object.entries(m.cx || {}); return l.length ? { cx: { hinh: [...new Set(l.map((x) => x[1]))], so: l.length, toi: l.some((x) => x[0] === toi) } } : {}; };
+  // NMG không thấy SĐT khách, kể cả khi nằm trong tên tệp hay địa chỉ
+  const che = (v, m) => { const k = m.kem; return !k ? {} : { kem: isManager(v) || m.from !== "kh" || !k.ten ? k : { ...k, ten: hidePhone(k.ten), ...(k.diachi ? { diachi: hidePhone(k.diachi) } : {}) } }; };
+  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig || m.from === "nhac" ? { sig: m.sig || signOf(agent(m.by)) } : {}), ...che(v, m), ...cx(m, v.id) });
   function row(v, cid) {
     const c = customer(cid);
     if (!canSee(v, c)) return null;
     const last = (db.msgs[cid] || []).findLast((m) => visible(v, m));
-    const r = { id: c.id, name: c.name, last: last ? out(v, last).text.slice(0, 90) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
+    const r = { id: c.id, name: c.name, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
     return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
   const open = (v, cid, limit = 50) => (need(v, cid), (db.msgs[cid] || []).filter((m) => visible(v, m)).slice(-limit).map((m) => out(v, m)));
-  const fresh = (v, cid, after) => (canSee(v, customer(cid)) ? (db.msgs[cid] || []).filter((m) => m.n > after && visible(v, m)).slice(-50).map((m) => out(v, m)) : []);
+  const fresh = (v, cid, after) => (canSee(v, customer(cid)) ? (db.msgs[cid] || []).filter((m) => (m.n > after || m.sua > after) && visible(v, m)).slice(-50).map((m) => out(v, m)) : []);
   const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(isManager(v) ? {} : { score: score(v.id) }) });
   const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
-  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}` : m.text })) : []; };
+  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh") })) : []; };
 
-  return { db, rule: R, agent, signOf, hidePhone, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, agent, signOf, hidePhone, moTa, incoming, send, react, khachTha, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

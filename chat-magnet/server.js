@@ -81,8 +81,37 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     req.on("end", () => { try { const d = JSON.parse(s); d && typeof d === "object" ? ok(d) : no(new Error("Sai định dạng.")); } catch { no(new Error("Sai định dạng.")); } });
   });
   const stream = (req, res, set, s) => { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" }); set.add(s); req.on("close", () => set.delete(s)); };
+  // ---------- ảnh và tệp nhân viên gửi: chỉ người xem được khách đó mới tải được ----------
+  const TEP = { "image/jpeg": "ffd8ff", "image/png": "89504e47", "image/webp": "52494646", "application/pdf": "25504446" }, TEP_MAX = 10 * 1048576;
+  const kho = file && path.join(path.dirname(file), live ? "tep-that" : "tep"), nhoTep = new Map(); // không có file dữ liệu (test) thì giữ trong bộ nhớ
+  core.db.tep ||= {};
+  async function nhanTep(req, v, cid) {
+    core.open(v, cid, 1); // không có quyền thì dừng ngay
+    const type = req.headers["content-type"], ds = []; let n = 0;
+    if (!Object.hasOwn(TEP, type)) throw new Error("Chỉ gửi được ảnh hoặc tệp PDF.");
+    for await (const x of req) { n += x.length; if (n > TEP_MAX) throw new Error("Tệp quá lớn, tối đa 10 MB."); ds.push(x); }
+    const b = Buffer.concat(ds), k = crypto.randomBytes(18).toString("base64url");
+    if (!b.toString("hex", 0, 4).startsWith(TEP[type])) throw new Error("Tệp bị hỏng hoặc sai loại.");
+    if (kho) { fs.mkdirSync(kho, { recursive: true, mode: 0o700 }); await fs.promises.writeFile(path.join(kho, k), b, { mode: 0o600 }); } else nhoTep.set(k, b);
+    core.db.tep[k] = { cid, type }; save();
+    return { src: `/tep/${k}` };
+  }
+  async function traTep(res, v, k) {
+    const t = Object.hasOwn(core.db.tep, k) && core.db.tep[k];
+    if (!t) throw new Denied("Không tìm thấy tệp này.");
+    core.open(v, t.cid, 1);
+    const b = kho ? await fs.promises.readFile(path.join(kho, k)) : nhoTep.get(k);
+    res.writeHead(200, { "content-type": t.type, "content-length": b.length, "cache-control": "private, no-cache", "content-security-policy": "default-src 'none'; sandbox", "content-disposition": t.type === "application/pdf" ? "attachment" : "inline" });
+    res.end(b);
+  }
+  function guiKem(v, d) {
+    const k = d.kem, src = k?.loai === "anh" && Array.isArray(k.ds) ? k.ds.map((a) => a?.src) : k?.loai === "tep" ? [k.src] : [];
+    if (!src.length || !src.every((s) => { const t = String(s).slice(5); return String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t) && core.db.tep[t].cid === d.id; })) throw new Error("Tệp chưa tải lên xong. Thử lại nhé.");
+    return core.send(v, d.id, d.text, undefined, k);
+  }
   const DO = {
-    send: (v, d) => (hai || core).send(v, d.id, d.text),
+    send: (v, d) => (d.kem ? guiKem(v, d) : (hai || core).send(v, d.id, d.text)),
+    tha: (v, d) => core.react(v, d.id, d.n),
     soan: (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return hai.draft(v, d.id, d.dan, d.cu); },
     note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
@@ -127,6 +156,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
         stream(req, res, staff, { res, v, seq: core.db.seq, has: new Set(reset.map((r) => r.id)) });
         return write(res, { me: core.me(v), hai: !!hai, reset, ...(v.role === "manager" ? { team: core.team(v) } : {}) });
       }
+      if (req.method === "POST" && p === "/tep") return json(res, 200, await nhanTep(req, v, url.searchParams.get("id")));
+      if (req.method === "GET" && p.startsWith("/tep/")) return await traTep(res, v, p.slice(5));
       if (req.method === "POST" && p === "/mo") return json(res, 200, core.open(v, (await body(req)).id));
       if (req.method === "POST" && p === "/lam") {
         const d = await body(req);
