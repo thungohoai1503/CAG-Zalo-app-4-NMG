@@ -304,13 +304,28 @@ export function mount(root, api) {
     mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (!cur && cho("")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); dangTl = tlMg.m; tlMg.dat(null); try { nghe(t); } finally { dangTl = null; } }; }
   function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
   function keo(mo) {
-    const dang = root.classList.contains("keo"); if (mo === dang) return; bung?.xong(); // khách đang bung ra hoặc thu về thì cho xong ngay
+    const dang = root.classList.contains("keo"); if (mo === dang) return; heXong(); clearTimeout(henHe); bung?.xong(); // khách đang bung ra hoặc thu về thì cho xong ngay
     // điện thoại ở trang danh sách: khung nằm trên danh sách; còn lại nằm trên khung chat
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem, nutTk]) x.inert = mo; // đang bị khung Magnet che
     if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); mgLog.cuoi = !!cur || !!api.me.chungMoi; if (!mgLog.cuoi) mgLog.scrollTop = 0; veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; tlMg.dat(null); mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
+  // logo nhún 5 lần mà chưa ai bấm: khung Magnet hé ra một phần tư rồi trả về, hai lần liền; sau đó cứ 30 giây hé một lần. Chỉ là hé: chưa tính là đã xem
+  let henHe = 0;
+  const heXong = () => { if (!root.classList.contains("he")) return; root.classList.remove("he"); kMg.removeAttribute("aria-hidden"); };
+  function lichHe(ms, lan) { clearTimeout(henHe); henHe = setTimeout(() => he(lan), ms); }
+  function he(lan) {
+    if (stop || root.classList.contains("keo") || !root.querySelector(".logo").classList.contains("co-nhac")) return;
+    // đang gõ, đang tìm, đang mở bảng, đang chạm hay đang cuộn thì không chen vào, lát nữa thử lại
+    if (document.hidden || !root.offsetWidth || bung || tk || !find.hidden || !emo.hidden || !bangThem.hidden || document.querySelector("dialog[open]") || document.activeElement?.closest("input,textarea") || Date.now() - chamCuoi < 2500) return lichHe(3000, lan);
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); veMg(true); mgLog.scrollTop = cur ? mgLog.scrollHeight : 0; kMg.setAttribute("aria-hidden", "true"); kMg.offsetWidth; root.classList.add("he");
+    henHe = setTimeout(() => { heXong(); lichHe(lan > 1 ? 750 : 3e4, lan > 1 ? lan - 1 : 1); }, 850);
+  }
+  let chamCuoi = 0; for (const t of ["pointerdown", "pointerup", "wheel"]) root.addEventListener(t, () => (chamCuoi = Date.now()), { capture: true, passive: true });
+  for (const l of [ul, log]) l.addEventListener("scroll", () => (chamCuoi = Date.now()), { passive: true });
+  root.addEventListener("click", (e) => { if (root.classList.contains("he") && e.target.closest(".mg-khung")) { e.stopPropagation(); e.preventDefault(); keo(true); } }, true); // bấm vào phần đang hé thì mở luôn
   // bàn phím đóng mở làm khung tin đổi chiều cao: đang ở cuối thì vẫn ở cuối
   for (const l of [log, mgLog]) { let cao = 0; l.cuoi = true; l.addEventListener("scroll", () => { if (l.clientHeight === cao) l.cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (l === log && tk?.ds.length) tkCuon(); else if (l.cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
   root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
@@ -383,11 +398,12 @@ export function mount(root, api) {
   }
   function cham() {
     const b = root.querySelector(".logo"), co = cur ? chua.has(cur) || (!!rows.get(cur)?.moi && !root.classList.contains("keo")) : chua.size + moiNhat().length > 0 || (!!api.me.chungMoi && !root.classList.contains("keo"));
+    if (co !== b.classList.contains("co-nhac")) { if (co) lichHe(14000, 2); else clearTimeout(henHe); } // 5 lần nhún, mỗi lần 2,8 giây
     b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", "Chat với Magnet" + (co ? ", có tin mới" : ""));
   }
   const quen = (id) => { loi.delete(id); treo.delete(id); chua.delete(id); daNhac.delete(id); daBao.delete(id); };
-  function veMg() {
-    if ((cur && !rows.has(cur)) || !root.classList.contains("keo")) return;
+  function veMg(he) {
+    if ((cur && !rows.has(cur)) || !(he === true || root.classList.contains("keo"))) return;
     const r = rows.get(cur), l = [...(loi.get(cur || "") || [])], tin = cur ? seen.filter((m) => m.from === "nhac") : nhom, hai = "Em là H·ai. ";
     const dau = cur && { text: `${api.hai ? hai : ""}${boss ? (r.owner ? `${r.owner}, anh/chị` : "Anh/chị") : "Anh/chị, manager"}${api.hai ? " và em" : ""} nhắn riêng về ${r.name} ở đây, ${r.name} không thấy ạ.` }, ds = cur ? [dau] : viecGap(); if (!cur) gap = JSON.stringify(ds);
     for (const m of tin) { while (l.length && (l[0].sau || 0) < m.n) ds.push(l.shift()); ds.push(m); }
@@ -778,5 +794,5 @@ export function mount(root, api) {
   draw();
   if (api.start && rows.has(api.start)) show(api.start, null);
   const clock = setInterval(draw, 15000);
-  return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; thay.disconnect(); clearInterval(clock); panel?.close(); removeEventListener("popstate", pop); } };
+  return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; clearTimeout(henHe); thay.disconnect(); clearInterval(clock); panel?.close(); removeEventListener("popstate", pop); } };
 }
