@@ -120,8 +120,9 @@ export function mount(root, api) {
   const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
 
   const now = api.now || Date.now;
-  const day = (t) => { const d = new Date(t), n = new Date(now()); return `${hm(t)} ${d.toDateString() === n.toDateString() ? "Hôm nay" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`; };
-  const gon = (t) => (new Date(t).toDateString() === new Date(now()).toDateString() ? hm(t) : new Date(t).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }));
+  const ngay = (t) => { const d = new Date(t); return [d.getDate(), d.getMonth() + 1].map((x) => String(x).padStart(2, "0")).join("/"); }; // 22/12, không theo máy vì có máy ghi 22-12
+  const day = (t) => { const d = new Date(t), n = new Date(now()); return `${hm(t)} ${d.toDateString() === n.toDateString() ? "Hôm nay" : `${ngay(t)}/${d.getFullYear()}`}`; };
+  const gon = (t) => (new Date(t).toDateString() === new Date(now()).toDateString() ? hm(t) : ngay(t));
   const boss = api.me.role === "manager";
   const rows = new Map(), nodes = new Map(), drafts = new Map();
   let cur = null, stop = false, lastAt = 0, seen = [], pushed = false, panel = null, timer;
