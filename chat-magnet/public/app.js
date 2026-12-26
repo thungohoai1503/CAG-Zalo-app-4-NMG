@@ -8,7 +8,7 @@ export function mount(root, api) {
   const rows = new Map(), nodes = new Map();
   let cur = null, mode = "send", stop = false;
   root.textContent = "";
-  root.className = "app";
+  root.className = boss ? "app boss" : "app"; // trang manager có màu riêng để không nhầm với trang NMG
   const side = el("section", "side"), main = el("section", "main");
   const head = el("header"), title = el("b"), sub = el("small"), ul = el("div", "list");
   head.append(title, sub); side.append(head);
@@ -24,7 +24,7 @@ export function mount(root, api) {
   back.type = "button"; back.setAttribute("aria-label", "Về danh sách khách"); back.onclick = () => { cur = null; draw(); };
   box.rows = 1; box.id = "tin"; box.placeholder = "Nhập tin nhắn"; box.setAttribute("aria-label", "Tin nhắn"); box.enterKeyHint = "send";
   err.setAttribute("role", "alert"); log.setAttribute("aria-live", "polite");
-  form.append(box, go); bar.append(back, who); main.append(bar, log, tools, err, form);
+  form.append(box, go); bar.append(back, who); if (boss) bar.append(el("span", "vaitro", `Manager ${api.me.name}`)); main.append(bar, log, tools, err, form);
 
   const fail = (e) => { err.textContent = e.message || "Chưa gửi được, thử lại nhé."; setTimeout(() => (err.textContent = ""), 5000); };
   const act = (name, data) => Promise.resolve().then(() => api.act(name, data)).catch((e) => { fail(e); throw e; });
@@ -51,11 +51,11 @@ export function mount(root, api) {
     // chỉ dời các dòng sai chỗ, không vẽ lại cả danh sách
     all.forEach((r, i) => { const b = drawRow(r); if (ul.children[i] !== b) ul.insertBefore(b, ul.children[i] || null); });
     for (const [id, b] of nodes) if (!rows.has(id)) { b.remove(); nodes.delete(id); }
-    title.textContent = boss ? "Tất cả khách" : "Khách của tôi";
-    sub.textContent = `${rows.size} khách` + (api.me.score != null ? ` · điểm CSKH ${api.me.score}` : "") + (api.me.locked ? " · đang ngưng nhận khách" : "");
+    title.textContent = boss ? `Manager ${api.me.name}` : "Khách của tôi";
+    sub.textContent = (boss ? "Tất cả " : "") + `${rows.size} khách` + (api.me.score != null ? ` · điểm CSKH ${api.me.score}` : "") + (api.me.locked ? " · đang ngưng nhận khách" : "");
     ul.classList.toggle("none", !rows.size);
     root.classList.toggle("chat", !!cur);
-    if (cur) { const r = rows.get(cur); who.textContent = ""; who.append(el("b", "", r.name), el("small", "", [status(r)[0], boss && (r.owner || "chưa giao"), boss && r.phone].filter(Boolean).join(" · "))); }
+    if (cur) { const r = rows.get(cur); who.textContent = ""; who.append(el("b", "", r.name), el("small", "", [boss && (r.owner ? `Khách của ${r.owner}` : "Chưa giao cho ai"), status(r)[0], boss && r.phone].filter(Boolean).join(" · "))); }
   }
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
