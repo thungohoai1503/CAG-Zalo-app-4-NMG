@@ -594,14 +594,14 @@ export function mount(root, api) {
     if (r.id === cur) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     return b;
   }
-  const vachCu = el("p", "vach cu", "Đã xem");
+  const vachCu = el("p", "vach cu", "Cũ");
   // đoạn chat đang mở và đang nhìn thấy thì tin của khách là đã xem
   let xemN = 0; const khuat = () => document.hidden || root.classList.contains("keo");
   function xemTin() { const r = rows.get(cur); if (r?.tinMoi && !khuat() && xemN !== r.tinMoi) { xemN = r.tinMoi; Promise.resolve().then(() => api.act("xem", { id: r.id })).catch(() => (xemN = 0)); } }
   document.addEventListener("visibilitychange", xemTin);
   function draw() {
     const key = flat(q.value.trim()), all = [...rows.values()].filter((r) => !key || flat(`${r.name} ${r.owner || ""}`).includes(key));
-    // như Zalo: chat có tin mới nhất ở trên. Khách có tin chưa xem đứng trước, rồi tới vạch "Đã xem"; đang tìm thì không chia
+    // như Zalo: chat có tin mới nhất ở trên. Khách có tin chưa xem đứng trước, rồi tới vạch "Cũ"; đang tìm thì không chia
     all.sort((a, b) => b.at - a.at); const chuaXem = key ? [] : all.filter((r) => r.tinMoi), xemRoi = chuaXem.length ? all.filter((r) => !r.tinMoi) : all;
     const want = [...chuaXem.map(drawRow), ...(chuaXem.length && xemRoi.length ? [vachCu] : []), ...xemRoi.map(drawRow)];
     // chỉ dời các dòng sai chỗ, không vẽ lại cả danh sách
@@ -653,7 +653,7 @@ export function mount(root, api) {
     seen.push(...list); veMg(); list = list.filter((m) => m.from !== "nhac"); // tin nội bộ chỉ hiện trong khung Magnet
     const near = first || log.scrollHeight - log.scrollTop - log.clientHeight < 60, f = document.createDocumentFragment();
     const mine = !first && list.some((m) => m.me); if (mine) { vach = 0; log.querySelector(".vach")?.remove(); } else if (!first && !vach && (!near || khuat())) vach = list[0]?.n || 0;
-    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; if (vach && m.n >= vach && !log.querySelector(".vach") && !f.querySelector(".vach")) f.append(el("p", "vach", "Chưa xem")); f.append(bubble(m)); }
+    for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; if (vach && m.n >= vach && !log.querySelector(".vach") && !f.querySelector(".vach")) f.append(el("p", "vach", "Mới")); f.append(bubble(m)); }
     if (!f.childNodes.length) return;
     log.append(f);
     // đang đọc đoạn cũ thì không kéo xuống, chỉ báo có tin mới
