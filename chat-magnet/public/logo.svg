@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" role="img" aria-label="MAGNET MG Dual Magnet Poles Icon" data-uid="svg-dark">
+  
+  <!-- Background: Custom / Deep Navy -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="#0F172A" />
+  
+  <!-- Letter M (Inverted Double-U Magnet with Dual Bottom Poles) -->
+  <g>
+    <!-- Main M Body (Two semicircular arches + shorter flat central stem + upper outer shafts) -->
+    <path fill="#FFFFFF" d="
+      M 58 311
+      V 211
+      A 53 53 0 0 1 146 171.20
+      A 53 53 0 0 1 234 211
+      V 311
+      H 198
+      V 211
+      A 17 17 0 0 0 164 211
+      V 299
+      H 128
+      V 211
+      A 17 17 0 0 0 94 211
+      V 311
+      Z
+    " />
+    <!-- Left Magnetic Pole Tip (Crisp horizontal cut, rounded outer-bottom corner) -->
+    <path fill="#F97316" d="
+      M 58 311
+      H 94
+      V 354
+      H 68
+      A 10 10 0 0 1 58 344
+      Z
+    " />
+    <!-- Right Magnetic Pole Tip (Crisp horizontal cut, rounded outer-bottom corner) -->
+    <path fill="#F97316" d="
+      M 198 311
+      H 234
+      V 344
+      A 10 10 0 0 1 224 354
+      H 198
+      Z
+    " />
+  </g>
+
+  <!-- Letter G (U-Shaped Magnet Rotated 90 deg CW with Dual Right Poles) -->
+  <g>
+    <!-- Main U-Magnet Body (Semicircular left curve + straight top & bottom arms) -->
+    <path fill="#FFFFFF" d="
+      M 418 158
+      H 362
+      A 98 98 0 0 0 362 354
+      H 418
+      V 318
+      H 362
+      A 62 62 0 0 1 362 194
+      H 418
+      Z
+    " />
+    <!-- Upper Green Pole (Turns 90 deg downward, rounded outer top-right corner, flat bottom edge) -->
+    <path fill="#F97316" d="
+      M 418 158
+      H 444
+      A 10 10 0 0 1 454 168
+      V 234
+      H 418
+      Z
+    " />
+    <!-- Lower Green Pole (Turns 90 deg upward, rounded outer bottom-right corner, flat top edge) -->
+    <path fill="#F97316" d="
+      M 418 278
+      H 454
+      V 344
+      A 10 10 0 0 1 444 354
+      H 418
+      Z
+    " />
+  </g>
+</svg>

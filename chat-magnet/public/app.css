@@ -45,7 +45,7 @@
 @media(hover:hover){.row:hover,.dong:hover{background:var(--soft)}.row.on:hover{background:var(--chon)}}
 @container khung (max-width:640px){.app{grid-template-columns:minmax(0,1fr)}.side{border:0}.app:not(.chat) .main,.app.chat .side{display:none}.app .back{display:grid}.sheet{width:100%;margin:auto 0 0;border-width:1px 0 0;border-radius:16px 16px 0 0}}
 .app:not(.chat) .main>header{visibility:visible}.main header{padding-right:96px}
-.menu{position:absolute;z-index:4;top:calc(10px + var(--tren));right:12px}.app .logo{--cat:var(--day);display:flex;align-items:center;gap:4px;height:44px;padding:0 8px;border:0;border-radius:12px;background:none;color:#fff}
+.menu{position:absolute;z-index:4;top:calc(10px + var(--tren));right:12px}.app .logo{--cuc:#f97316;display:flex;align-items:center;gap:4px;height:44px;padding:0 8px;border:0;border-radius:12px;background:none;color:#fff}
 .logo .mui{transition:transform .15s ease-out}.logo[aria-expanded=true] .mui{transform:rotate(180deg)}
 .menu .ds{position:absolute;right:0;top:50px;width:300px;max-width:calc(100vw - 24px);padding:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:0 8px 24px rgb(0 0 0/.07)}
 .menu h2{padding:8px 16px 4px!important;font-size:14px;font-weight:600;color:var(--dim)}.menu p{padding:4px 16px 12px!important}

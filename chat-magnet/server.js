@@ -68,7 +68,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     const v = s && s.until > Date.now() && core.agent(s.id);
     return v && !v.off ? v : null;
   }
-  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
+  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
   if (live) delete FILES["/gia-zalo"];
   const cache = {};
   for (const [u, [f, type]] of Object.entries(FILES)) { const raw = fs.readFileSync(path.join(here, "public", f)); cache[u] = { gz: zlib.gzipSync(raw, { level: 9 }), type, etag: `"${hash(raw).slice(0, 16)}"` }; }

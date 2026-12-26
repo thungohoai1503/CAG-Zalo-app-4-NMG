@@ -77,8 +77,8 @@ export function mount(root, api) {
   // ---------- góc phải: logo Magnet, bấm mở menu nói chuyện với H·ai ----------
   function menu() {
     const w = el("div", "menu"), b = button("logo", null, () => (l.hidden ? open() : shut())), l = el("div", "ds"); l.hidden = true; l.id = "menu-magnet";
-    // logo tạm: thay hình nam châm này khi có logo thật
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M3.5 6.5h5M15.5 6.5h5" stroke="var(--cat)" stroke-width="1.6"/></svg><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    // logo MG bản trong suốt, cắt sát nét (gốc: logo.svg)
+    b.innerHTML = '<svg viewBox="58 158 396 196" width="48" height="24" aria-hidden="true"><path fill="#fff" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     b.setAttribute("aria-label", "Menu Magnet"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", l.id);
     const shut = () => { l.hidden = true; b.setAttribute("aria-expanded", "false"); };
     const item = (name, sub, fn) => { const i = button("muc", null, () => { shut(); b.focus(); fn(); }); i.append(el("span", "", name)); if (sub) i.append(el("small", "", sub)); return i; };
