@@ -1,6 +1,6 @@
 // TRỢ LÝ NHẮN NMG QUA ZALO: khách hỏi, trợ lý soạn sẵn câu trả lời, NMG nhắn OK hoặc nói lại, trợ lý mới gửi cho khách.
 // Mỗi lúc chỉ hỏi về MỘT khách, luôn kèm tên khách; khách khác xếp hàng. Không có gì được gửi khi NMG chưa đồng ý.
-// Chữ ký với khách: câu trợ lý soạn ký —H·ai, lời của chính NMG ký tên NMG.
+// Chữ ký với khách: câu trợ lý soạn ký –H·ai, lời của chính NMG ký tên NMG.
 // soan({ hoi, ten, truoc, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin. Bản AI ở soan-ai.js.
 export const BOT = { remindMin: 5, directMin: 30, readMs: 2500 };
 const MIN = 60000;
@@ -12,7 +12,7 @@ const NO = /^(KHONG|KO|NO|HUY|DUNG|DUNG GUI|KHONG GUI|KHOAN)( EM| NHE| NHA| A)*$
 
 // H·ai ngay trên trang chat (menu góc phải): soạn câu trả lời, hoặc viết theo ý người dùng dặn. Chỉ đưa vào ô nhập, không tự gửi.
 export function createDraft({ core, soan }) {
-  const nho = new Map(); // câu H·ai vừa soạn cho từng người, từng khách: gửi y nguyên thì ký —H·ai, sửa rồi thì ký tên người gửi
+  const nho = new Map(); // câu H·ai vừa soạn cho từng người, từng khách: gửi y nguyên thì ký –H·ai, sửa rồi thì ký tên người gửi
   async function draft(v, cid, dan = "", cu = "") {
     dan = String(dan || "").trim().slice(0, 2000); cu = String(cu || "").trim().slice(0, 2000);
     const l = core.open(v, cid).filter((m) => m.from !== "nhac"), sau = l.findLastIndex((m) => m.from === "nv") + 1, i = sau < l.length ? sau : l.findLastIndex((m) => m.from === "kh");
@@ -87,7 +87,7 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
     if (queue(aid)[0] !== x || x.n !== n) return pump(aid);
     x.text = text || null; x.ai = true; x.shown = now();
     const more = queue(aid).length - 1;
-    say(aid, `Khách ${c.name} hỏi:\n“${hoi}”\n\n` + (text ? `Em định trả lời:\n“${text} —${sign}”\n\nAnh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.` : `Em chưa có thông tin này. Anh/chị muốn trả lời ${c.name} thế nào ạ?`) + (more ? `\n(Còn ${more} khách khác đang chờ.)` : ""), x.cid);
+    say(aid, `Khách ${c.name} hỏi:\n“${hoi}”\n\n` + (text ? `Em định trả lời:\n“${text}  –${sign}”\n\nAnh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.` : `Em chưa có thông tin này. Anh/chị muốn trả lời ${c.name} thế nào ạ?`) + (more ? `\n(Còn ${more} khách khác đang chờ.)` : ""), x.cid);
   }
 
   // NMG nhắn cho trợ lý
@@ -122,7 +122,7 @@ export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.n
     if (x.token === t) x.token = 0;
     if (!ok) return pump(aid);
     x.text = out || text; x.ai = x.text !== text; x.shown = now();
-    say(aid, `Em sẽ gửi cho ${c.name}:\n“${x.text} —${x.ai ? sign : core.signOf(a)}”\n\nĐúng ý thì anh/chị nhắn OK, chưa thì nhắn lại câu khác ạ.`, x.cid);
+    say(aid, `Em sẽ gửi cho ${c.name}:\n“${x.text}  –${x.ai ? sign : core.signOf(a)}”\n\nĐúng ý thì anh/chị nhắn OK, chưa thì nhắn lại câu khác ạ.`, x.cid);
   }
 
   function tick() {

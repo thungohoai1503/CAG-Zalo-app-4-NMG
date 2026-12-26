@@ -131,7 +131,7 @@ export function mount(root, api) {
     if (m.from === "nhac") b.append(el("small", "", `Nội bộ, khách không thấy · ${m.by}`));
     if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
     const p = el("p", "", m.text), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
-    if (m.sig) p.append(" ", el("span", "sig", `—${m.sig}`));
+    if (m.sig) p.append("  ", el("span", "sig", `–${m.sig}`));
     b.append(p, t); b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
     return b;
   }
