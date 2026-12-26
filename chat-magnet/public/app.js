@@ -205,6 +205,8 @@ export function mount(root, api) {
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem]) x.inert = mo; // đang bị khung Magnet che
     if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
+  // bàn phím đóng mở làm khung tin đổi chiều cao: đang ở cuối thì vẫn ở cuối
+  for (const l of [log, mgLog]) { let cuoi = true, cao = 0; l.addEventListener("scroll", () => { if (l.clientHeight === cao) cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
   root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
   // kéo khung bằng ngón tay; vuốt nhanh thì theo hướng vuốt, thả chậm thì về phía gần hơn
   { let g = null, chan = false; 
