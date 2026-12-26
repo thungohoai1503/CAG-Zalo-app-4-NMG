@@ -92,6 +92,8 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const auto = (c, reason) => give(c, c.tries >= R.maxTries ? null : pick(c), "hệ thống", reason);
 
   // ---------- khách nhắn vào OA ----------
+  // ảnh đại diện của khách; chưa có thì trang chat hiện chữ cái đầu tên
+  function datHinh(zid, src) { const c = db.customers.find((x) => x.zid === zid); if (c && c.hinh !== src && NGUON.test(src)) { c.hinh = src; onChange(c.id); } }
   function incoming(zid, name, text, kem) {
     text = clean(text, 2000); kem = sachKem(kem);
     if (!text && !kem) return null;
@@ -228,7 +230,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     const c = customer(cid);
     if (!canSee(v, c)) return null;
     const last = (db.msgs[cid] || []).findLast((m) => visible(v, m));
-    const r = { id: c.id, name: c.name, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
+    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
     return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
@@ -239,5 +241,5 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh") })) : []; };
 
-  return { db, rule: R, agent, signOf, hidePhone, moTa, incoming, send, react, khachTha, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, agent, signOf, hidePhone, moTa, incoming, datHinh, send, react, khachTha, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

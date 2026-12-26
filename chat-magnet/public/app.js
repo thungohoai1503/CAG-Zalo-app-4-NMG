@@ -31,7 +31,7 @@ export function mount(root, api) {
   const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
   // ảnh đại diện: chữ cái đầu của hai từ cuối, màu cố định theo tên
   const MAU = ["#0b6bcb", "#7a4fc0", "#0b7a5b", "#b3472f", "#8a5a00", "#a83a78", "#36648b"];
-  const avatar = (name) => { const a = el("span", "av", name.trim().split(/\s+/).slice(-2).map((x) => x[0]).join("").toUpperCase()); a.style.background = MAU[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % MAU.length]; a.setAttribute("aria-hidden", "true"); return a; };
+  const avatar = (name, hinh) => { const a = el("span", "av", hinh ? "" : name.trim().split(/\s+/).slice(-2).map((x) => x[0]).join("").toUpperCase()); a.style.background = MAU[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % MAU.length]; a.setAttribute("aria-hidden", "true"); if (hinh) { const i = el("img"); i.src = hinh; i.alt = ""; a.append(i); } return a; };
   const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
   const MAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.2 6.6A16.500 16.500 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.400M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></svg>';
   const now = api.now || Date.now;
@@ -125,7 +125,8 @@ export function mount(root, api) {
   const rank = (r) => (r.need ? 0 : r.late ? 1 : 2);
   function drawRow(r) {
     let b = nodes.get(r.id);
-    if (!b) { b = button("row", null, () => show(r.id)); b.append(avatar(r.name), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
+    if (!b) { b = button("row", null, () => show(r.id)); b.hinh = r.hinh; b.append(avatar(r.name, r.hinh), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
+    if (b.hinh !== r.hinh) { b.hinh = r.hinh; b.firstChild.replaceWith(avatar(r.name, r.hinh)); }
     const [, n, t, l, s] = b.children, [text, cls] = status(r);
     n.textContent = r.name; t.textContent = !r.at ? "" : gon(r.at) === "Hôm nay" ? hm(r.at) : gon(r.at); l.textContent = r.last;
     s.textContent = boss && r.owner ? `${r.owner} · ${text}` : text; s.className = cls;
@@ -160,7 +161,7 @@ export function mount(root, api) {
   // ---------- tin nhắn ----------
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
-    if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K"));
+    if (m.from === "kh") b.prepend(avatar(rows.get(cur)?.name || "K", rows.get(cur)?.hinh));
     if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem, (i) => xemAnh(m.kem.ds[i].src))); }
     const p = el("p"), t = el("time", "", m.wait ? "Đang gửi" : hm(m.at));
     // địa chỉ web trong tin bấm được

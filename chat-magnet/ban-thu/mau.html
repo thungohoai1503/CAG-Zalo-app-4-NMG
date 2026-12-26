@@ -43,7 +43,7 @@ function chay(luu) {
     core.send(core.agent("n2"), "K2", "Dạ em chào chị Hoa, em là Tuấn ở Magnet ạ. Chị thích Villa mấy phòng ngủ ạ?");
     napMau(core, core.agent("m"), "n1", now());
   }
-  const v = () => core.agent(nv);
+  const v = () => core.agent(nv), hinh = () => khach.forEach((t, i) => core.datHinh(ma(i), NGUOI[t]));
   const hai = createDraft({ core, soan: soanMau });
   bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => aid === nv && veZalo() });
   function doi(id) {
@@ -77,12 +77,12 @@ function chay(luu) {
   }
   $("f-zl").onsubmit = (e) => { e.preventDefault(); const t = $("tin-zl").value; $("tin-zl").value = ""; bot.hear(nv, t); };
   $("ok").onclick = () => bot.hear(nv, "OK");
-  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(ma(kh), khach[kh], t); bao(`${khach[kh]} vừa nhắn: ${giu(ma(kh))}.`); };
-  $("gui-kh").replaceChildren(...Object.entries(KHACH_GUI).map(([t, k]) => { const b = nut(t, false, () => { core.incoming(ma(kh), khach[kh], "", k()); bao(`${khach[kh]} vừa gửi: ${giu(ma(kh))}.`); }); b.removeAttribute("aria-pressed"); return b; }));
+  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(ma(kh), khach[kh], t); hinh(); bao(`${khach[kh]} vừa nhắn: ${giu(ma(kh))}.`); };
+  $("gui-kh").replaceChildren(...Object.entries(KHACH_GUI).map(([t, k]) => { const b = nut(t, false, () => { core.incoming(ma(kh), khach[kh], "", k()); hinh(); bao(`${khach[kh]} vừa gửi: ${giu(ma(kh))}.`); }); b.removeAttribute("aria-pressed"); return b; }));
   $("tua").onclick = () => { const n = core.db.log.length; lech += 16 * 60000; core.tick(); bot.tick(); ui.draw(); veVai(); const x = core.db.log.slice(n); bao(x.length ? "Đã tua 16 phút. " + x.map((l) => `${core.db.customers.find((c) => c.id === l.cid).name}: ${core.agent(l.from)?.name} ${l.reason}, ${l.to ? "chuyển sang " + core.agent(l.to).name : "báo manager"}`).join(". ") + "." : "Đã tua 16 phút. Không có khách nào bị quá hạn."); };
   $("doi").onclick = () => { $("doi").textContent = document.body.classList.toggle("nv") ? "Sang khách" : "Sang NMG và manager"; veKhach(); veZalo(); };
   setInterval(() => { core.tick(); bot.tick(); }, 5000);
-  mo(); bot.tick(); veKhach();
+  mo(); hinh(); bot.tick(); veKhach();
   window.claude?.hot?.snapshot?.(() => ({ db: core.db, lech, kh, nv, khach, kieu }));
 }
 const hot = window.claude?.hot;

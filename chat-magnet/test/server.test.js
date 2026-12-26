@@ -107,3 +107,11 @@ test("ảnh và tệp: chỉ người đang giữ khách tải được; sai lo�
   await post("/lam", { viec: "transfer", id: "K1", to: "n2" }, ql.cookie);
   assert.deepEqual([await lay(src, lan.cookie), await lay(src, tuan.cookie)], [403, 200], "chuyển khách thì quyền xem ảnh đi theo");
 });
+
+test("ảnh đại diện của khách: chỉ nhận nguồn an toàn, đi theo dòng khách", async () => {
+  const { createCore } = await import("../core.js");
+  const c = createCore({ rule: { hours: null } }); c.db.agents.push({ id: "n1", name: "Hương", role: "nmg" });
+  const id = c.incoming("z", "Minh Anh", "Chào em"), v = c.agent("n1");
+  c.datHinh("z", "javascript:alert(1)"); c.datHinh("z", "https://la.example/x.png"); assert.equal(c.row(v, id).hinh, null);
+  c.datHinh("z", "data:image/png;base64,AAAA"); assert.equal(c.row(v, id).hinh, "data:image/png;base64,AAAA");
+});

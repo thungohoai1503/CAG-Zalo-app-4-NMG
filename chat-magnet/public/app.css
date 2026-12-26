@@ -19,7 +19,7 @@
 .list h2{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;padding:8px 16px;background:var(--soft);border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--dim)}.list h2::after{content:attr(data-so)}.list h2.hot{color:var(--hot)}
 .row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:0 12px;width:100%;padding:10px 16px;text-align:left;background:none;border:0;content-visibility:auto;contain-intrinsic-size:auto 90px}
 .row{position:relative}.row::after{content:"";position:absolute;left:76px;right:0;bottom:0;height:1px;background:var(--line)}
-.av{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;color:#fff;font-size:16px;font-weight:600}.row .av{grid-row:1/4;align-self:center}
+.av{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;color:#fff;font-size:16px;font-weight:600}.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}.row .av{grid-row:1/4;align-self:center}
 .row.on{background:var(--chon)}.row :is(b,.last){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row :is(.last,i){grid-column:2/-1}.row .last{color:var(--dim)}.row i{font-style:normal;font-size:14px;color:var(--dim)}.row i.hot{color:var(--hot);font-weight:600}.row i.warm{color:var(--ink)}
 .main{position:relative;display:flex;flex-direction:column;overflow:hidden}.app:not(.chat) .main{visibility:hidden}
