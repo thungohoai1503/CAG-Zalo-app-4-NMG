@@ -670,11 +670,10 @@ export function mount(root, api) {
     // đang chạy dở mà đổi ý thì chạy tiếp từ đúng chỗ đang đứng
     const cu = bung && (({ transform, clipPath }) => ({ transform, clipPath }))(getComputedStyle(main)); bung?.xong();
     const nho = { transform: `translateY(${o.y}px)`, clipPath: `inset(0px ${root.offsetWidth - o.x - o.w}px ${root.offsetHeight - o.h}px ${o.x}px round 12px)` }, to = { transform: "translateY(0px)", clipPath: "inset(0px 0px 0px 0px round 0px)" };
-    // lúc về: cả cửa sổ nhỏ lại giữa màn hình trước, rồi mới rơi vào hàng. Nhờ vậy hàng nằm sát trên cùng cũng thấy rõ
-    const W = root.offsetWidth, H = root.offsetHeight, giua = { transform: `translate(${W * 0.08}px, ${H * 0.08}px) scale(.84)`, clipPath: "inset(0px 0px 0px 0px round 32px)", offset: 0.42, easing: "cubic-bezier(.5,0,.2,1)" };
-    const bong = e.cloneNode(true), t = { duration: mo ? 340 : cu ? 300 : 520, easing: mo || cu ? "cubic-bezier(.32,.72,0,1)" : "linear", fill: "both" }, man = el("div", "man"); bong.classList.add("bong"); bong.classList.remove("on", "noi"); bong.inert = true; bong.style.cssText = `left:${o.x}px;width:${o.w}px;height:${o.h}px`;
+    // lúc về: thu thẳng vào hàng, tới nơi thì hàng nháy sáng một cái
+    const bong = e.cloneNode(true), t = { duration: 340, easing: "cubic-bezier(.32,.72,0,1)", fill: "both" }, man = el("div", "man"); bong.classList.add("bong"); bong.classList.remove("on", "noi"); bong.inert = true; bong.style.cssText = `left:${o.x}px;width:${o.w}px;height:${o.h}px`;
     root.classList.add("bung"); main.append(bong); root.append(man);
-    const a = main.animate(mo ? [cu || nho, to] : cu ? [cu, nho] : [{ ...to, easing: "cubic-bezier(.2,.6,.3,1)" }, giua, nho], t), b = bong.animate(mo ? [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: cu ? 0.2 : 0.6 }, { opacity: 1, offset: cu ? 0.5 : 0.82 }, { opacity: 1 }], { ...t, easing: "linear" }), c = man.animate(mo ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { ...t, easing: "linear" });
+    const a = main.animate(mo ? [cu || nho, to] : [cu || to, nho], t), b = bong.animate(mo ? [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], { ...t, easing: "linear" }), c = man.animate(mo ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: cu ? 1 : 0 }, { opacity: 0 }], { ...t, easing: "linear" });
     const x = (bung = { xong() { if (bung !== x) return; bung = null; a.cancel(); b.cancel(); c.cancel(); bong.remove(); man.remove(); root.classList.remove("bung"); } }); a.onfinish = () => { x.xong(); if (!mo) e.classList.add("roi"), setTimeout(() => e.classList.remove("roi"), 600); };
   }
   function leave(sanCo) {
