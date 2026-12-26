@@ -9,13 +9,14 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { createCore, Denied } from "./core.js";
-import { createAssistant, soanMau } from "./tro-ly.js";
+import { createSoanAI, docTaiLieu, MODEL } from "./soan-ai.js";
+import { createAssistant, soanMau, LO_MAU } from "./tro-ly.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const CODE_MS = 24 * 3600e3, SESSION_MS = 30 * 24 * 3600e3;
 
-export async function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, publicUrl = null, now = Date.now, tickMs = 5000 } = {}) {
+export async function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, publicUrl = null, soan = soanMau, now = Date.now, tickMs = 5000 } = {}) {
   const live = !!publicUrl;
   if (live && !/^https:\/\/[^/]+$/.test(publicUrl)) throw new Error("CHAT_PUBLIC_URL phải có dạng https://ten-mien, không có dấu / ở cuối.");
   const COOKIE = live ? "__Host-mg" : "mg";
@@ -52,7 +53,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   core = createCore({ state: saved, now, rule, onChange });
   core.db.sessions ||= {};
   // trợ lý chỉ chạy ở bản thử (Zalo giả); chạy thật cần nối kênh Zalo của bot và AI
-  if (!live) bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, bot.log(aid)); } });
+  if (!live) bot = createAssistant({ core, soan, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, bot.log(aid)); } });
   core.sync(agents);
   for (const [k, s] of Object.entries(core.db.sessions)) if (s.until < Date.now()) delete core.db.sessions[k];
 
@@ -150,10 +151,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const publicUrl = process.env.CHAT_PUBLIC_URL || null;
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
   const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Dung", role: "manager" });
+  // H•ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
+  let soan = soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
+  if (process.env.ANTHROPIC_API_KEY && !publicUrl) {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const model = process.env.CLAUDE_MODEL || MODEL, that = docTaiLieu(path.join(data, "tai-lieu-khach"));
+    soan = createSoanAI({ client: new Anthropic(), model, taiLieu: that || Object.entries(LO_MAU).map(([k, v]) => `Lô ${k}: ${v}`).join("\n") });
+    kieu = `${model}, ${that ? "tài liệu thật" : "thông tin lô bịa để thử"}`;
+  }
   const s = await start({
+    soan,
     file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
     agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },
   });
+  if (!publicUrl) console.log(`H•ai: ${kieu}\n`);
   const base = publicUrl ? "" : `http://localhost:${s.port}`;
   const live = new Set(Object.values(s.core.db.sessions).map((x) => x.id));
   console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\nZalo của NMG (giả): ${s.core.db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => `${base}/gia-zalo?nmg=${a.id}`).join("  ")}\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);

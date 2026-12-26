@@ -1,7 +1,7 @@
 // TRỢ LÝ NHẮN NMG QUA ZALO: khách hỏi, trợ lý soạn sẵn câu trả lời, NMG nhắn OK hoặc nói lại, trợ lý mới gửi cho khách.
 // Mỗi lúc chỉ hỏi về MỘT khách, luôn kèm tên khách; khách khác xếp hàng. Không có gì được gửi khi NMG chưa đồng ý.
 // Chữ ký với khách: câu trợ lý soạn ký -H•ai, lời của chính NMG ký tên NMG.
-// soan({ hoi, ten, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin (có thể là Promise: chỗ này sẽ gọi AI).
+// soan({ hoi, ten, truoc, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin. Bản AI ở soan-ai.js.
 export const BOT = { remindMin: 5, directMin: 30, readMs: 2500 };
 const MIN = 60000;
 const flat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toUpperCase().replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
@@ -21,7 +21,8 @@ export function createAssistant({ core, soan, sign = "H•ai", now = () => Date.
   function pending(a, cid) {
     const l = core.open(a, cid).filter((m) => m.from !== "nhac"), i = l.findLastIndex((m) => m.from === "nv");
     const kh = l.slice(i + 1);
-    return { hoi: kh.slice(-3).map((m) => m.text).join("\n"), n: kh.at(-1)?.n || 0 };
+    const truoc = l.slice(0, i + 1).slice(-8).map((m) => `${m.from === "kh" ? "Khách" : "Magnet"}: ${m.text}`).join("\n");
+    return { truoc, hoi: kh.slice(-3).map((m) => m.text).join("\n"), n: kh.at(-1)?.n || 0 };
   }
   // NMG vừa mở link hoặc vừa tự nhắn trên trang chat: trợ lý không soạn cho khách này nữa
   function isDirect(aid, cid) {
@@ -54,10 +55,10 @@ export function createAssistant({ core, soan, sign = "H•ai", now = () => Date.
   const still = (aid, x, t, n) => queue(aid)[0] === x && x.token === t && x.n === n;
 
   async function present(aid, x) {
-    const a = core.agent(aid), c = cust(x.cid), t = (x.token = ++S.token), { hoi, n } = pending(a, x.cid);
+    const a = core.agent(aid), c = cust(x.cid), t = (x.token = ++S.token), { hoi, truoc, n } = pending(a, x.cid);
     x.n = n;
     let text = null;
-    try { text = await soan({ hoi, ten: c.name }); } catch {}
+    try { text = await soan({ hoi, truoc, ten: c.name }); } catch {}
     if (x.token === t) x.token = 0;
     if (queue(aid)[0] !== x || x.n !== n) return pump(aid);
     x.text = text || null; x.ai = true; x.shown = now();
@@ -91,7 +92,8 @@ export function createAssistant({ core, soan, sign = "H•ai", now = () => Date.
     }
     const t = (x.token = ++S.token), n = x.n;
     let out = null;
-    try { out = await soan({ hoi: pending(a, x.cid).hoi, ten: c.name, cu: x.text, dan: text }); } catch {}
+    const { hoi, truoc } = pending(a, x.cid);
+    try { out = await soan({ hoi, truoc, ten: c.name, cu: x.text, dan: text }); } catch {}
     const ok = still(aid, x, t, n);
     if (x.token === t) x.token = 0;
     if (!ok) return pump(aid);
