@@ -153,6 +153,13 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   function unlock(v, id) { needManager(v); const a = agent(id); if (a) { a.locked = false; a.missed = 0; onChange(null); } }
   function busy(v, on) { v.busy = !!on; onChange(null); }
 
+  // cập nhật danh sách nhân sự; ai không còn trong danh sách thì mất quyền, khách của họ báo manager giao lại
+  function sync(list) {
+    for (const a of db.agents) if (!list.some((x) => x.id === a.id)) a.off = true;
+    for (const { id, name, role } of list) { const a = agent(id); if (a) { a.name = name; a.role = role; a.off = false; } else db.agents.push({ id, name, role }); }
+    for (const c of db.customers) { const a = c.owner && agent(c.owner); if (a && (a.off || a.role !== "nmg")) { give(c, null, "hệ thống", `${a.name} không còn trong danh sách`); onChange(c.id); } }
+  }
+
   // ---------- chạy định kỳ ----------
   function tick() {
     for (const c of db.customers) {
@@ -187,5 +194,5 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", by: m.by && agent(m.by)?.name, text: m.text })) : []; };
 
-  return { db, rule: R, agent, incoming, send, note, transfer, mark, unlock, busy, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, agent, incoming, send, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

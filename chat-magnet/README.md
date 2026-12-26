@@ -11,5 +11,7 @@ Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager
 - Điểm CSKH và các mốc (15 phút, 3 người, 2 giờ, 8:00–21:00) nằm ở `RULE` trong `core.js`.
 - NMG không thấy SĐT khách gõ trong chat; manager thấy.
 
-## Trước khi chạy thật
-Thay `/gia/*` bằng webhook và API của OA (không mở các đường dẫn này ra Internet), chạy sau HTTPS và thêm `Secure` cho cookie, nối báo khách mới qua bot, thay danh sách NMG mẫu bằng M3 thật.
+## Chạy thật
+Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).
+
+Còn thiếu: nối webhook và API của Zalo OA, báo khách mới cho NMG qua Zalo, tự lấy danh sách M3 từ bot.

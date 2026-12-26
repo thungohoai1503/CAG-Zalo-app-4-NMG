@@ -56,3 +56,34 @@ test("trang nhẹ: tổng tải về dưới 10 KB, việc lạ và trang web l�
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);
 });
+
+test("chạy thật: tắt Zalo giả, cookie chỉ qua HTTPS, manager tạo link, tắt máy không mất dữ liệu, có sao lưu", async (t) => {
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chat-")), file = path.join(dir, "d", "chat.json");
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const opt = { port: 0, file, publicUrl: "https://chat.example.com", rule: { hours: null } };
+  let s = await start({ ...opt, agents: agents() });
+  const B = `http://127.0.0.1:${s.port}`;
+  assert.equal((await fetch(B + "/gia-zalo")).status, 404);
+  assert.equal((await fetch(B + "/gia/nhan", { method: "POST", headers: { "content-type": "application/json" }, body: '{"zid":"z","text":"x"}' })).status, 404);
+  assert.equal((await fetch(B + "/gia/su-kien?zid=z")).status, 404);
+  const vao = async (link) => (await fetch(B + new URL(link).pathname, { redirect: "manual" })).headers.get("set-cookie");
+  const lam = (cookie, d) => fetch(B + "/lam", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(d) });
+  const ql = await vao(s.loginLink("m"));
+  assert.match(ql, /^__Host-mg=.*HttpOnly; Secure; SameSite=Lax; Path=\//);
+  const { link } = await (await lam(ql.split(";")[0], { viec: "link", agent: "n1" })).json();
+  assert.match(link, /^https:\/\/chat\.example\.com\/vao\//);
+  const lan = (await vao(link)).split(";")[0];
+  assert.equal((await lam(lan, { viec: "link", agent: "n2" })).status, 403);
+  s.core.incoming("z1", "Hoa", "alo");
+  s.close(); // tắt ngay, chưa tới lượt ghi định kỳ
+  assert.equal(JSON.parse(fs.readFileSync(file)).customers.length, 1);
+  assert.equal(fs.statSync(file).mode & 0o077, 0);
+  assert.equal(fs.readdirSync(path.join(dir, "d", "sao-luu-chat")).length, 1);
+  // bỏ Lan khỏi danh sách: mất quyền, khách báo manager
+  s = await start({ ...opt, agents: agents().slice(1) });
+  t.after(() => s.close());
+  assert.equal((await fetch(`http://127.0.0.1:${s.port}/su-kien`, { headers: { cookie: lan } })).status, 401);
+  assert.equal(s.core.row(s.core.agent("m"), "K1").need, true);
+  await assert.rejects(start({ ...opt, publicUrl: "http://chat.example.com", agents: agents() }), /https/);
+});

@@ -11,7 +11,15 @@ export function mount(root, api) {
   root.className = "app";
   const side = el("section", "side"), main = el("section", "main");
   const head = el("header"), title = el("b"), sub = el("small"), ul = el("div", "list");
-  head.append(title, sub); side.append(head, ul); root.append(side, main);
+  head.append(title, sub); side.append(head);
+  if (boss && api.link) { // manager tạo link đăng nhập cho NMG
+    const s = el("select", "link"), o = el("input", "link"); s.id = "tao-link"; s.setAttribute("aria-label", "Tạo link đăng nhập cho NMG"); o.readOnly = true; o.hidden = true; o.setAttribute("aria-label", "Link đăng nhập"); o.onfocus = () => o.select();
+    const fill = () => { s.replaceChildren(new Option("Tạo link đăng nhập cho…", "")); for (const a of api.team()) s.append(new Option(a.name, a.id)); };
+    fill(); s.onfocus = fill;
+    s.onchange = () => s.value && api.link(s.value).then((r) => { o.value = r.link.startsWith("/") ? location.origin + r.link : r.link; o.hidden = false; o.focus(); }, (e) => { o.value = e.message; o.hidden = false; });
+    side.append(s, o);
+  }
+  side.append(ul); root.append(side, main);
   const bar = el("header"), back = el("button", "back", "‹"), who = el("div", "who"), log = el("div", "log"), tools = el("div", "tools"), err = el("p", "err"), form = el("form"), box = el("textarea"), go = el("button", "go", "Gửi");
   back.type = "button"; back.setAttribute("aria-label", "Về danh sách khách"); back.onclick = () => { cur = null; draw(); };
   box.rows = 1; box.id = "tin"; box.placeholder = "Nhập tin nhắn"; box.setAttribute("aria-label", "Tin nhắn"); box.enterKeyHint = "send";

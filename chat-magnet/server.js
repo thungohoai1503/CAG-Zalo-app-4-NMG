@@ -1,5 +1,6 @@
 // Máy chủ chạy thử trang chat Magnet, với Zalo giả. Không cần cài gì thêm:
 //   node chat-magnet/server.js        rồi mở các link in ra màn hình
+// Chạy thật: đặt CHAT_PUBLIC_URL=https://chat-magnet.nhadat.company, xem trien-khai/README.md. Khi đó Zalo giả bị tắt.
 // Tách hẳn khỏi bot đang chạy: cổng riêng, dữ liệu riêng (data/chat-magnet.json).
 import http from "node:http";
 import fs from "node:fs";
@@ -13,11 +14,24 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const CODE_MS = 24 * 3600e3, SESSION_MS = 30 * 24 * 3600e3;
 
-export function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, now = Date.now, tickMs = 5000 } = {}) {
+export async function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, publicUrl = null, now = Date.now, tickMs = 5000 } = {}) {
+  const live = !!publicUrl;
+  if (live && !/^https:\/\/[^/]+$/.test(publicUrl)) throw new Error("CHAT_PUBLIC_URL phải có dạng https://ten-mien, không có dấu / ở cuối.");
+  const COOKIE = live ? "__Host-mg" : "mg";
   const saved = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   let core, dirty = null;
   const staff = new Set(), buyers = new Set();
-  const save = () => { if (file) dirty ??= setTimeout(() => { dirty = null; fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + ".tmp", JSON.stringify(core.db)); fs.renameSync(file + ".tmp", file); }, 300); };
+  // chỉ tài khoản chạy máy chủ đọc được file (có hội thoại và SĐT khách)
+  function flush() { clearTimeout(dirty); dirty = null; if (!file) return; fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.writeFileSync(file + ".tmp", JSON.stringify(core.db), { mode: 0o600 }); fs.renameSync(file + ".tmp", file); }
+  const save = () => { if (file) dirty ??= setTimeout(flush, 300); };
+  // mỗi ngày một bản sao, giữ 14 bản
+  function backup() {
+    if (!file) return;
+    const dir = path.join(path.dirname(file), "sao-luu-chat"), to = path.join(dir, `${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}.json`);
+    if (fs.existsSync(to)) return;
+    flush(); fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.copyFileSync(file, to); fs.chmodSync(to, 0o600);
+    for (const f of fs.readdirSync(dir).filter((x) => /^\d{4}-\d\d-\d\d\.json$/.test(x)).sort().slice(0, -14)) fs.unlinkSync(path.join(dir, f));
+  }
   const write = (res, d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
   // mỗi người chỉ nhận đúng phần mình được xem; mất quyền thì nhận row: null
   function onChange(id) {
@@ -33,19 +47,21 @@ export function start({ port = 3400, host = "127.0.0.1", file = null, agents, ru
     for (const b of buyers) if (id && b.zid === core.zidOf(id)) write(b.res, core.customerView(b.zid));
   }
   core = createCore({ state: saved, now, rule, onChange });
-  if (!core.db.agents.length) core.db.agents.push(...agents);
   core.db.sessions ||= {};
+  core.sync(agents);
+  for (const [k, s] of Object.entries(core.db.sessions)) if (s.until < Date.now()) delete core.db.sessions[k];
 
   // link đăng nhập dùng một lần; máy đã đăng nhập thì giữ 30 ngày. Gửi lại link cho người khác là vô hiệu.
   const codes = new Map();
-  const loginLink = (id) => { const c = crypto.randomBytes(18).toString("base64url"); codes.set(hash(c), { id, until: Date.now() + CODE_MS }); return `/vao/${c}`; };
+  const loginLink = (id) => { const c = crypto.randomBytes(18).toString("base64url"); codes.set(hash(c), { id, until: Date.now() + CODE_MS }); return `${publicUrl || ""}/vao/${c}`; };
   function viewer(req) {
-    const t = /(?:^|;\s*)mg=([\w-]+)/.exec(req.headers.cookie || "")?.[1];
+    const t = (req.headers.cookie || "").split(/;\s*/).find((x) => x.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
     const s = t && core.db.sessions[hash(t)];
     const v = s && s.until > Date.now() && core.agent(s.id);
     return v && !v.off ? v : null;
   }
   const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
+  if (live) delete FILES["/gia-zalo"];
   const cache = {};
   for (const [u, [f, type]] of Object.entries(FILES)) { const raw = fs.readFileSync(path.join(here, "public", f)); cache[u] = { gz: zlib.gzipSync(raw, { level: 9 }), type, etag: `"${hash(raw).slice(0, 16)}"` }; }
   const json = (res, code, d) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(d)); };
@@ -60,12 +76,16 @@ export function start({ port = 3400, host = "127.0.0.1", file = null, agents, ru
   const DO = {
     send: (v, d) => core.send(v, d.id, d.text), note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
+    link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },
   };
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x"), p = url.pathname;
     res.setHeader("x-content-type-options", "nosniff"); res.setHeader("referrer-policy", "no-referrer"); res.setHeader("x-frame-options", "DENY");
+    if (live) res.setHeader("strict-transport-security", "max-age=31536000");
     try {
+      if (p === "/khoe") return json(res, 200, { ok: true });
+      if (live && p.startsWith("/gia")) return json(res, 404, { error: "Không có trang này." });
       if (req.method === "GET" && Object.hasOwn(cache, p)) {
         const f = cache[p];
         if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, { etag: f.etag }); return res.end(); }
@@ -80,7 +100,7 @@ export function start({ port = 3400, host = "127.0.0.1", file = null, agents, ru
         const t = crypto.randomBytes(24).toString("base64url");
         core.db.sessions[hash(t)] = { id: c.id, until: Date.now() + SESSION_MS };
         save();
-        res.writeHead(302, { location: "/", "set-cookie": `mg=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}` });
+        res.writeHead(302, { location: "/", "set-cookie": `${COOKIE}=${t}; HttpOnly;${live ? " Secure;" : ""} SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}` });
         return res.end();
       }
       // ---------- Zalo giả (bản thật sẽ thay bằng webhook và API của OA) ----------
@@ -98,21 +118,38 @@ export function start({ port = 3400, host = "127.0.0.1", file = null, agents, ru
       if (req.method === "POST" && p === "/lam") {
         const d = await body(req);
         if (!Object.hasOwn(DO, d.viec)) return json(res, 400, { error: "Không rõ việc cần làm." });
-        DO[d.viec](v, d);
-        return json(res, 200, {});
+        return json(res, 200, DO[d.viec](v, d) || {});
       }
       json(res, 404, { error: "Không có trang này." });
     } catch (e) { if (!res.headersSent) json(res, e instanceof Denied ? 403 : 400, { error: e.message }); else res.end(); }
   });
   const timer = setInterval(() => core.tick(), tickMs);
+  backup();
+  const daily = setInterval(backup, 3600e3);
   const ping = setInterval(() => { for (const s of [...staff, ...buyers]) s.res.write(":\n\n"); }, 25000);
-  return new Promise((ok) => server.listen(port, host, () => ok({ core, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearTimeout(dirty); server.closeAllConnections(); server.close(); } })));
+  return new Promise((ok) => server.listen(port, host, () => ok({ core, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
+}
+
+// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]
+export function readStaff(f) {
+  const list = JSON.parse(fs.readFileSync(f, "utf8"));
+  if (!Array.isArray(list) || !list.every((a) => /^[\w-]{1,30}$/.test(a.id) && a.name && ["nmg", "manager"].includes(a.role)) || new Set(list.map((a) => a.id)).size !== list.length) throw new Error(`${f}: mỗi người cần id không trùng, name, và role là nmg hoặc manager.`);
+  if (!list.some((a) => a.role === "manager")) throw new Error(`${f}: cần ít nhất một manager.`);
+  return list;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const agents = ["Lan", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Manager NHD", role: "manager" });
-  const s = await start({ file: path.join(here, "..", "data", "chat-magnet.json"), agents, port: Number(process.env.CHAT_PORT) || 3400, rule: { hours: null } });
-  const base = `http://localhost:${s.port}`;
-  console.log(`Khách (Zalo giả): ${base}/gia-zalo\n\nLink đăng nhập, mỗi link dùng một lần. Mở mỗi người ở một cửa sổ ẩn danh riêng:`);
-  for (const a of s.core.db.agents) console.log(`  ${a.name}: ${base}${s.loginLink(a.id)}`);
+  const publicUrl = process.env.CHAT_PUBLIC_URL || null;
+  const data = process.env.CHAT_DATA || path.join(here, "..", "data");
+  const mau = ["Lan", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Manager NHD", role: "manager" });
+  const s = await start({
+    file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
+    agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },
+  });
+  const base = publicUrl ? "" : `http://localhost:${s.port}`;
+  const live = new Set(Object.values(s.core.db.sessions).map((x) => x.id));
+  console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);
+  // bản thật chỉ in link cho manager chưa đăng nhập máy nào; link của NMG do manager tạo trên trang
+  for (const a of s.core.db.agents) if (!a.off && (!publicUrl || (a.role === "manager" && !live.has(a.id)))) console.log(`  Link đăng nhập ${a.name} (dùng một lần, 24 giờ): ${base}${s.loginLink(a.id)}`);
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { s.close(); process.exit(0); });
 }

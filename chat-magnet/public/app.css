@@ -23,3 +23,4 @@
 .app textarea{flex:1;resize:none;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.note textarea,.report textarea{background:var(--note)}
 .app .go{min-width:64px;min-height:44px;border:0;border-radius:12px;background:var(--me);color:#fff;font-weight:600;cursor:pointer}
 @container khung (max-width:640px){.app{grid-template-columns:minmax(0,1fr)}.side{border:0}.app:not(.chat) .main,.app.chat .side{display:none}.app .back{display:block}}
+.app .link{margin:8px 14px 0;min-height:44px;font:inherit;color:inherit;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.app .link[hidden]{display:none}
