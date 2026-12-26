@@ -99,12 +99,12 @@ export function mount(root, api) {
   }
   // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
   // H·ai chỉ soạn; người dùng bấm "Dùng câu này" để đưa vào ô nhập, xem lại rồi tự gửi. Lời trao đổi giữ trên máy này, tải lại trang là hết.
-  const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgTen = el("div", "who"), mgLog = el("div", "mg-log"), mgNut = el("div", "mg-nut"), mgForm = el("form", "mg-form"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
+  const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgNut = el("div", "mg-nut"), mgForm = el("form", "mg-form"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
   { const dau = el("header"), gui = el("button", "mg-gui"), logo = root.querySelector(".logo");
-    mgDong.innerHTML = logo.innerHTML; mgDong.setAttribute("aria-label", "Đóng khung Magnet");
+    mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").replaceWith(el("b", "", "Magnet")); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
     gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Nhắn Magnet"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
-    dau.append(mgDong, mgTen); mgForm.append(mgBox, gui); mgForm.hidden = !api.hai; mgThan.append(mgLog, mgNut, mgForm); kMg.append(dau, mgThan); main.append(kMg);
+    dau.append(mgDong); mgForm.append(mgBox, gui); mgForm.hidden = !api.hai; mgThan.append(mgLog, mgNut, mgForm); kMg.append(dau, mgThan); main.append(kMg);
     who.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
     mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; };
     mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
@@ -145,8 +145,7 @@ export function mount(root, api) {
   function veMg() {
     const r = rows.get(cur); if (!r || !root.classList.contains("keo")) return;
     const l = loi.get(cur) || [], go = mode === "send" && box.value.trim(), nut = (t, fn) => mgNut.append(button("", t, fn));
-    mgTen.replaceChildren(el("h1", "", "Magnet"), el("small", "", `Về ${r.name}`));
-    mgLog.replaceChildren(...[{ text: api.hai ? `Em là H·ai. Anh/chị cần em giúp gì với ${r.name} ạ?` : "H·ai chưa được bật." }, ...l].map((m) => {
+    mgLog.replaceChildren(...[{ text: api.hai ? "Em là H·ai. Anh/chị cần em giúp gì ạ?" : "H·ai chưa được bật." }, ...l].map((m) => {
       const b = el("div", m.me ? "tb toi" : "tb"); b.append(el("p", "", m.text));
       if (m.cau) { b.append(el("p", "cau", m.cau)); if (m === l.findLast((x) => x.cau)) b.append(button("dung", "Dùng câu này", () => dung(m.cau))); }
       return b;
