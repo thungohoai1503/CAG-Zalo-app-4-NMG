@@ -3,7 +3,7 @@
 Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager xem và phụ. Tách hẳn khỏi bot đang chạy, chưa nối Zalo OA thật.
 
 - Chạy: `node chat-magnet/server.js`, không cần cài gì. Màn hình in link Zalo giả và link đăng nhập từng người.
-- Gộp thành một file bấm thử: `node chat-magnet/ban-thu/dong-goi.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Màn hình chỉ có app; nhấn giữ title để đổi vai (NMG, manager, khách) hoặc cho 16 phút trôi qua.
+- Gộp thành một file bấm thử: `node chat-magnet/demo/build.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Màn hình chỉ có app; nhấn giữ title để đổi vai (NMG, manager, khách) hoặc cho 16 phút trôi qua.
 - `core.js`: luật chia khách và quyền xem. `server.js`: đăng nhập, đẩy tin. `public/`: giao diện, không dùng thư viện.
 
 ## Luật
@@ -11,23 +11,23 @@ Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager
 - Điểm CSKH và các mốc (15 phút, 3 người, 2 giờ, 8:00–21:00) nằm ở `RULE` trong `core.js`.
 - NMG không thấy SĐT khách gõ trong chat; manager thấy.
 
-## Trợ lý nhắn NMG (`tro-ly.js`)
+## Trợ lý nhắn NMG (`assistant.js`)
 Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nhắn câu khác để sửa, hoặc mở link chat trực tiếp.
 - Mỗi lúc chỉ hỏi về một khách, luôn kèm tên. Chưa OK thì không gửi gì cho khách.
 - Tin gửi khách luôn có chữ ký nằm cùng hàng với chữ cuối câu, sau 2 khoảng trắng: câu trợ lý soạn ký `—H·ai` (kể cả khi NMG duyệt), lời NMG tự gõ ký `—Hương`, manager ký `—Dung`. Hai người trùng tên thì ký cả họ tên, hoặc đặt `sign` trong danh sách nhân sự.
 - Không có thông tin thì nói không có, không đoán. Câu nào hỏi giá cũng hỏi lại NMG.
 - **Đăng nhập không cần mật khẩu:** mọi link H·ai gửi đều kèm key riêng của người nhận, dùng một lần trong 24 giờ, mở ra là vào đúng khách; máy đó nhớ 30 ngày. Ứng dụng chat tải trước link để xem trước thì key vẫn còn. Link hết hạn: nhắn “mở” cho H·ai để lấy link mới. Mất điện thoại: manager nhắn “Khóa máy của Hương” trong khung Magnet, mở lại bằng “Mời Hương đăng nhập”. Khi nối Zalo thật, phải gắn đúng tài khoản Zalo của từng người trước khi H·ai gửi link.
 - NMG mở link hoặc tự nhắn thì trợ lý thôi soạn cho khách đó 30 phút.
-- Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H·ai soạn bằng Sonnet (`soan-ai.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H·ai dùng câu mẫu.
-- H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
+- Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H·ai soạn bằng Sonnet (`ai-draft.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H·ai dùng câu mẫu.
+- H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/buyer-docs/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
 - Câu soạn có con số không nằm trong tài liệu hay lời NMG thì bỏ, hỏi lại NMG.
 - H·ai nhắn NMG qua Zalo hiện chỉ chạy khi có Zalo giả.
-- Tin có thể kèm ảnh (tối đa 9), tệp PDF, vị trí, link, ghi âm, sticker và cảm xúc. NMG và manager gửi được ảnh, PDF (tối đa 10 MB), vị trí và danh thiếp. Bảng "•••" mở dưới ô nhập như Zalo. Địa điểm dựng sẵn đọc từ `dia-diem.json` trong thư mục dữ liệu; danh thiếp lấy tên và `phone` từ `nhan-su.json`, NMG chỉ gửi được của mình; ảnh được thu nhỏ ngay trên máy và bỏ vị trí chụp. Tệp nằm ở `data/tep/` (bản thử) hoặc `data/tep-that/`, chỉ người đang giữ khách và manager tải được. **Bản sao lưu hằng ngày chưa gồm hai thư mục này.**
-- Ảnh trong bản thử (`ban-thu/anh-mau.js`) là hình vẽ, thông tin là bịa.
+- Tin có thể kèm ảnh (tối đa 9), tệp PDF, vị trí, link, ghi âm, sticker và cảm xúc. NMG và manager gửi được ảnh, PDF (tối đa 10 MB), vị trí và danh thiếp. Bảng "•••" mở dưới ô nhập như Zalo. Địa điểm dựng sẵn đọc từ `places.json` trong thư mục dữ liệu; danh thiếp lấy tên và `phone` từ `staff.json`, NMG chỉ gửi được của mình; ảnh được thu nhỏ ngay trên máy và bỏ vị trí chụp. Tệp nằm ở `data/files/` (bản thử) hoặc `data/files-live/`, chỉ người đang giữ khách và manager tải được. **Bản sao lưu hằng ngày chưa gồm hai thư mục này.**
+- Ảnh trong bản thử (`demo/sample-media.js`) là hình vẽ, thông tin là bịa.
 - Khung Magnet (bấm logo ở góc phải) là nhóm chat riêng của manager, NMG và H·ai, không có nút lệnh, khách không bao giờ thấy. Khung chat với khách chỉ để nhắn khách.
 - Trong một khách: manager, NMG đang giữ khách và H·ai nhắn về khách đó. Tin lưu trên máy chủ, cả nhóm cùng thấy; NMG nhận khách sau không đọc được đoạn cũ, và lời nội bộ không đưa cho AI. H·ai chỉ lên tiếng khi được nhờ: "Soạn câu trả lời", "Trả lời là…", "H·ai thêm giá". Câu nháp chỉ gửi khi có người nhắn OK ngay sau nháp, hoặc nhắn "Gửi đi"; khách vừa nhắn thêm thì hỏi lại. "Để tôi sửa" đưa câu vào ô nhập. Câu H·ai soạn ký `—H·ai`, câu giữ nguyên lời người dặn thì ký tên người đó. NMG nhắn "Báo kết quả: …" để ghi kết quả.
 - Việc riêng của từng người có dòng "Chỉ mình anh/chị thấy", giữ trên máy đó, tải lại trang là hết: hỏi danh sách, xem lại ảnh, và việc của manager ("Chuyển khách cho Tuấn", "Khách đã tham quan", "Khách đã cọc", luôn hỏi lại và chờ OK; "Mời Tuấn đăng nhập").
-- H·ai nhắn từng tin ngắn, mỗi tin một ý, không gạch đầu dòng; nhắc tới khách nào thì gửi kèm thẻ bấm vào đoạn chat của khách đó. H·ai gọi "chị Hương", "anh Tuấn" theo `xung` trong `nhan-su.json`, chưa có thì gọi tên.
+- H·ai nhắn từng tin ngắn, mỗi tin một ý, không gạch đầu dòng; nhắc tới khách nào thì gửi kèm thẻ bấm vào đoạn chat của khách đó. H·ai gọi "chị Hương", "anh Tuấn" theo `xung` trong `staff.json`, chưa có thì gọi tên.
 - Khách nhắn mà chưa ai trả lời thì có vòng bụi sao bay quanh avatar ở danh sách: xanh là vừa nhắn, vàng quá 15 phút, cam quá 30, đỏ quá 60; dòng chữ ghi rõ đã chờ bao lâu. Trả lời xong thì vòng tắt.
 - Khách không nhắn gì từ 3 ngày trở lên: kéo tới thì avatar và tên hiện ra, lắc lư rồi chìm xuống nước, khoảng một phút sau mới từ từ nổi lên. Tin cuối và dòng "Im lặng 4 ngày" vẫn đứng yên để biết là ai. Đang tìm khách thì tên không chìm.
 - Tin chưa xem: ở danh sách, khách có tin chưa xem đứng trên, dưới vạch "Cũ" là các khách còn lại, mỗi phần xếp theo giờ. Trong đoạn chat, vạch "Mới" nằm trước tin đầu tiên chưa xem và mất khi mình trả lời. Mỗi người một mức đã xem riêng.
@@ -40,6 +40,6 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - Logo nhún nhảy khi Magnet cần nhắc: khách chờ từ 5 phút, còn 5 phút là chuyển người khác, chờ quá 2 giờ; manager được nhắc khi khách chưa có ai trả lời hoặc chờ quá 2 giờ.
 
 ## Chạy thật
-Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).
+Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [deploy/README.md](deploy/README.md).
 
 Còn thiếu: nối webhook và API của Zalo OA, nối trợ lý vào Zalo của bot và AI, nạp danh sách lô thật, tự lấy danh sách M3 từ bot.

@@ -1,6 +1,6 @@
 // Máy chủ chạy thử trang chat Magnet, với Zalo giả. Không cần cài gì thêm:
 //   node chat-magnet/server.js        rồi mở các link in ra màn hình
-// Chạy thật: đặt CHAT_PUBLIC_URL=https://chat-magnet.nhadat.company, xem trien-khai/README.md. Khi đó Zalo giả bị tắt.
+// Chạy thật: đặt CHAT_PUBLIC_URL=https://chat-magnet.nhadat.company, xem deploy/README.md. Khi đó Zalo giả bị tắt.
 // Tách hẳn khỏi bot đang chạy: cổng riêng, dữ liệu riêng (data/chat-magnet.json).
 import http from "node:http";
 import fs from "node:fs";
@@ -9,8 +9,8 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { createCore, Denied } from "./core.js";
-import { createSoanAI, docTaiLieu, MODEL } from "./soan-ai.js";
-import { createAssistant, createDraft, soanMau, LO_MAU } from "./tro-ly.js";
+import { createSoanAI, docTaiLieu, MODEL } from "./ai-draft.js";
+import { createAssistant, createDraft, soanMau, LO_MAU } from "./assistant.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -30,7 +30,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   // mỗi ngày một bản sao, giữ 14 bản
   function backup() {
     if (!file) return;
-    const dir = path.join(path.dirname(file), "sao-luu-chat"), to = path.join(dir, `${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}.json`);
+    const dir = path.join(path.dirname(file), "chat-backups"), to = path.join(dir, `${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}.json`);
     if (fs.existsSync(to)) return;
     flush(); fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.copyFileSync(file, to); fs.chmodSync(to, 0o600);
     for (const f of fs.readdirSync(dir).filter((x) => /^\d{4}-\d\d-\d\d\.json$/.test(x)).sort().slice(0, -14)) fs.unlinkSync(path.join(dir, f));
@@ -79,7 +79,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     const v = s && s.until > Date.now() && core.agent(s.id);
     return v && !v.off && !v.khoa ? v : null;
   }
-  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/vao/": ["vao.html", "text/html"], "/gia-zalo": ["gia-zalo.html", "text/html"] };
+  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/vao/": ["login.html", "text/html"], "/gia-zalo": ["fake-zalo.html", "text/html"] };
   if (live) delete FILES["/gia-zalo"];
   const cache = {};
   for (const [u, [f, type]] of Object.entries(FILES)) { const raw = fs.readFileSync(path.join(here, "public", f)); cache[u] = { gz: zlib.gzipSync(raw, { level: 9 }), type, etag: `"${hash(raw).slice(0, 16)}"` }; }
@@ -94,7 +94,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   const stream = (req, res, set, s) => { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" }); set.add(s); req.on("close", () => set.delete(s)); };
   // ---------- ảnh và tệp nhân viên gửi: chỉ người xem được khách đó mới tải được ----------
   const TEP = { "image/jpeg": "ffd8ff", "image/png": "89504e47", "image/webp": "52494646", "application/pdf": "25504446" }, TEP_MAX = 10 * 1048576;
-  const kho = file && path.join(path.dirname(file), live ? "tep-that" : "tep"), nhoTep = new Map(); // không có file dữ liệu (test) thì giữ trong bộ nhớ
+  const kho = file && path.join(path.dirname(file), live ? "files-live" : "files"), nhoTep = new Map(); // không có file dữ liệu (test) thì giữ trong bộ nhớ
   core.db.tep ||= {};
   async function nhanTep(req, v, cid) {
     core.open(v, cid, 1); // không có quyền thì dừng ngay
@@ -208,7 +208,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}`, xung: ["chị", "anh", "chị", "anh"][i] })).concat({ id: "m1", name: "Dung", role: "manager", xung: "chị", phone: "0900 000 009" });
   // H·ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
   let soan = publicUrl ? null : soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
-  const that = docTaiLieu(path.join(data, "tai-lieu-khach"));
+  const that = docTaiLieu(path.join(data, "buyer-docs"));
   if (process.env.ANTHROPIC_API_KEY && (that || !publicUrl)) {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
     const model = process.env.CLAUDE_MODEL || MODEL;
@@ -216,12 +216,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     kieu = `${model}, ${that ? "tài liệu thật" : "thông tin lô bịa để thử"}`;
   }
   // địa điểm gửi khách: [{ "ten": "Nhà mẫu", "diachi": "…", "lat": 10.1, "lng": 106.1 }]
-  const dd = path.join(data, "dia-diem.json"), noi = fs.existsSync(dd) ? JSON.parse(fs.readFileSync(dd, "utf8")) : publicUrl ? [] : [{ ten: "Nhà mẫu (địa điểm bịa để thử)", diachi: "1 Đường Mẫu, TP.HCM", lat: 10.7769, lng: 106.7009 }];
+  const dd = path.join(data, "places.json"), noi = fs.existsSync(dd) ? JSON.parse(fs.readFileSync(dd, "utf8")) : publicUrl ? [] : [{ ten: "Nhà mẫu (địa điểm bịa để thử)", diachi: "1 Đường Mẫu, TP.HCM", lat: 10.7769, lng: 106.7009 }];
   const s = await start({
     noi,
     soan,
-    file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
-    agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },
+    file: path.join(data, publicUrl ? "chat-live.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
+    agents: publicUrl ? readStaff(path.join(data, "staff.json")) : mau, rule: publicUrl ? {} : { hours: null },
   });
   if (!publicUrl) console.log(`H·ai: ${kieu}\n`);
   const base = publicUrl ? "" : `http://localhost:${s.port}`;

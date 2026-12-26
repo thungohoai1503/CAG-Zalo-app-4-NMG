@@ -96,7 +96,7 @@ test("chạy thật: tắt Zalo giả, cookie chỉ qua HTTPS, manager tạo lin
   s.close(); // tắt ngay, chưa tới lượt ghi định kỳ
   assert.equal(JSON.parse(fs.readFileSync(file)).customers.length, 1);
   assert.equal(fs.statSync(file).mode & 0o077, 0);
-  assert.equal(fs.readdirSync(path.join(dir, "d", "sao-luu-chat")).length, 1);
+  assert.equal(fs.readdirSync(path.join(dir, "d", "chat-backups")).length, 1);
   // bỏ Lan khỏi danh sách: mất quyền, khách báo manager
   s = await start({ ...opt, agents: agents().slice(1) });
   t.after(() => s.close());

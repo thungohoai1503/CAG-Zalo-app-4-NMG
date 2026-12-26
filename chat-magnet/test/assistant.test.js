@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCore } from "../core.js";
-import { createAssistant, createDraft, soanMau } from "../tro-ly.js";
+import { createAssistant, createDraft, soanMau } from "../assistant.js";
 
 const nap = () => new Promise((k) => setImmediate(k));
 function setup(soan = soanMau, n = 1) {

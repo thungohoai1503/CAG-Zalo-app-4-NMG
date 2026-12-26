@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSoanAI, MODEL } from "../soan-ai.js";
+import { createSoanAI, MODEL } from "../ai-draft.js";
 
 const log = { log() {}, error() {} };
 function gia(tra, stop_reason = "end_turn") {

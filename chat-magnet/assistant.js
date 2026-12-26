@@ -1,7 +1,7 @@
 // TRỢ LÝ NHẮN NMG QUA ZALO: khách hỏi, trợ lý soạn sẵn câu trả lời, NMG nhắn OK hoặc nói lại, trợ lý mới gửi cho khách.
 // Mỗi lúc chỉ hỏi về MỘT khách, luôn kèm tên khách; khách khác xếp hàng. Không có gì được gửi khi NMG chưa đồng ý.
 // Chữ ký với khách: câu trợ lý soạn ký —H·ai, lời của chính NMG ký tên NMG.
-// soan({ hoi, ten, truoc, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin. Bản AI ở soan-ai.js.
+// soan({ hoi, ten, truoc, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin. Bản AI ở ai-draft.js.
 export const BOT = { remindMin: 5, directMin: 30, readMs: 2500 };
 const MIN = 60000;
 const flat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toUpperCase().replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
