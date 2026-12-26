@@ -5,16 +5,14 @@
 <style>/*CSS*/
 /* Bản thử chỉ có điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì nhiều khung điện thoại 402 × 874 đặt cạnh nhau */
 html,body{height:100%;margin:0}body{background:light-dark(#d9dee5,#050607);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow:hidden}
-#ban{display:flex;justify-content:center;gap:24px;height:100%}
-.cot{display:flex;flex-direction:column}.cot[hidden]{display:none}
-.thanh{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 8px;color:var(--ink)}
-.thanh select{height:44px;font:inherit;font-size:16px;font-weight:600;color:inherit;background:none;border:0;border-radius:8px;cursor:pointer}.thanh select{flex:1;min-width:0}.thanh option,.thanh optgroup{color:#081c36;background:#fff}
-.thanh :focus-visible{outline:3px solid #0a5cff;outline-offset:-3px}
+#ban{display:flex;justify-content:center;gap:24px;height:100%;align-items:center}
+.cot{display:flex;flex-direction:column}body:not(.lon) .cot{height:100%}.cot[hidden]{display:none}
+.app header{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .may{position:relative;flex:1;min-height:0;overflow:hidden;container:khung/inline-size}.may>div{height:100%}
 .lon .may{flex:none;width:402px;height:874px;border-radius:44px;box-shadow:0 0 0 10px #101317}.lon .may .app{--tren:47px}.lon .may :is(.main,.mg-khung) form{padding-bottom:30px}
 .gio{display:none}.lon .gio{display:block;position:absolute;z-index:9;top:16px;left:40px;color:#fff;font:600 16px system-ui;pointer-events:none}
 .lon .may dialog{position:fixed;inset:auto;left:var(--x);bottom:var(--b);width:402px;max-width:402px;max-height:760px;margin:0}.lon .may dialog.sheet{border-radius:16px 16px 44px 44px}.lon .may dialog.xem{--tren:47px;height:874px;max-height:874px;border-radius:44px}
-body:not(.lon) .thanh{background:#101317;color:#fff}body:not(.lon) .cot{width:100%}body:not(.lon) .app{--tren:0px}
+body:not(.lon) .cot{width:100%}
 .lk{display:block;min-height:44px;padding:0!important;color:var(--me)!important;background:none;border:0;text-align:left;text-decoration:underline}
 .gui-khach{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;background:var(--bg);border-top:1px solid var(--line)}.app .gui-khach button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none}
 .av svg{width:100%;height:100%;border-radius:50%;background:#fff}
@@ -51,16 +49,23 @@ function chay(luu) {
 
   // ---------- một chiếc điện thoại: đóng vai NMG, manager, khách, hoặc Zalo của NMG ----------
   function motMay(i) {
-    const cot = the("section", "cot"), thanh = the("div", "thanh"), chon = the("select"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
+    const cot = the("section", "cot"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
     let goc, ui, nghe, seq, ai;
-    chon.setAttribute("aria-label", "Điện thoại của ai");
-    for (const [nhom, l] of [["Magnet", core.db.agents.map((a) => [a.id, `Máy của ${a.name}${a.role === "manager" ? " (manager)" : ""}`])], ["Zalo của khách", Object.entries(KHACH).map(([z, t]) => [`kh:${z}`, `Zalo của ${t}`])], ["Zalo của NMG", core.db.agents.filter((a) => a.role === "nmg").map((a) => [`zl:${a.id}`, `Zalo của ${a.name} với H·ai`])], ["Để thử", [["tua", "Cho 16 phút trôi qua"]]]]) {
-      const g = the("optgroup"); g.label = nhom; for (const [v, t] of l) { const o = the("option", "", t); o.value = v; g.append(o); } chon.append(g);
+    khung.append(gio); cot.append(khung); document.getElementById("ban").append(cot);
+    // đổi vai để thử: nhấn giữ title. Không có nút nào trên màn hình vì app thật không có việc này
+    let giu; const thoi = () => clearTimeout(giu);
+    khung.addEventListener("pointerdown", (e) => { thoi(); if (e.target.closest("header") && !e.target.closest("button,input")) giu = setTimeout(doiVai, 600); });
+    for (const t of ["pointerup", "pointercancel", "pointerleave"]) khung.addEventListener(t, thoi); khung.addEventListener("contextmenu", (e) => e.target.closest("header") && e.preventDefault());
+    function doiVai() {
+      const d = the("dialog", "sheet"), b = the("div", "body"), nut = (t, fn) => { const x = the("button", "dong", t); x.type = "button"; x.onclick = () => { d.close(); fn(); }; b.append(x); }, vai = (v) => () => { xem[i] = v; mo(); };
+      d.setAttribute("aria-label", "Đổi vai để thử"); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; b.append(the("h2", "", "Đổi vai để thử"));
+      for (const a of core.db.agents) nut(a.role === "manager" ? `${a.name}, manager` : a.name, vai(a.id));
+      for (const [z, t] of Object.entries(KHACH)) nut(`Khách ${t}`, vai(`kh:${z}`));
+      nut("Hương nhắn với H·ai trong Zalo", vai("zl:n1")); nut("Cho 16 phút trôi qua", () => { lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); });
+      d.append(b); (goc.classList.contains("app") ? goc : goc.querySelector(".app")).append(d); d.showModal();
     }
-    chon.onchange = () => { if (chon.value === "tua") { chon.value = xem[i]; lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); return; } xem[i] = chon.value; mo(); };
-    thanh.append(chon); khung.append(gio); cot.append(thanh, khung); document.getElementById("ban").append(cot);
     function mo() {
-      ui?.close(); ui = nghe = null; goc?.remove(); goc = the("div"); khung.append(goc); chon.value = xem[i]; ai = xem[i]; seq = core.db.seq;
+      ui?.close(); ui = nghe = null; goc?.remove(); goc = the("div"); khung.append(goc); ai = xem[i]; seq = core.db.seq;
       if (ai.includes(":")) return zalo();
       const v = () => core.agent(ai);
       ui = mount(goc, { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
@@ -94,7 +99,7 @@ function chay(luu) {
   }
   // xếp máy: dưới 620px một màn hình đầy; rộng hơn thì 2 hoặc 3 khung điện thoại, thu nhỏ đều cho vừa
   function xep() {
-    const w = innerWidth, h = innerHeight, n = w < 620 ? 1 : w < 1000 ? 2 : 3, lon = n > 1, z = lon ? Math.min(1, (h - 76) / 874, (w - 40 - 24 * (n - 1)) / (422 * n)) : 1;
+    const w = innerWidth, h = innerHeight, n = w < 620 ? 1 : w < 1000 ? 2 : 3, lon = n > 1, z = lon ? Math.min(1, (h - 44) / 874, (w - 40 - 24 * (n - 1)) / (422 * n)) : 1;
     document.body.classList.toggle("lon", lon);
     may.forEach((x, i) => { x.cot.hidden = i >= n; x.khung.style.zoom = z; });
     may.forEach((x) => { const r = x.khung.getBoundingClientRect(); x.khung.style.setProperty("--x", `${r.left / z}px`); x.khung.style.setProperty("--b", `${(h - r.bottom) / z}px`); });

@@ -3,7 +3,7 @@
 Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager xem và phụ. Tách hẳn khỏi bot đang chạy, chưa nối Zalo OA thật.
 
 - Chạy: `node chat-magnet/server.js`, không cần cài gì. Màn hình in link Zalo giả và link đăng nhập từng người (dùng một lần, máy đó nhớ 30 ngày).
-- Gộp thành một file bấm thử: `node chat-magnet/ban-thu/dong-goi.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Ô chọn trên cùng đổi máy của ai (NMG, manager, khách); mục cuối "Cho 16 phút trôi qua" để thử hạn trả lời, hạn hiện ở từng khách.
+- Gộp thành một file bấm thử: `node chat-magnet/ban-thu/dong-goi.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Màn hình chỉ có app; nhấn giữ title để đổi vai (NMG, manager, khách) hoặc cho 16 phút trôi qua.
 - `core.js`: luật chia khách và quyền xem. `server.js`: đăng nhập, đẩy tin. `public/`: giao diện, không dùng thư viện.
 
 ## Luật
