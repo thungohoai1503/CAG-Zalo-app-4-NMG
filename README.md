@@ -18,7 +18,7 @@ Nút "Dựng lại dữ liệu mẫu" tạo:
 - Admin: Phòng Kinh doanh
 - 4 đội: Quận 7 `D1-111` (người hỗ trợ Trần Thị Lan), Thủ Đức `D2-222` (người hỗ trợ Lê Văn Hùng), Bình Thạnh `D3-333` (người hỗ trợ Phạm Minh Tuấn), Gò Vấp `D4-444` (người hỗ trợ Nguyễn Thu Hà)
 - 13 NMG, trong đó NMG 1 (Nguyễn Văn An) ở đội 1; NMG 2 (Phạm Thu Dung), NMG 3 (Hoàng Minh Đức) ở đội 2; Trương Văn Khoa đang chờ duyệt ở đội 2
-- 36 căn block A/B/C, giá khớp bảng giá trong `test/knowledge/du-an-mau.md`; A12 đang khoá
+- 36 căn block A/B/C, giá khớp bảng giá trong `test/knowledge/sample-project.md`; A12 đang khoá
 - 7 booking đủ trạng thái: đang giữ (BK1), sắp hết hạn (BK2), đã cọc (BK3), đã báo cọc chờ xác nhận (BK4), đã bán chờ chi hoa hồng (BK5), đã bán đã chi (BK6), đã huỷ (BK7)
 
 Chưa có `ANTHROPIC_API_KEY` thì AI chạy **chế độ offline**: tìm đoạn khớp trong tài liệu, không khớp thì chuyển cho người hỗ trợ. Có key thì dùng Claude: sao chép `.env.example` thành `.env` rồi điền key.
@@ -117,7 +117,7 @@ NMG gửi `ĐK <mã người hỗ trợ> <họ tên> <SĐT>` (hoặc quét QR) l
 - **Data quảng cáo:** admin `DATA <số NMG> <tên khách> <SĐT>` (chỉ Elite). NMG gọi xong gõ `ĐÃ GỌI <mã>` trong 15 phút; lỡ 3 lần liên tiếp thì khoá, admin `MỞ KHOÁ <số NMG>`.
 - **Khách quan tâm:** NMG gõ `KH <tên> <SĐT>` hoặc nhắn câu thường. **Thưởng 500k:** duyệt ảnh "kick-off" là vào danh sách chờ chi; công ty chi tay rồi admin gõ `TRẢ THƯỞNG <số NMG>`, bot không chuyển tiền.
 - Trang admin có thẻ **Cơ chế NMG** để theo dõi: suất từng hạng, tiến độ từng người, căn độc quyền, data, thưởng.
-- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector, nguyên văn Tablen, không xáo; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/nap-cau-hoi.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
+- **Bộ câu hỏi:** soạn trong `quiz/villa-nyah.json` (5 câu quy trình cho Connector, nguyên văn Tablen, không xáo; 10 câu khó cho Partner; 15 câu dễ về dự án để dành trong `du_phong`, bot chưa dùng; đáp án đầu tiên là đáp án đúng, bot tự xáo). Sửa xong chạy `node scripts/load-questions.js`, bot nhận ngay. Bài chuyên sâu (Elite) vẫn dùng câu chép từ web app.
 - `LB` (LÀM BÀI): làm bài kế tiếp (cơ bản → cao cấp → chuyên sâu). Bot chấm ngay từng câu: đúng thì "Tuyệt vời quá! Mình trả lời đúng rồi" và ra câu mới; sai thì "Rất tiếc! Đáp án không chính xác" và hỏi lại câu đó (không lộ đáp án). Đúng hết là qua; người hỗ trợ thấy số lần chọn sai. `DỪNG` để tạm dừng, `LT` để làm tiếp. Đang làm dở vẫn hỏi AI được.
 - **Lệnh tắt 2 chữ cái cho NMG** (chữ cái đầu của lệnh nhiều chữ, hoa / thường đều được): `LB` làm bài · `LT` làm tiếp · `LL` làm lại · `NH` nâng hạng · `XA` / `XC` xưng anh / chị. Người hỗ trợ chỉ có một lệnh tắt: `TC <số NMG>` để từ chối NMG (mời rời đội); còn lại người hỗ trợ và admin gõ lệnh đầy đủ (DUYỆT ẢNH, TỪ CHỐI ẢNH, DUYỆT TẤT CẢ, ĐỒNG BỘ…) để tránh nhầm. Lệnh đầy đủ vẫn dùng được cho mọi người.
 - `NH` (NÂNG HẠNG, hoặc hỏi "muốn lên Partner thì làm sao"): hạng hiện tại và còn thiếu điều kiện nào.
@@ -126,7 +126,7 @@ NMG gửi `ĐK <mã người hỗ trợ> <họ tên> <SĐT>` (hoặc quét QR) l
 - **Đầu mỗi tháng** (máy chủ kiểm tra mỗi giờ): Elite nào tháng trước chưa đủ 4 bài được duyệt thì về Partner (trả căn Villa Sông); người hỗ trợ duyệt muộn đủ bài tháng đó thì tự trả lại Elite.
 - `CHỜ` của người hỗ trợ: NMG chưa lên Connector và tiến độ làm bài. `TỪ CHỐI <số>`: ngừng hỗ trợ NMG. Admin `DUYỆT <số/tên>`: cho lên Connector không cần bài.
 - **Ngân hàng câu hỏi dùng chung với web app**: `npm run import-quiz` chép từ `../Web app booking/data/app.db` sang `data/quiz.json` (chỉ đọc web app). Chưa đủ 5 câu cơ bản thì đăng ký xong là Connector luôn.
-- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/hang-ctv.md` (theo Tablen 19/12/2026; Tablen đổi thì sửa file này cùng BENEFITS trong `src/core.js`).
+- Quy tắc hạng và quyền lợi cho AI trả lời nằm ở `knowledge/nmg-levels.md` (theo Tablen 19/12/2026; Tablen đổi thì sửa file này cùng BENEFITS trong `src/core.js`).
 - Hạng và mức phí trên bot và trên web app **chưa đồng bộ** với nhau: web app vẫn theo luật cũ.
 
 ## Lệnh có dấu

@@ -101,7 +101,7 @@ test("AI offline trả lời từ tài liệu, có ghi nguồn", async () => {
   core.seedDemo("t");
   await say("ctv1", "hoa hồng CTV được chi mấy đợt");
   assert.match(last("ctv1"), /1,5%/);
-  assert.match(last("ctv1"), /theo du-an-mau\.md/);
+  assert.match(last("ctv1"), /theo sample-project\.md/);
 });
 
 test("thông báo đội chỉ tới CTV của đội đó", async () => {
@@ -2039,7 +2039,7 @@ test("tài liệu cho bot thật: không còn số liệu của dự án mẫu",
 });
 
 test("bộ câu hỏi Villa Ny'ah: 5 câu quy trình lên M1, 10 câu khó cho M2; câu cũ tắt chứ không mất", async () => {
-  const { parseBank, mergeBank } = await import("../scripts/nap-cau-hoi.js");
+  const { parseBank, mergeBank } = await import("../scripts/load-questions.js");
   const src = JSON.parse(fs.readFileSync(path.join(root, "quiz", "villa-nyah.json"), "utf8"));
   const added = parseBank(src);
   assert.equal(added.filter((q) => q.tier === "basic").length, 5);
@@ -2395,7 +2395,7 @@ test("AI trả lời quyền lợi: thay bằng tin có định dạng, kể c�
   const { fillBenefits } = await import("../src/core.js");
   const a = fillBenefits("Dạ quyền lợi của anh đây ạ:\n[QUYEN_LOI M1]\nAnh cần gì cứ nhắn em nhé.");
   assert.match(a, /\n\n\[\[b,big,green\]\]🥉 NMG M1[\s\S]*nâng hạng M2\[\[\/\]\]\.\n\nAnh cần gì/);
-  const doc = fs.readFileSync(path.join(root, "knowledge", "hang-ctv.md"), "utf8").replace(/\r\n/g, "\n");
+  const doc = fs.readFileSync(path.join(root, "knowledge", "nmg-levels.md"), "utf8").replace(/\r\n/g, "\n");
   for (const [lv, color] of [["M1", "green"], ["M2", "orange"], ["M3", "red"]]) {
     const plain = doc.split(`# Quyền lợi hạng ${lv}\n\n`)[1].split("\n\n#")[0].trim();
     const b = fillBenefits(`Dạ đây ạ:\n${plain}\n\nGiờ anh giữ chỗ được rồi.`);

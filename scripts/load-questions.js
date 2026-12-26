@@ -1,5 +1,5 @@
 // Nạp bộ câu hỏi soạn riêng (quiz/*.json) vào data/quiz.json, bot nhận ngay không cần chạy lại.
-//   node scripts/nap-cau-hoi.js [quiz/villa-nyah.json]
+//   node scripts/load-questions.js [quiz/villa-nyah.json]
 // Trong mỗi hạng có câu mới, câu cũ được TẮT chứ không xoá (bài đang làm dở vẫn chấm được, muốn dùng lại thì bật).
 import fs from "node:fs";
 import path from "node:path";
