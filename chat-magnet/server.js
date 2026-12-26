@@ -151,7 +151,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const publicUrl = process.env.CHAT_PUBLIC_URL || null;
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
   const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Dung", role: "manager" });
-  // H•ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
+  // H·ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
   let soan = soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
   if (process.env.ANTHROPIC_API_KEY && !publicUrl) {
     const { default: Anthropic } = await import("@anthropic-ai/sdk");
@@ -164,7 +164,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
     agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },
   });
-  if (!publicUrl) console.log(`H•ai: ${kieu}\n`);
+  if (!publicUrl) console.log(`H·ai: ${kieu}\n`);
   const base = publicUrl ? "" : `http://localhost:${s.port}`;
   const live = new Set(Object.values(s.core.db.sessions).map((x) => x.id));
   console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\nZalo của NMG (giả): ${s.core.db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => `${base}/gia-zalo?nmg=${a.id}`).join("  ")}\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);

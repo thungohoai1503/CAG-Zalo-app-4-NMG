@@ -115,14 +115,14 @@ test("từ chối, để sau, nhắc trước hạn, và che SĐT", async () => 
   assert.equal(s.bot.log("n1").filter((m) => /Khách A còn \d phút/.test(m.text)).length, 1);
 });
 
-test("chữ ký: H•ai cho câu trợ lý soạn, tên NMG cho lời NMG, tên manager khi can thiệp", async () => {
+test("chữ ký: H·ai cho câu trợ lý soạn, tên NMG cho lời NMG, tên manager khi can thiệp", async () => {
   const s = setup();
   s.core.sync([{ id: "n1", name: "Trần Thị Hương", role: "nmg" }, { id: "n9", name: "Lê Dung", role: "manager" }]);
   const huong = s.core.agent("n1"), dung = s.core.agent("n9");
   await s.kh("A", "lô 29 ở đâu");
-  assert.match(s.last(), /công viên ạ\.\n-H•ai”/, "NMG xem trước đúng chữ ký khách sẽ thấy");
+  assert.match(s.last(), /công viên ạ\.\n-H·ai”/, "NMG xem trước đúng chữ ký khách sẽ thấy");
   await s.nmg("ok");
-  assert.match(s.got("A")[0], /\n-H•ai$/);
+  assert.match(s.got("A")[0], /\n-H·ai$/);
   await s.kh("A", "giá bao nhiêu"); await s.nmg("Để em hỏi rồi báo chị nhé"); 
   assert.match(s.last(), /báo chị nhé\n-Hương”/);
   await s.nmg("ok");

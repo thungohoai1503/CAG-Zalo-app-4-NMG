@@ -1,6 +1,6 @@
 // TRỢ LÝ NHẮN NMG QUA ZALO: khách hỏi, trợ lý soạn sẵn câu trả lời, NMG nhắn OK hoặc nói lại, trợ lý mới gửi cho khách.
 // Mỗi lúc chỉ hỏi về MỘT khách, luôn kèm tên khách; khách khác xếp hàng. Không có gì được gửi khi NMG chưa đồng ý.
-// Chữ ký với khách: câu trợ lý soạn ký -H•ai, lời của chính NMG ký tên NMG.
+// Chữ ký với khách: câu trợ lý soạn ký -H·ai, lời của chính NMG ký tên NMG.
 // soan({ hoi, ten, truoc, cu, dan }) trả về câu trả lời, hoặc null khi không có thông tin. Bản AI ở soan-ai.js.
 export const BOT = { remindMin: 5, directMin: 30, readMs: 2500 };
 const MIN = 60000;
@@ -10,7 +10,7 @@ const OK = /^(OK|OKE|OKAY|OKIE|YES|DONG Y|DUOC|GUI|GUI DI|GUI LUON)( EM| NHE| NH
 const LATER = /^(DE SAU|BO QUA|KHACH KHAC)( EM| NHE| NHA| A)*$/;
 const NO = /^(KHONG|KO|NO|HUY|DUNG|DUNG GUI|KHONG GUI|KHOAN)( EM| NHE| NHA| A)*$/;
 
-export function createAssistant({ core, soan, sign = "H•ai", now = () => Date.now(), onSay = () => {} }) {
+export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.now(), onSay = () => {} }) {
   const S = (core.db.bot ||= { log: {}, q: {}, direct: {}, token: 0 });
   const queue = (aid) => (S.q[aid] ||= []);
   const cust = (cid) => core.db.customers.find((c) => c.id === cid);

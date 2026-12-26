@@ -14,13 +14,13 @@ Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager
 ## Trợ lý nhắn NMG (`tro-ly.js`)
 Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nhắn câu khác để sửa, hoặc mở link chat trực tiếp.
 - Mỗi lúc chỉ hỏi về một khách, luôn kèm tên. Chưa OK thì không gửi gì cho khách.
-- Tin gửi khách luôn có chữ ký ở dòng cuối: câu trợ lý soạn ký `-H•ai` (kể cả khi NMG duyệt), lời NMG tự gõ ký `-Hương`, manager ký `-Dung`. Hai người trùng tên thì ký cả họ tên, hoặc đặt `sign` trong danh sách nhân sự.
+- Tin gửi khách luôn có chữ ký ở dòng cuối: câu trợ lý soạn ký `-H·ai` (kể cả khi NMG duyệt), lời NMG tự gõ ký `-Hương`, manager ký `-Dung`. Hai người trùng tên thì ký cả họ tên, hoặc đặt `sign` trong danh sách nhân sự.
 - Không có thông tin thì nói không có, không đoán. Câu nào hỏi giá cũng hỏi lại NMG.
 - NMG mở link hoặc tự nhắn thì trợ lý thôi soạn cho khách đó 30 phút.
-- Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H•ai soạn bằng Sonnet (`soan-ai.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H•ai dùng câu mẫu.
-- H•ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
+- Mọi tính năng chat dùng chung một model là Sonnet, cài ở `CLAUDE_MODEL` như bot. Có `ANTHROPIC_API_KEY` thì H·ai soạn bằng Sonnet (`soan-ai.js`): `node --env-file=.env chat-magnet/server.js`. Không có khoá, và ở trang bấm thử, H·ai dùng câu mẫu.
+- H·ai chỉ đọc tài liệu dành cho khách: các file `.md`, `.txt` trong `data/tai-lieu-khach/`. Không đọc `knowledge/` vì có hoa hồng và chính sách nội bộ. Chưa có file nào thì dùng thông tin lô BỊA (`LO_MAU`).
 - Câu soạn có con số không nằm trong tài liệu hay lời NMG thì bỏ, hỏi lại NMG.
-- H•ai hiện chỉ chạy khi có Zalo giả.
+- H·ai hiện chỉ chạy khi có Zalo giả.
 
 ## Chạy thật
 Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).

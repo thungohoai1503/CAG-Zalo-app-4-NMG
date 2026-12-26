@@ -1,7 +1,7 @@
 // LÕI CHAT MAGNET: chia khách theo điểm CSKH, chuyển khi quá hạn, và AI ĐƯỢC XEM GÌ.
 // Không dùng thư viện, không đụng mạng hay file: chạy được cả trên máy chủ lẫn trong trình duyệt (bản bấm thử).
 // Mọi dữ liệu đưa ra cho người dùng đều đi qua row() / open() / fresh(), nơi kiểm tra quyền xem.
-export const BOT_SIGN = "H•ai"; // trợ lý ảo tên Hai, viết H•ai để thấy là AI
+export const BOT_SIGN = "H·ai"; // trợ lý ảo tên Hai, viết H·ai để thấy là AI
 export const RULE = {
   replyMin: 15, // NMG phải trả lời khách mới trong bấy nhiêu phút
   maxTries: 3, // qua bấy nhiêu NMG chưa ai trả lời thì báo manager
@@ -93,7 +93,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   }
 
   // ---------- nhân viên ----------
-  // ---------- chữ ký cuối mỗi tin gửi khách: -Hương, -Dung, -H•ai ----------
+  // ---------- chữ ký cuối mỗi tin gửi khách: -Hương, -Dung, -H·ai ----------
   // trùng tên thì ký cả họ tên, hoặc đặt "sign" trong danh sách nhân sự
   function signOf(a) {
     const short = (x) => x.sign || x.name.trim().split(/\s+/).at(-1);

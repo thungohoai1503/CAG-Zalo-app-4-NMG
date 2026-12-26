@@ -10,7 +10,7 @@ function gia(tra, stop_reason = "end_turn") {
 const soan = (client, taiLieu = "Lô 29: mặt sông, 250 m2") => createSoanAI({ client, taiLieu, logger: log });
 const hoi = { ten: "Miss A", hoi: "Lô 29 ở đâu?" };
 
-test("H•ai dùng chung Sonnet với bot, không lấy tài liệu nội bộ của NMG", async () => {
+test("H·ai dùng chung Sonnet với bot, không lấy tài liệu nội bộ của NMG", async () => {
   const c = gia({ co_thong_tin: true, tin_nhan: "Dạ lô 29 mặt sông, 250 m2 ạ." });
   assert.equal(await soan(c)(hoi), "Dạ lô 29 mặt sông, 250 m2 ạ.");
   const [p] = c.goi[0];
