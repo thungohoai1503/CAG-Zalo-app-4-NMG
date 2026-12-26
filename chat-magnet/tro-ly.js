@@ -166,7 +166,7 @@ export function soanMau({ hoi, ten, cu, dan }) {
     const them = dan.match(/^(?:nói thêm|thêm|kèm)(?: là| rằng)?\s+(.+)$/is);
     if (them && cu) return `${cu.replace(/[.\s]+$/, "")}. ${cap(them[1])}.`.replace(/\.\.$/, ".");
     const la = dan.match(/^(?:nói|bảo|nhắn|trả lời)(?: với)?(?: (?:chị|anh|cô|chú|khách|em ấy|chị ấy|anh ấy))?(?: ấy)?(?: là| rằng)\s+(.+)$/is);
-    return la ? `Dạ ${la[1].replace(/[.\s]+$/, "")} ạ.` : dan; // còn lại: gửi nguyên văn
+    return la ? `Dạ ${la[1].replace(/(\s+ạ)?[.\s]*$/i, "")} ạ.` : dan; // còn lại: gửi nguyên văn
   }
   const lo = hoi.match(/(?:lô|căn|lot)\s*(?:đất\s*)?(?:số\s*|number\s*)?(\d{1,3})/i)?.[1];
   if (/giá|bao nhiêu|price/i.test(hoi)) return null;

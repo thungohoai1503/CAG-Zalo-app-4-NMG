@@ -1,90 +1,110 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chat Magnet chạy thử</title>
-<meta name="claude:search" content="Bản bấm thử chat Magnet với Zalo giả: khách mua hỏi, trợ lý soạn câu trả lời cho NMG duyệt bằng OK, NMG hoặc manager chat trực tiếp, tua thời gian để xem khách tự chuyển, chuyển và giao lại khách. Hai khung chat cạnh nhau, nhẹ, chạy ngay trong trình duyệt.">
+<meta name="claude:search" content="Bản bấm thử Chat Magnet trên điện thoại với Zalo giả: màn hình của NMG, của manager và Zalo của khách, nhắn qua lại được, nhóm Magnet với H·ai, chuyển khách, tua thời gian.">
 <style>/*CSS*/
-html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
-.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:#0068ff;color:#fff}.top h1{font-size:20px;line-height:1.1;margin:0;flex:1 1 200px}
-.top button,.vai button{font:inherit;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:0;cursor:pointer}.top button{background:#fff;color:#0050c8}
-#tin-he{margin:0;padding:8px 16px;font-size:14px;border-bottom:1px solid var(--line);min-height:38px}
-.hai{flex:1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);min-height:0}
-.o{display:flex;flex-direction:column;min-height:0;overflow:hidden}.o+.o{border-left:6px solid #0068ff}
-.vai{display:flex;gap:6px;padding:8px;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}.vai button{flex:none;background:var(--kh);color:var(--ink)}.vai button[aria-pressed=true]{background:#0068ff;color:#fff}
-.vai button:focus-visible,.top button:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
-.khung{flex:1;min-height:0;container:khung/inline-size}#kh .log .msg{max-width:88%}
-#kh form{display:flex;gap:8px;padding:10px 14px}#kh input{flex:1;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#kh form button{font:inherit;font-weight:600;min-width:60px;min-height:44px;border:0;border-radius:12px;background:#0068ff;color:#fff}
-.kieu{display:flex;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);flex:none}.kieu[hidden]{display:none}.kieu button{font:inherit;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;min-height:44px;padding:0;cursor:pointer}.kieu button[aria-pressed=true]{color:var(--ink);font-weight:600;border-color:#0068ff}
-#log-kh p,#log-zl p{margin:0}#zl{flex:1;min-height:0;display:flex;flex-direction:column}#zl[hidden],.khung[hidden]{display:none}#zl .log:empty::before{content:"Chưa có khách nào chờ. Khách nhắn là H·ai báo ngay ở đây.";color:var(--dim)}
-#zl .msg .lk{display:inline-block;padding:10px 0 4px;color:light-dark(#0050c8,#8fb8ff);cursor:pointer;background:none;border:0;font:inherit;text-decoration:underline}
-#zl form{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}#zl input{flex:1 1 160px;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#zl form button{font:inherit;font-weight:600;min-width:60px;min-height:44px;border:0;border-radius:12px;background:#0068ff;color:#fff;cursor:pointer}#zl form #ok{background:var(--kh);color:var(--ink)}
-.doi{display:none}
-@media(max-width:700px){.hai{grid-template-columns:minmax(0,1fr)}.o+.o{border:0}.doi{display:inline-block}body:not(.nv) #nv,body.nv #kh{display:none}}
-</style></head><body>
-<div class="top"><h1>Chat Magnet chạy thử</h1><button id="doi" class="doi" type="button">Sang NMG và manager</button><button id="tua" type="button">Tua 16 phút</button></div>
-<p id="tin-he" role="status">Zalo giả, khách và NMG mẫu. Thử cho Minh Anh hỏi “lô 29 nằm ở đâu”, rồi đóng vai NMG nhắn OK. Thông tin lô là bịa, chỉ để thử.</p>
-<div class="hai">
-<section class="o" id="kh" aria-label="Zalo của khách"><div class="vai" id="ds-kh"></div><div class="log" id="log-kh"></div><div class="vai" id="gui-kh"></div><form id="f-kh"><input id="tin-kh" placeholder="Khách nhắn OA Magnet" aria-label="Khách nhắn" autocomplete="off"><button>Gửi</button></form></section>
-<section class="o" id="nv" aria-label="Trang chat của NMG và manager"><div class="vai" id="ds-nv"></div><div class="kieu" id="kieu"></div><div id="zl"><div class="log" id="log-zl" aria-live="polite"></div><form id="f-zl"><input id="tin-zl" placeholder="Nhắn H·ai: OK, hoặc câu muốn nói" aria-label="NMG nhắn trợ lý" autocomplete="off"><button type="button" id="ok">OK</button><button>Gửi</button></form></div><div class="khung" id="khung"><div id="app"></div></div></section>
-</div>
+/* Bản thử chỉ có điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì nhiều khung điện thoại 402 × 874 đặt cạnh nhau */
+html,body{height:100%;margin:0}body{background:light-dark(#d9dee5,#050607);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow:hidden}
+#ban{display:flex;justify-content:center;gap:24px;height:100%}
+.cot{display:flex;flex-direction:column}.cot[hidden]{display:none}
+.thanh{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 8px;color:var(--ink)}
+.thanh select,.thanh button{height:44px;font:inherit;font-size:16px;font-weight:600;color:inherit;background:none;border:0;border-radius:8px;cursor:pointer}.thanh select{flex:1;min-width:0}.thanh option,.thanh optgroup{color:#081c36;background:#fff}.thanh button{padding:0 10px;font-weight:400}
+.thanh :focus-visible{outline:3px solid #0a5cff;outline-offset:-3px}
+.may{position:relative;flex:1;min-height:0;overflow:hidden;container:khung/inline-size}.may>div{height:100%}
+.lon .may{flex:none;width:402px;height:874px;border-radius:44px;box-shadow:0 0 0 10px #101317}.lon .may .app{--tren:47px}.lon .may :is(.main,.mg-khung) form{padding-bottom:30px}
+.gio{display:none}.lon .gio{display:block;position:absolute;z-index:9;top:16px;left:40px;color:#fff;font:600 16px system-ui;pointer-events:none}
+.lon .may dialog{position:fixed;inset:auto;left:var(--x);bottom:var(--b);width:402px;max-width:402px;max-height:760px;margin:0}.lon .may dialog.sheet{border-radius:16px 16px 44px 44px}.lon .may dialog.xem{--tren:47px;height:874px;max-height:874px;border-radius:44px}
+body:not(.lon) .thanh{background:#101317;color:#fff}body:not(.lon) .cot{width:100%}body:not(.lon) .app{--tren:0px}
+.lk{display:block;min-height:44px;padding:0!important;color:var(--me)!important;background:none;border:0;text-align:left;text-decoration:underline}
+.gui-khach{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;background:var(--bg);border-top:1px solid var(--line)}.app .gui-khach button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none}
+.av svg{width:100%;height:100%;border-radius:50%;background:#fff}
+</style></head><body><div id="ban"></div>
 <script>{
 /*CORE*/
 /*BOT*/
 /*APP*/
-const $ = (i) => document.getElementById(i);
+const MG = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="#f97316" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg>';
+const the = (t, c = "", x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam" };
 function chay(luu) {
-  let lech = luu.lech || 0, kh = luu.kh || 0, nv = luu.nv || "n1", nghe = null, ui = null, seq = 0, bot = null, kieu = luu.kieu || "zalo";
-  const now = () => Date.now() + lech;
-  const khach = luu.khach || ["Minh Anh", "Chị Hoa", "Anh Khánh", "Anh Nam"], ma = (i) => (khach[i] === "Anh Nam" ? "zm" : `z${i}`);
-  const core = createCore({ state: luu.db, now, rule: { hours: null }, onChange: doi });
-  if (!luu.db) {
-    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })), { id: "m", name: "Dung", role: "manager" });
-    core.incoming("z0", khach[0], "Lô 29 nằm ở đâu vậy em?");
-    core.incoming("z1", khach[1], "Cho chị xin thông tin Villa với");
-    core.send(core.agent("n2"), "K2", "Dạ em chào chị Hoa, em là Tuấn ở Magnet ạ. Chị thích Villa mấy phòng ngủ ạ?");
-    napMau(core, core.agent("m"), "n1", now());
-  }
-  const v = () => core.agent(nv), hinh = () => khach.forEach((t, i) => core.datHinh(ma(i), NGUOI[t]));
+  let lech = luu.lech || 0, bot = null;
+  const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
+  const core = createCore({ state: luu.db, now, rule: { hours: null }, onChange: (id) => { for (const x of may) x.doi(id); if (id) bot?.sync(id); } });
+  if (!luu.db) dung();
   const hai = createDraft({ core, soan: soanMau });
-  bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => aid === nv && veZalo() });
-  function doi(id) {
-    if (nghe) nghe({ me: core.me(v()), id, row: id && core.row(v(), id), msgs: id ? core.fresh(v(), id, seq) : [] });
-    seq = core.db.seq; if (id) bot?.sync(id); veKhach(); veVai();
+  bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => may.forEach((x) => x.noi(aid)) });
+
+  // cùng khách và cùng đoạn chat với ảnh chụp màn hình
+  function dung() {
+    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })), { id: "m", name: "Dung", role: "manager" });
+    const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
+    lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
+    core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");
+    lech = -50 * M; core.tick(); core.incoming("d", KHACH.d, "Còn lô nào gần công viên không cháu?"); for (const p of [-34, -18, -2]) { lech = p * M; core.tick(); }
+    lech = -4 * M; napMau(core, m, "n1", now());
+    lech = -M; core.send(h, den("e", "Villa mấy phòng ngủ vậy em?"), "Dạ em chào chị Hoa, chị thích mấy phòng ngủ ạ?");
+    lech = 0; const k = den("f", "Lô 29 nằm ở đâu vậy em?"); core.send(h, k, "Dạ lô 29 nằm mặt sông ạ.", "troly"); core.send(h, k, "Chị cho em xin 5 phút, em kiểm tra giá rồi báo chị ngay ạ");
+    core.incoming("f", KHACH.f, "Ok em, cảm ơn em"); core.note(m, k, "Nhớ hỏi khách ngân sách khoảng bao nhiêu nhé"); core.incoming("f", KHACH.f, "Lô 12 thì ở đâu em?");
+    for (const a of core.db.agents) { a.locked = false; a.missed = 0; }
+    for (const [z, t] of Object.entries(KHACH)) core.datHinh(z, NGUOI[t]);
   }
-  // Zalo của NMG: nói chuyện với trợ lý
-  function veZalo() {
-    const nmg = v().role === "nmg", z = nmg && kieu === "zalo";
-    $("kieu").hidden = !nmg; $("zl").hidden = !z; $("khung").hidden = z;
-    $("kieu").replaceChildren(...[["zalo", `Zalo của ${v().name}`], ["trang", "Trang chat"]].map(([k, t]) => nut(t, k === kieu, () => { kieu = k; veZalo(); })));
-    if (!z) return;
-    $("log-zl").replaceChildren(...bot.log(nv).map((m) => { const d = document.createElement("div"), p = document.createElement("p"); d.className = "msg " + (m.me ? "nv me" : "kh"); p.textContent = m.text; d.append(p);
-      if (m.cid && core.row(v(), m.cid)) { const a = document.createElement("button"); a.type = "button"; a.className = "lk"; a.textContent = `Chat trực tiếp với ${core.row(v(), m.cid).name}`; a.onclick = () => { bot.direct(nv, m.cid); kieu = "trang"; veZalo(); ui.show(m.cid); }; d.append(a); } return d; }));
-    $("log-zl").scrollTop = 1e9;
+
+  // ---------- một chiếc điện thoại: đóng vai NMG, manager, khách, hoặc Zalo của NMG ----------
+  function motMay(i) {
+    const cot = the("section", "cot"), thanh = the("div", "thanh"), chon = the("select"), tua = the("button", "", "Tua 16 phút"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
+    let goc, ui, nghe, seq, ai;
+    chon.setAttribute("aria-label", "Điện thoại của ai"); tua.type = "button"; tua.onclick = () => { lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); };
+    for (const [nhom, l] of [["Magnet", core.db.agents.map((a) => [a.id, `Máy của ${a.name}${a.role === "manager" ? " (manager)" : ""}`])], ["Zalo của khách", Object.entries(KHACH).map(([z, t]) => [`kh:${z}`, `Zalo của ${t}`])], ["Zalo của NMG", core.db.agents.filter((a) => a.role === "nmg").map((a) => [`zl:${a.id}`, `Zalo của ${a.name} với H·ai`])]]) {
+      const g = the("optgroup"); g.label = nhom; for (const [v, t] of l) { const o = the("option", "", t); o.value = v; g.append(o); } chon.append(g);
+    }
+    chon.onchange = () => { xem[i] = chon.value; mo(); };
+    thanh.append(chon, tua); khung.append(gio); cot.append(thanh, khung); document.getElementById("ban").append(cot);
+    function mo() {
+      ui?.close(); ui = nghe = null; goc?.remove(); goc = the("div"); khung.append(goc); chon.value = xem[i]; ai = xem[i]; seq = core.db.seq;
+      if (ai.includes(":")) return zalo();
+      const v = () => core.agent(ai);
+      ui = mount(goc, { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
+        tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
+        act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text), doc: () => core.docNhom(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+    }
+    // Zalo của khách (OA Magnet) và Zalo của NMG (H·ai): cùng kiểu dáng với khung chat
+    function zalo() {
+      const [loai, id] = ai.split(":"), khach = loai === "kh", app = the("div", "app chat"), main = the("div", "main"), dau = the("header"), who = the("div", "who"), log = the("div", "log"), f = the("form", "send"), o = the("textarea"), gui = the("button", "go"), them = the("div", "gui-khach");
+      who.append(the("h1", "", khach ? "Magnet" : "H·ai"), the("small", "", khach ? "Official Account" : "Trợ lý Magnet")); dau.append(who);
+      o.rows = 1; o.placeholder = "Tin nhắn"; o.setAttribute("aria-label", "Tin nhắn"); gui.setAttribute("aria-label", "Gửi"); gui.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 20.500V14l9-2-9-2V3.500L22 12z"/></svg>';
+      o.oninput = () => f.classList.toggle("co", !!o.value.trim()); o.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
+      f.onsubmit = (e) => { e.preventDefault(); const t = o.value.trim(); if (!t) return; o.value = ""; o.oninput(); if (khach) { core.incoming(id, KHACH[id], t); core.datHinh(id, NGUOI[KHACH[id]]); } else bot.hear(id, t); };
+      if (khach) for (const [t, k] of Object.entries(KHACH_GUI)) { const b = the("button", "", t); b.type = "button"; b.onclick = () => core.incoming(id, KHACH[id], "", k()); them.append(b); }
+      f.append(o, gui); main.append(dau, log, ...(khach ? [them] : []), f); app.append(main); goc.append(app);
+      nghe = () => {
+        const l = khach ? core.customerView(id) : bot.log(id);
+        log.replaceChildren(...l.map((m, j) => {
+          const b = the("div", m.me ? "msg nv me" : "msg kh"); if (!m.me) { const a = the("span", "av"); a.innerHTML = MG; b.append(a); }
+          if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem)); } if (m.text) b.append(the("p", "", m.text));
+          if (m.cid && core.row(core.agent(id), m.cid)) { const k = the("button", "lk", `Chat trực tiếp với ${core.row(core.agent(id), m.cid).name}`); k.type = "button"; k.onclick = () => { bot.direct(id, m.cid); xem[i] = id; mo(); ui.show(m.cid); }; b.append(k); }
+          if (j === l.length - 1) b.append(the("time", "", new Date(m.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })));
+          if (m.cx) b.append(the("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`)); return b;
+        })); log.scrollTop = 1e9;
+      };
+      nghe();
+    }
+    const x = { cot, khung, mo, ve: () => (ui ? ui.draw() : nghe?.()), noi: (aid) => ai === `zl:${aid}` && nghe?.(),
+      doi(id) { if (!ai) return; if (!ui) return nghe?.(); const v = core.agent(ai); nghe?.({ me: core.me(v), id, row: id && core.row(v, id), msgs: id ? core.fresh(v, id, seq) : [] }); seq = core.db.seq; } };
+    may.push(x); mo();
   }
-  const bao = (t) => ($("tin-he").textContent = t);
-  const giu = (zid) => { const c = core.db.customers.find((x) => x.zid === zid); return c?.owner ? `${core.agent(c.owner).name} đang giữ khách này` : c?.need ? "chưa ai trả lời, đã báo manager" : ""; };
-  function nut(ten, chon, fn) { const b = document.createElement("button"); b.type = "button"; b.textContent = ten; b.setAttribute("aria-pressed", chon); b.onclick = fn; return b; }
-  function veKhach() {
-    $("ds-kh").replaceChildren(...khach.map((t, i) => nut(t, i === kh, () => { kh = i; veKhach(); })), nut("+ Khách mới", false, () => { khach.push(`Khách ${khach.length + 1}`); kh = khach.length - 1; veKhach(); $("tin-kh").focus(); }));
-    $("log-kh").replaceChildren(...core.customerView(ma(kh)).map((m) => { const d = document.createElement("div"), p = document.createElement("p"); d.className = "msg " + (m.me ? "nv me" : "kh"); if (!m.me) { const s = document.createElement("small"); s.textContent = "OA Magnet"; d.append(s); } p.textContent = m.text; if (m.kem) { d.append(veKem(m.kem)); d.classList.add("kem", m.kem.loai); } if (m.text) d.append(p); if (m.cx) { const x = document.createElement("span"); x.className = "cx"; x.textContent = m.cx.hinh.join("") + " " + m.cx.so; d.append(x); } return d; }));
-    $("log-kh").scrollTop = 1e9;
+  // xếp máy: dưới 620px một màn hình đầy; rộng hơn thì 2 hoặc 3 khung điện thoại, thu nhỏ đều cho vừa
+  function xep() {
+    const w = innerWidth, h = innerHeight, n = w < 620 ? 1 : w < 1000 ? 2 : 3, lon = n > 1, z = lon ? Math.min(1, (h - 76) / 874, (w - 40 - 24 * (n - 1)) / (422 * n)) : 1;
+    document.body.classList.toggle("lon", lon);
+    may.forEach((x, i) => { x.cot.hidden = i >= n; x.khung.style.zoom = z; });
+    may.forEach((x) => { const r = x.khung.getBoundingClientRect(); x.khung.style.setProperty("--x", `${r.left / z}px`); x.khung.style.setProperty("--b", `${(h - r.bottom) / z}px`); });
   }
-  function veVai() { $("ds-nv").replaceChildren(...core.db.agents.map((a) => { const n = core.list(a).length; return nut((a.role === "manager" ? "Manager " : "") + a.name + (n ? ` (${n})` : ""), a.id === nv, () => { nv = a.id; mo(); }); })); }
-  function mo() {
-    ui?.close(); nghe = null; seq = core.db.seq; veVai(); veZalo();
-    ui = mount($("app"), { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
-      tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
-      act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text), doc: () => core.docNhom(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
-  }
-  $("f-zl").onsubmit = (e) => { e.preventDefault(); const t = $("tin-zl").value; $("tin-zl").value = ""; bot.hear(nv, t); };
-  $("ok").onclick = () => bot.hear(nv, "OK");
-  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(ma(kh), khach[kh], t); hinh(); bao(`${khach[kh]} vừa nhắn: ${giu(ma(kh))}.`); };
-  $("gui-kh").replaceChildren(...Object.entries(KHACH_GUI).map(([t, k]) => { const b = nut(t, false, () => { core.incoming(ma(kh), khach[kh], "", k()); hinh(); bao(`${khach[kh]} vừa gửi: ${giu(ma(kh))}.`); }); b.removeAttribute("aria-pressed"); return b; }));
-  $("tua").onclick = () => { const n = core.db.log.length; lech += 16 * 60000; core.tick(); bot.tick(); ui.draw(); veVai(); const x = core.db.log.slice(n); bao(x.length ? "Đã tua 16 phút. " + x.map((l) => `${core.db.customers.find((c) => c.id === l.cid).name}: ${core.agent(l.from)?.name} ${l.reason}, ${l.to ? "chuyển sang " + core.agent(l.to).name : "báo manager"}`).join(". ") + "." : "Đã tua 16 phút. Không có khách nào bị quá hạn."); };
-  $("doi").onclick = () => { $("doi").textContent = document.body.classList.toggle("nv") ? "Sang khách" : "Sang NMG và manager"; veKhach(); veZalo(); };
+  for (const i of [0, 1, 2]) motMay(i);
+  xep(); addEventListener("resize", xep); bot.tick();
   setInterval(() => { core.tick(); bot.tick(); }, 5000);
-  mo(); hinh(); bot.tick(); veKhach();
-  window.claude?.hot?.snapshot?.(() => ({ db: core.db, lech, kh, nv, khach, kieu }));
+  window.claude?.hot?.snapshot?.(() => ({ db: core.db, lech, xem }));
 }
 const hot = window.claude?.hot;
-hot?.ready ? hot.ready((d) => chay(d || {})) : chay(hot?.data || {});
+// trang vừa cập nhật thì bắt đầu lại từ dữ liệu mẫu nếu dữ liệu giữ lại là của bản cũ
+hot?.ready ? hot.ready((d) => chay(d?.xem ? d : {})) : chay(hot?.data?.xem ? hot.data : {});
 }</script></body></html>
