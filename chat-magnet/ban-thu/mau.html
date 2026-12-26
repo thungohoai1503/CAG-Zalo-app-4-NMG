@@ -44,7 +44,7 @@ function chay(luu) {
     lech = -4 * M; napMau(core, m, "n1", now()); den("g", "Villa còn căn nào view sông không em?"); // khách mới, đang đếm 15 phút
     lech = -M; core.send(h, den("e", "Villa mấy phòng ngủ vậy em?"), "Dạ em chào chị Hoa, chị thích mấy phòng ngủ ạ?");
     lech = 0; const k = den("f", "Lô 29 nằm ở đâu vậy em?"); core.send(h, k, "Dạ lô 29 nằm mặt sông ạ.", "troly"); core.send(h, k, "Chị cho em xin 5 phút, em kiểm tra giá rồi báo chị ngay ạ");
-    core.incoming("f", KHACH.f, "Ok em, cảm ơn em"); core.note(m, k, "Nhớ hỏi khách ngân sách khoảng bao nhiêu nhé"); core.incoming("f", KHACH.f, "Lô 12 thì ở đâu em?"); for (const c of core.db.customers) if (!c.wait) core.daXem(m, c.id);
+    core.incoming("f", KHACH.f, "Ok em, cảm ơn em"); core.note(m, k, "Nhớ hỏi khách ngân sách khoảng bao nhiêu nhé"); core.incoming("f", KHACH.f, "Lô 12 thì ở đâu em?"); for (const c of core.db.customers) { const cho = ["b", "c2"].includes(c.zid); if (!c.wait || cho) core.daXem(m, c.id); if (cho) core.daXem(h, c.id); } // Anh Khánh, Chị Mai: đã xem mà chưa trả lời
     for (const a of core.db.agents) { a.locked = false; a.missed = 0; }
     for (const [z, t] of Object.entries(KHACH)) core.datHinh(z, NGUOI[t]);
   }

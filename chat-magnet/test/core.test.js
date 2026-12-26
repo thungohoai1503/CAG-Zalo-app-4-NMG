@@ -228,3 +228,9 @@ test("tin chưa xem: tính riêng từng người, mở xem hoặc tự trả l�
   core.send(x, k, "dạ"); assert.equal(core.row(x, k).tinMoi, undefined); assert.ok(core.row(m, k).tinMoi);
   assert.throws(() => core.daXem(y, k), Denied);
 });
+
+test("đã xem không phải là đã trả lời: xem rồi thì khách vẫn đang chờ", () => {
+  const { core, a, owner } = setup(1), k = core.incoming("z", "K", "một"), x = a(owner(k)), cho = core.row(x, k).wait;
+  core.daXem(x, k); const r = core.row(x, k); assert.equal(r.tinMoi, undefined); assert.ok(cho); assert.equal(r.wait, cho); assert.ok(r.due);
+  core.send(x, k, "dạ"); assert.equal(core.row(x, k).wait, null);
+});
