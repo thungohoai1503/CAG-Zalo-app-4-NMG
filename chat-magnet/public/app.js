@@ -303,7 +303,7 @@ export function mount(root, api) {
     mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (!cur && cho("")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); dangTl = tlMg.m; tlMg.dat(null); try { nghe(t); } finally { dangTl = null; } }; }
   function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
   function keo(mo) {
-    const dang = root.classList.contains("keo"); if (mo === dang) return;
+    const dang = root.classList.contains("keo"); if (mo === dang) return; bung?.xong(); // khách đang bung ra hoặc thu về thì cho xong ngay
     // điện thoại ở trang danh sách: khung nằm trên danh sách; còn lại nằm trên khung chat
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
@@ -392,7 +392,7 @@ export function mount(root, api) {
     for (const m of tin) { while (l.length && (l[0].sau || 0) < m.n) ds.push(l.shift()); ds.push(m); }
     ds.push(...l);
     const cho0 = mgLog.scrollTop; mgLog.replaceChildren(...ds.map((m) => {
-      if (m.khach) { const k = rows.get(m.khach), t = button("tb mo-khach", null, () => { keo(false); show(m.khach); }), c = el("span", "chu"); if (!k) return ""; c.append(el("b", "", k.name), el("small", "", m.phu || "Mở đoạn chat")); t.append(avatar(k.name, k.hinh), c); return t; }
+      if (m.khach) { const k = rows.get(m.khach), t = button("tb mo-khach", null, () => show(m.khach, t)), c = el("span", "chu"); if (!k) return ""; c.append(el("b", "", k.name), el("small", "", m.phu || "Mở đoạn chat")); t.append(avatar(k.name, k.hinh), c); return t; }
       const ai = m.via === "hai", toi = m.me && !ai, b = el("div", `tb${toi ? " toi" : ""}${m.wait ? " wait" : ""}`), p = el("p"), goi = m.tl && m.text.startsWith(`@${m.tl.ten} `) ? m.tl.ten.length + 1 : 0; if (m.tl) b.append(veTl(m.tl, mgLog)); if (m.n) { b.m = m; b.dataset.n = m.n; }
       if (goi) p.append(el("span", "goi", m.text.slice(0, goi))); p.append(m.n || m.me ? m.text.slice(goi) : xung(m.text)); b.append(p); if (m.ky && !m.cau) p.append("  ", el("span", "sig", `—${m.ky}`));
       if (m.n && !toi && !m.cau) p.append("  ", el("span", "sig", `—${m.sig}`)); // người khác nhắn: ký tên ở cuối như trong chat với khách
@@ -609,12 +609,33 @@ export function mount(root, api) {
 
   const keep = () => { if (cur) drafts.set(cur, box.value); };
   const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
-  function leave() { keep(); tkMo(false); tlChat.dat(null); keo(false); cur = null; pushed = false; panel?.close(); draw(); }
-  async function show(id) {
+  // ---------- điện thoại: bấm một hàng thì hàng đó bung ra thành đoạn chat; lúc về thì thu nhỏ, rơi đúng vào hàng của khách ----------
+  let bung = null, cuonDs = 0;
+  const khung = (e) => { const z = root.getBoundingClientRect(), t = z.width / root.offsetWidth || 1, r = e.getBoundingClientRect(); return { x: (r.left - z.left) / t, y: (r.top - z.top) / t, w: r.width / t, h: r.height / t }; };
+  const coBung = () => root.offsetWidth <= 640 && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function bungRa(e, o, mo) {
+    // đang chạy dở mà đổi ý thì chạy tiếp từ đúng chỗ đang đứng
+    const cu = bung && (({ transform, clipPath }) => ({ transform, clipPath }))(getComputedStyle(main)); bung?.xong();
+    const nho = { transform: `translateY(${o.y}px)`, clipPath: `inset(0px ${root.offsetWidth - o.x - o.w}px ${root.offsetHeight - o.h}px ${o.x}px round 12px)` }, to = { transform: "translateY(0px)", clipPath: "inset(0px 0px 0px 0px round 0px)" };
+    const bong = e.cloneNode(true), t = { duration: 340, easing: "cubic-bezier(.32,.72,0,1)", fill: "both" }; bong.classList.add("bong"); bong.classList.remove("on"); bong.inert = true; bong.style.cssText = `left:${o.x}px;width:${o.w}px;height:${o.h}px`;
+    root.classList.add("bung"); main.append(bong);
+    const a = main.animate(mo ? [cu || nho, to] : [cu || to, nho], t), b = bong.animate(mo ? [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], { ...t, easing: "linear" });
+    const x = (bung = { xong() { if (bung !== x) return; bung = null; a.cancel(); b.cancel(); bong.remove(); root.classList.remove("bung"); } }); a.onfinish = x.xong;
+  }
+  function leave(sanCo) {
+    const id = cur; keep(); tkMo(false); tlChat.dat(null); keo(false); cur = null; pushed = false; panel?.close(); draw();
+    const e = nodes.get(id); if (!id || sanCo === true || !e?.isConnected || !coBung()) return bung?.xong();
+    root.classList.add("bung"); // hàng có thể đã lên đầu hoặc nằm ngoài màn hình: cuộn tới rồi mới thu về
+    const y = e.offsetTop - ul.offsetTop; ul.scrollTop = Math.min(y, Math.max(cuonDs, y + e.offsetHeight - ul.clientHeight)); bungRa(e, khung(e), false);
+  }
+  // tu: thẻ hoặc hàng vừa bấm; null thì mở luôn, không có hiệu ứng
+  async function show(id, tu = nodes.get(id)) {
     if (cur !== id) keep();
+    const o = !cur && tu?.isConnected && coBung() && khung(tu); if (!cur) cuonDs = ul.scrollTop;
+    if (!cur) keo(false); // mở từ thẻ trong Magnet: đo chỗ của thẻ xong mới đóng khung
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
     if (cur !== id) { tlChat.dat(null); tkMo(false); } cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
-    moEmo(false); moThem(false); box.value = drafts.get(id) || ""; draw(); size(); mgBox.value = ""; veMg();
+    moEmo(false); moThem(false); box.value = drafts.get(id) || ""; draw(); if (o?.h) bungRa(tu, o, true); size(); mgBox.value = ""; veMg();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
     try { const list = await api.open(id); if (cur === id) { add(list, true); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
   }
@@ -721,11 +742,11 @@ export function mount(root, api) {
     if (cur && !rows.has(cur)) { const id = cur; log.textContent = ""; box.value = ""; if (pushed) history.back(); leave(); drafts.delete(id); say("Khách này đã được chuyển cho người khác."); }
     draw();
   });
-  const pop = () => cur && leave();
+  const pop = (e) => cur && leave(!!e.hasUAVisualTransition); // iPhone vuốt mép để về thì máy đã có hiệu ứng riêng
   if (api.hist) addEventListener("popstate", pop);
   for (const r of api.list()) rows.set(r.id, r);
   draw();
-  if (api.start && rows.has(api.start)) show(api.start);
+  if (api.start && rows.has(api.start)) show(api.start, null);
   const clock = setInterval(draw, 15000);
   return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; clearInterval(clock); panel?.close(); removeEventListener("popstate", pop); } };
 }
