@@ -183,7 +183,7 @@ export function mount(root, api) {
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
     dau.append(mgDong); mgForm.append(nutBang, mgBox, gui); mgThan.append(mgLog, bang, mgForm); kMg.append(dau, mgThan); main.append(kMg);
     for (const x of [who, ten]) x.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
-    mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; mgForm.classList.toggle("co", !!mgBox.value.trim()); };
+    mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight, 110)}px`; mgForm.classList.toggle("co", !!mgBox.value.trim()); };
     mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
     mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (!cur && cho("")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); nghe(t); }; }
   function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
@@ -195,6 +195,7 @@ export function mount(root, api) {
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form]) x.inert = mo; // đang bị khung Magnet che
     if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
+  root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
   // kéo khung bằng ngón tay; vuốt nhanh thì theo hướng vuốt, thả chậm thì về phía gần hơn
   { let g = null, chan = false; 
     root.addEventListener("pointerdown", (e) => { chan = false; g = null; const t = e.target, mo = root.classList.contains("keo"), dau = t.closest("header,.menu"); if (e.button || !e.isPrimary || t.closest("input,textarea,.emo,dialog") || !(mo ? t.closest(".mg-khung") : dau) || (e.pointerType === "mouse" && !dau)) return; g = { x: e.clientX, y: e.clientY, mo, dau, v: 0, t: e.timeStamp, cu: e.clientX }; });
@@ -466,7 +467,7 @@ export function mount(root, api) {
   }
 
   const keep = () => { if (cur) drafts.set(cur, box.value); };
-  const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
+  const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
   function leave() { keep(); keo(false); cur = null; pushed = false; panel?.close(); draw(); }
   async function show(id) {
     if (cur !== id) keep();
