@@ -22,6 +22,7 @@ export function veKem(k, xem) {
     a.onplay = () => { d = true; ve(); }; a.onpause = a.onended = () => { d = false; ve(); }; a.ontimeupdate = () => v.style.setProperty("--di", `${(100 * a.currentTime) / (a.duration || k.giay || 1)}%`);
     ve(); t.append(b, v, s); return t;
   }
+  if (k.loai === "danhthiep") { const t = the(k.sdt && `tel:${k.sdt.replace(/[^\d+]/g, "")}`, el("span", "bt", k.ten.trim().split(" ").at(-1)[0]), k.ten, k.sdt || k.vai); t.removeAttribute("target"); t.classList.add("thiep"); return t; }
   return el("span", "to", k.hinh);
 }
 // Hiểu câu nhắn cho Magnet: mọi việc đều nhờ bằng lời, không có nút. Chỉ nhận khi CẢ câu là lời nhờ; còn lại là lời dặn để soạn câu trả lời.
@@ -158,8 +159,17 @@ export function mount(root, api) {
   const [emo, nutEmo, moEmo] = camXuc(box, () => size()), HINH_ANH = '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.700"/><path d="M3 17c4-5 6-4 8-2s5 1 10-4"/>', BA_CHAM = '<circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/>';
   const tep = el("input"); tep.type = "file"; tep.hidden = true; tep.onchange = () => { const l = [...tep.files]; tep.value = ""; if (l.length) xemTruoc(l); };
   const moTep = (loai) => { tep.accept = loai; tep.multiple = loai !== "application/pdf"; tep.click(); };
-  form.append(nutEmo, box, phu("Gửi thêm", BA_CHAM, them), phu("Gửi ảnh", HINH_ANH, () => moTep("image/*")), go, tep); bar.append(back, who);
-  main.append(bar, log, fresh, emo, form); root.append(side, main, toast);
+  // bảng "gửi thêm" nằm dưới ô nhập như Zalo; mở bàn phím hoặc bảng cảm xúc thì tự đóng
+  const bangThem = el("div", "gui-them"), nutThem = phu("Gửi thêm", BA_CHAM, () => { moThem(bangThem.hidden); });
+  const moThem = (x) => { const cuoi = log.scrollHeight - log.scrollTop - log.clientHeight < 60; bangThem.hidden = !x; nutThem.setAttribute("aria-expanded", x); if (x) { moEmo(false); box.blur(); } if (cuoi) bottom(); };
+  for (const [t, mau, d, fn] of [
+    ["Vị trí", "#f0948c,#d9635a", '<path d="M12 2.500a7 7 0 0 0-7 7c0 5 7 12 7 12s7-7 7-12a7 7 0 0 0-7-7zm0 9.500a2.600 2.600 0 1 1 0-5.200 2.600 2.600 0 0 1 0 5.200z"/>', guiViTri],
+    ["Danh thiếp", "#55a0dd,#2c6cbd", '<path fill-rule="evenodd" d="M4.500 5h15A2.500 2.500 0 0 1 22 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 16.500v-9A2.500 2.500 0 0 1 4.500 5zM8.500 7.800a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16h7c0-4-7-4-7 0zm9-6.500V11h5V9.500zm0 3.500v1.500h5V13z"/>', guiThiep],
+    ["Tài liệu", "#4f5bdc,#2b34a8", '<path fill-rule="evenodd" d="M7 2.500h7l5 5v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM8 11v1.500h8V11zm0 3.500V16h8v-1.500zM13.500 4v4h4z"/>', () => moTep("application/pdf")],
+  ]) { const b = button("", null, () => { moThem(false); fn(); }), i = el("span"); i.style.background = `linear-gradient(160deg,${mau})`; i.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="#fff" aria-hidden="true">${d}</svg>`; b.append(i, t); bangThem.append(b); }
+  bangThem.hidden = true; box.addEventListener("focus", () => moThem(false)); nutEmo.addEventListener("click", () => moThem(false));
+  form.append(nutEmo, box, nutThem, phu("Gửi ảnh", HINH_ANH, () => moTep("image/*")), go, tep); bar.append(back, who);
+  main.append(bar, log, fresh, emo, form, bangThem); root.append(side, main, toast);
   menu();
 
   const say = (text, bad, ms = 5000) => { toast.textContent = text; toast.className = bad ? "toast bad" : "toast"; clearTimeout(timer); timer = setTimeout(() => (toast.textContent = ""), ms); };
@@ -192,7 +202,7 @@ export function mount(root, api) {
     // điện thoại ở trang danh sách: khung nằm trên danh sách; còn lại nằm trên khung chat
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
-    for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form]) x.inert = mo; // đang bị khung Magnet che
+    for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem]) x.inert = mo; // đang bị khung Magnet che
     if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
   root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
@@ -473,7 +483,7 @@ export function mount(root, api) {
     if (cur !== id) keep();
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
     cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
-    moEmo(false); box.value = drafts.get(id) || ""; draw(); size(); mgBox.value = ""; veMg();
+    moEmo(false); moThem(false); box.value = drafts.get(id) || ""; draw(); size(); mgBox.value = ""; veMg();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
     try { const list = await api.open(id); if (cur === id) { add(list, true); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
   }
@@ -504,12 +514,31 @@ export function mount(root, api) {
     root.append(d); panel = d; d.showModal();
     return { d, body };
   }
-  // ---------- gửi ảnh, tệp ----------
-  function them() {
-    const { d, body } = sheet("Gửi thêm"), pick = el("div", "chon"), dong = (t, fn) => button("dong", t, () => { d.close(); fn(); });
-    pick.append(dong("Ảnh", () => moTep("image/*")), dong("Tệp PDF", () => moTep("application/pdf")));
-    body.append(pick, button("ghost", "Đóng", () => d.close()));
+  // ---------- gửi vị trí, danh thiếp: chọn, xem lại, rồi mới gửi ----------
+  function xemLai(d, body, id, kem, hien, nhan) {
+    const loi = el("p", "loi"), gui = button("go", nhan, async () => {
+      gui.disabled = true; loi.textContent = "";
+      try { await api.act("send", { id, text: "", kem }); d.close(); } catch (e) { gui.disabled = false; loi.textContent = e.message || "Chưa gửi được. Thử lại nhé."; }
+    });
+    loi.setAttribute("role", "alert"); body.replaceChildren(body.firstChild, veKem(hien), loi, gui, button("ghost", "Đóng", () => d.close())); gui.focus();
   }
+  function guiViTri() {
+    const id = cur, { d, body } = sheet(`Gửi vị trí cho ${rows.get(id).name}`), pick = el("div", "chon"), loi = el("p", "loi"), xem = (k) => { k.loai = "vitri"; xemLai(d, body, id, k, k, "Gửi vị trí"); };
+    for (const n of api.me.noi || []) pick.append(button("dong", n.ten, () => xem({ ...n })));
+    const day = button("dong", "Chỗ tôi đang đứng", () => {
+      day.disabled = true; day.textContent = "Đang tìm vị trí…"; loi.textContent = "";
+      const hong = (e) => { day.disabled = false; day.textContent = "Chỗ tôi đang đứng"; loi.textContent = e?.code === 1 ? "Máy chưa cho phép xem vị trí. Bật quyền vị trí cho trang này rồi thử lại nhé." : "Chưa tìm được vị trí. Thử lại nhé."; };
+      navigator.geolocation ? navigator.geolocation.getCurrentPosition(({ coords: c }) => d.open && xem({ ten: "Vị trí hiện tại", lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6) }), hong, { enableHighAccuracy: true, timeout: 10000 }) : hong();
+    });
+    pick.append(day); loi.setAttribute("role", "alert"); body.append(pick, loi, button("ghost", "Đóng", () => d.close()));
+  }
+  function guiThiep() {
+    const id = cur, { d, body } = sheet(`Gửi danh thiếp cho ${rows.get(id).name}`), xem = (a, vai) => xemLai(d, body, id, { loai: "danhthiep", ai: a.id }, { loai: "danhthiep", ten: a.name, vai, sdt: a.sdt }, "Gửi danh thiếp");
+    if (!boss) return xem(api.me, "Tư vấn viên");
+    const pick = el("div", "chon"); body.append(pick, button("ghost", "Đóng", () => d.close()));
+    pick.append(button("dong", `${api.me.name} (bạn)`, () => xem(api.me, "Quản lý")), ...api.team().map((a) => button("dong", a.name, () => xem(a, "Tư vấn viên"))));
+  }
+  // ---------- gửi ảnh, tệp ----------
   // thu nhỏ ảnh ngay trên máy: gửi nhanh, và bỏ luôn vị trí chụp nằm trong ảnh
   async function thuNho(f) {
     const i = await createImageBitmap(f), r = Math.min(1, 1600 / Math.max(i.width, i.height)), c = el("canvas"); c.width = Math.round(i.width * r); c.height = Math.round(i.height * r);

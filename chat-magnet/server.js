@@ -16,7 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const CODE_MS = 24 * 3600e3, SESSION_MS = 30 * 24 * 3600e3;
 
-export async function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, publicUrl = null, soan = soanMau, now = Date.now, tickMs = 5000 } = {}) {
+export async function start({ port = 3400, host = "127.0.0.1", file = null, agents, rule, noi, publicUrl = null, soan = soanMau, now = Date.now, tickMs = 5000 } = {}) {
   const live = !!publicUrl;
   if (live && !/^https:\/\/[^/]+$/.test(publicUrl)) throw new Error("CHAT_PUBLIC_URL phải có dạng https://ten-mien, không có dấu / ở cuối.");
   const COOKIE = live ? "__Host-mg" : "mg";
@@ -50,7 +50,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     if (id) bot?.sync(id);
     for (const b of buyers) if (id && b.zid === core.zidOf(id)) write(b.res, core.customerView(b.zid));
   }
-  core = createCore({ state: saved, now, rule, onChange });
+  core = createCore({ state: saved, now, rule, noi, onChange });
   core.db.sessions ||= {};
   if (live && soan === soanMau) soan = null; // câu mẫu có thông tin bịa, không bao giờ dùng với khách thật
   const hai = soan && createDraft({ core, soan });
@@ -105,7 +105,9 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     res.end(b);
   }
   function guiKem(v, d) {
-    const k = d.kem, src = k?.loai === "anh" && Array.isArray(k.ds) ? k.ds.map((a) => a?.src) : k?.loai === "tep" ? [k.src] : [];
+    const k = d.kem;
+    if (k.loai === "danhthiep" || (k.loai === "vitri" && Math.abs(k.lat) <= 90 && Math.abs(k.lng) <= 180)) return core.send(v, d.id, d.text, undefined, k);
+    const src = k?.loai === "anh" && Array.isArray(k.ds) ? k.ds.map((a) => a?.src) : k?.loai === "tep" ? [k.src] : [];
     if (!src.length || !src.every((s) => { const t = String(s).slice(5); return String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t) && core.db.tep[t].cid === d.id; })) throw new Error("Tệp chưa tải lên xong. Thử lại nhé.");
     return core.send(v, d.id, d.text, undefined, k);
   }
@@ -174,7 +176,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   return new Promise((ok) => server.listen(port, host, () => ok({ core, bot, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
 }
 
-// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]; thêm "sign" nếu muốn chữ ký khác tên
+// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]; thêm "sign" nếu muốn chữ ký khác tên, "phone" nếu muốn danh thiếp có số điện thoại
 export function readStaff(f) {
   const list = JSON.parse(fs.readFileSync(f, "utf8"));
   if (!Array.isArray(list) || !list.every((a) => /^[\w-]{1,30}$/.test(a.id) && a.name && ["nmg", "manager"].includes(a.role)) || new Set(list.map((a) => a.id)).size !== list.length) throw new Error(`${f}: mỗi người cần id không trùng, name, và role là nmg hoặc manager.`);
@@ -185,7 +187,7 @@ export function readStaff(f) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const publicUrl = process.env.CHAT_PUBLIC_URL || null;
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
-  const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })).concat({ id: "m1", name: "Dung", role: "manager" });
+  const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}` })).concat({ id: "m1", name: "Dung", role: "manager", phone: "0900 000 009" });
   // H·ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
   let soan = publicUrl ? null : soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
   const that = docTaiLieu(path.join(data, "tai-lieu-khach"));
@@ -195,7 +197,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     soan = createSoanAI({ client: new Anthropic(), model, taiLieu: that || Object.entries(LO_MAU).map(([k, v]) => `Lô ${k}: ${v}`).join("\n") });
     kieu = `${model}, ${that ? "tài liệu thật" : "thông tin lô bịa để thử"}`;
   }
+  // địa điểm gửi khách: [{ "ten": "Nhà mẫu", "diachi": "…", "lat": 10.1, "lng": 106.1 }]
+  const dd = path.join(data, "dia-diem.json"), noi = fs.existsSync(dd) ? JSON.parse(fs.readFileSync(dd, "utf8")) : publicUrl ? [] : [{ ten: "Nhà mẫu (địa điểm bịa để thử)", diachi: "1 Đường Mẫu, TP.HCM", lat: 10.7769, lng: 106.7009 }];
   const s = await start({
+    noi,
     soan,
     file: path.join(data, publicUrl ? "chat-that.json" : "chat-magnet.json"), publicUrl, port: Number(process.env.CHAT_PORT) || 3400,
     agents: publicUrl ? readStaff(path.join(data, "nhan-su.json")) : mau, rule: publicUrl ? {} : { hours: null },

@@ -27,14 +27,14 @@ const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "C
 function chay(luu) {
   let lech = luu.lech || 0, bot = null;
   const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
-  const core = createCore({ state: luu.db, now, rule: { hours: null }, onChange: (id) => { for (const x of may) x.doi(id); if (id) bot?.sync(id); } });
+  const core = createCore({ state: luu.db, now, rule: { hours: null }, noi: [{ ten: "Nhà mẫu (địa điểm bịa để thử)", diachi: "1 Đường Mẫu, TP.HCM", lat: 10.7769, lng: 106.7009 }], onChange: (id) => { for (const x of may) x.doi(id); if (id) bot?.sync(id); } });
   if (!luu.db) dung();
   const hai = createDraft({ core, soan: soanMau });
   bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => may.forEach((x) => x.noi(aid)) });
 
   // cùng khách và cùng đoạn chat với ảnh chụp màn hình
   function dung() {
-    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })), { id: "m", name: "Dung", role: "manager" });
+    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}` })), { id: "m", name: "Dung", role: "manager", phone: "0900 000 009" });
     const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
     lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
     core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");

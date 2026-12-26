@@ -29,11 +29,11 @@ export function sachKem(k) {
   return null;
 }
 // một dòng chữ thay cho phần đi kèm: dùng ở danh sách khách và khi H·ai đọc hội thoại
-export const moTa = (k) => (!k ? "" : k.loai === "anh" ? (k.ds.length > 1 ? `[${k.ds.length} hình ảnh]` : "[Hình ảnh]") : { tep: `[Tệp] ${k.ten}`, vitri: `[Vị trí] ${k.ten}`, link: `[Link] ${k.ten}`, thoai: "[Tin nhắn thoại]", sticker: "[Sticker]" }[k.loai]);
+export const moTa = (k) => (!k ? "" : k.loai === "anh" ? (k.ds.length > 1 ? `[${k.ds.length} hình ảnh]` : "[Hình ảnh]") : { tep: `[Tệp] ${k.ten}`, vitri: `[Vị trí] ${k.ten}`, link: `[Link] ${k.ten}`, thoai: "[Tin nhắn thoại]", sticker: "[Sticker]", danhthiep: `[Danh thiếp] ${k.ten}` }[k.loai]);
 const CAM_XUC = ["❤️", "👍", "😍", "😄", "😮", "😢"];
 export class Denied extends Error {}
 
-export function createCore({ state, now = () => Date.now(), rule = {}, onChange = () => {} } = {}) {
+export function createCore({ state, now = () => Date.now(), rule = {}, noi = [], onChange = () => {} } = {}) {
   const R = { ...RULE, ...rule };
   const db = state || { seq: 0, agents: [], customers: [], msgs: {}, turns: [], log: [] };
   const agent = (id) => db.agents.find((a) => a.id === id);
@@ -126,10 +126,16 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     return text;
   }
   // via: "troly" = câu trợ lý soạn, người duyệt là v; "ho" = lời của v, trợ lý chỉ gửi hộ
+  // danh thiếp luôn lấy từ danh sách nhân sự: NMG chỉ gửi được của mình, manager gửi được của mọi người
+  function danhThiep(v, ai) {
+    const a = agent(ai);
+    if (!a || a.off || (a.id !== v.id && !isManager(v))) throw new Denied("Không tìm thấy người này.");
+    return { loai: "danhthiep", ten: a.name, vai: a.role === "manager" ? "Quản lý" : "Tư vấn viên", sdt: clean(a.phone, 20) };
+  }
   function send(v, cid, text, via, kem, loiCua) {
     const c = need(v, cid);
     text = unsign(clean(text, 1900).normalize("NFC"));
-    kem = sachKem(kem);
+    kem = kem?.loai === "danhthiep" ? danhThiep(v, kem.ai) : sachKem(kem);
     if (!text && !kem) throw new Error("Tin đang trống.");
     const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(loiCua || v), ...(via ? { via } : {}), ...(kem ? { kem } : {}) });
     const t = turnOf(c);
@@ -219,7 +225,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   // cập nhật danh sách nhân sự; ai không còn trong danh sách thì mất quyền, khách của họ báo manager giao lại
   function sync(list) {
     for (const a of db.agents) if (!list.some((x) => x.id === a.id)) a.off = true;
-    for (const { id, name, role, sign } of list) { const a = agent(id); if (a) { a.name = name; a.role = role; a.sign = sign; a.off = false; } else db.agents.push({ id, name, role, sign }); }
+    for (const { id, name, role, sign, phone } of list) { const a = agent(id); if (a) Object.assign(a, { name, role, sign, phone, off: false }); else db.agents.push({ id, name, role, sign, phone }); }
     for (const c of db.customers) { const a = c.owner && agent(c.owner); if (a && (a.off || a.role !== "nmg")) { give(c, null, "hệ thống", `${a.name} không còn trong danh sách`); onChange(c.id); } }
   }
 
@@ -255,8 +261,8 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
   const open = (v, cid, limit = 50) => { need(v, cid); const l = (db.msgs[cid] || []).filter((m) => visible(v, m)), k = [false, true].flatMap((x) => l.filter((m) => (m.from === "nhac") === x).slice(-limit)); return k.sort((a, b) => a.n - b.n).map((m) => out(v, m)); };
   const fresh = (v, cid, after) => (canSee(v, customer(cid)) ? (db.msgs[cid] || []).filter((m) => (m.n > after || m.sua > after) && visible(v, m)).slice(-50).map((m) => out(v, m)) : []);
-  const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(() => { const l = (db.chung || []).filter((m) => thayChung(v, m)), x = l.findLast((m) => m.by !== v.id); return { chung: l.at(-1)?.n || 0, chungMoi: !!x && x.n > (v.docChung || 0) }; })(), ...(isManager(v) ? {} : { score: score(v.id) }) });
-  const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
+  const me = (v) => ({ id: v.id, name: v.name, role: v.role, sdt: v.phone || "", noi, busy: !!v.busy, locked: !!v.locked, ...(() => { const l = (db.chung || []).filter((m) => thayChung(v, m)), x = l.findLast((m) => m.by !== v.id); return { chung: l.at(-1)?.n || 0, chungMoi: !!x && x.n > (v.docChung || 0) }; })(), ...(isManager(v) ? {} : { score: score(v.id) }) });
+  const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, sdt: a.phone || "", score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh") })) : []; };
 

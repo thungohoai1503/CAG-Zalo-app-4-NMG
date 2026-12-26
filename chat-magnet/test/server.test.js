@@ -45,13 +45,28 @@ test("qua mạng: NMG khác bị từ chối, và không nhận sự kiện củ
   assert.equal((await post("/mo", { id: "K1" }, lan.cookie)).status, 403);
 });
 
-test("trang nhẹ: tổng tải về dưới 26 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
+test("vị trí và danh thiếp: gửi được cho khách mình giữ; NMG chỉ gửi danh thiếp của mình, số lấy từ danh sách nhân sự", async (t) => {
+  const { s, login, post } = await up(t);
+  const [lan, ql] = [await login("n1"), await login("m")];
+  s.core.agent("n1").phone = "0900 000 001"; s.core.incoming("z1", "Hoa", "alo");
+  const gui = async (cookie, kem) => (await post("/lam", { viec: "send", id: "K1", text: "", kem }, cookie)).status;
+  assert.equal(await gui(lan.cookie, { loai: "vitri", ten: "Nhà mẫu", lat: 10.7, lng: 106.7 }), 200);
+  assert.notEqual(await gui(lan.cookie, { loai: "vitri", ten: "Nhà mẫu", lat: "x", lng: 106.7 }), 200);
+  assert.equal(await gui(lan.cookie, { loai: "danhthiep", ai: "n1", ten: "Giả", sdt: "0999" }), 200);
+  assert.notEqual(await gui(lan.cookie, { loai: "danhthiep", ai: "n2" }), 200);
+  assert.equal(await gui(ql.cookie, { loai: "danhthiep", ai: "n2" }), 200);
+  const kem = s.core.customerView("z1").map((m) => m.kem).filter(Boolean);
+  assert.deepEqual(kem.map((k) => k.loai), ["vitri", "danhthiep", "danhthiep"]);
+  assert.equal(kem[1].sdt, "0900 000 001"); assert.notEqual(kem[1].ten, "Giả"); assert.equal(kem[2].sdt, "");
+});
+
+test("trang nhẹ: tổng tải về dưới 28 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
   const { base, login, post } = await up(t);
   let bytes;
   for (const p of ["/", "/app.js", "/app.css"]) { const r = await fetch(base + p); await r.arrayBuffer(); const again = await fetch(base + p, { headers: { "if-none-match": r.headers.get("etag") } }); assert.equal(again.status, 304); }
   const { gzipSync } = await import("node:zlib"); const { readFileSync } = await import("node:fs");
   bytes = ["index.html", "app.js", "app.css"].reduce((s, f) => s + gzipSync(readFileSync(new URL(`../public/${f}`, import.meta.url)), { level: 9 }).length, 0);
-  assert.ok(bytes < 26624, `${bytes} byte`);
+  assert.ok(bytes < 28672, `${bytes} byte`);
   const { cookie } = await login("m");
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);
