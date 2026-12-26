@@ -27,8 +27,9 @@ export function veKem(k, xem) {
 // Hiểu câu nhắn cho Magnet: mọi việc đều nhờ bằng lời, không có nút. Chỉ nhận khi CẢ câu là lời nhờ; còn lại là lời dặn để soạn câu trả lời.
 // Bỏ dấu rồi so, nên "đúng", "dừng", "đừng", "dùng" thành một: không bao giờ coi là đồng ý.
 export const boDau = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+const chuan = (t) => boDau(t).replace(/[.!,“”":]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(da|em oi|magnet oi) /, "").replace(/( (em|nhe|nha|a|voi|di|luon|giup|(giup|cho|ho) (em|anh|chi|toi|minh)))+$/, "");
 export function hieu(cau, { boss = false, khach = "", nmg = [], doi = "" } = {}) {
-  const goc = boDau(cau).replace(/[.!,“”":]+/g, " ").replace(/\s+/g, " ").trim(), k = goc.replace(/^(da|em oi|magnet oi) /, "").replace(/( (em|nhe|nha|a|voi|di|luon|giup|(giup|cho|ho) (em|anh|chi|toi|minh)))+$/, "");
+  const k = chuan(cau);
   const ten = boDau(khach).trim(), tim = (x) => { x = x.replace(/^(em|anh|chi|ban|nmg) /, ""); const d = nmg.filter((a) => boDau(a.name).trim() === x); return d.length ? d : nmg.filter((a) => boDau(a.name).trim().split(" ").at(-1) === x); };
   if (/^(ok|oke|okay|okie|yes|dong y|duoc|gui)( em)?( gui)?$/.test(k)) return { viec: "ok" };
   if (/^(khong|ko|no|huy|thoi|khoan|dung|(khong|dung|khoan) (gui|chuyen|giao|ghi))$/.test(k)) return { viec: "khong" };
@@ -47,6 +48,25 @@ export function hieu(cau, { boss = false, khach = "", nmg = [], doi = "" } = {})
   if ((m = k.match(/^(?:(?:ghi|ghi nhan|danh dau)(?: (.+?))?(?: da)?|(.+?) da) (tham quan|coc)( roi)?$/)) && (!(m[1] || m[2]) || la(m[1] || m[2]) || m[1] === "da")) return { viec: m[3] === "coc" ? "deposit" : "visit" };
   if (boss && (m = k.match(/^(?:moi|gui link|lay link|tao link)(?: (.+?))? dang nhap$/))) return { viec: "moi", ai: m[1] ? tim(m[1]) : [], ten: m[1] };
   return { viec: "dan" };
+}
+// Câu nhắn cho Magnet ở trang danh sách khách: hỏi về cả danh sách, hoặc nhờ việc cho một khách gọi đúng tên
+export const HOI_DS = /^(con |co )?(ai|(nhung )?khach nao|may khach|bao nhieu khach|tinh hinh|tom tat|danh (sach|muc))( |$)/;
+export function hieuDs(cau, { boss = false, khach = [], nmg = [], doi = "" } = {}) {
+  const k = chuan(cau).replace(/\?/g, "").trim(), co = (ten) => ` ${k} `.includes(` ${boDau(ten).trim()} `), dai = (l) => l.filter((x) => co(x.name)).sort((a, b) => b.name.length - a.name.length);
+  const ai = dai(khach), kh = ai[0], n = boss ? dai(nmg)[0] : null, chung = hieu(cau, { boss, nmg, doi });
+  if (["ok", "khong", "giup", "moi"].includes(chung.viec) || (doi && chung.viec === doi)) return chung;
+  if (kh) {
+    if (ai[1] && boDau(ai[1].name) === boDau(kh.name)) return { viec: "trung", ten: kh.name };
+    const y = hieu(cau, { boss, khach: kh.name, nmg }), ten = boDau(kh.name).trim();
+    if (["soan", "chuyen", "visit", "deposit"].includes(y.viec)) return { ...y, kh: kh.id };
+    if (k.endsWith(ten) && /^(mo|xem|vao|chat)( (chat|khach|doan chat|voi|cua))*$/.test(k.slice(0, -ten.length).trim())) return { viec: "mo", kh: kh.id };
+    return { viec: "mot", kh: kh.id };
+  }
+  if (["soan", "chuyen", "visit", "deposit"].includes(chung.viec) && !/ nao/.test(k)) return { viec: "thieu" };
+  if (/diem/.test(k)) return { viec: "diem", n: n?.id };
+  if (n) return { viec: "loc", loc: "nmg", n: n.id };
+  for (const [loc, re] of [["late", /qua (han|2 gio|lau)|tre |lau nhat|gap/], ["need", /chua (giao|ai|co ai|co nguoi)|can giao/], ["deposit", /coc/], ["visit", /tham quan/], ["wait", /dang cho|cho tra loi|cho lau|ai cho|chua (duoc )?tra loi|can tra loi|tra loi ai|ai truoc/]]) if (re.test(k)) return { viec: "loc", loc };
+  return { viec: /may khach|bao nhieu|tinh hinh|tom tat|tong|hom nay|co gi|danh (sach|muc)/.test(k) ? "tomtat" : "chua" };
 }
 export function mount(root, api) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -106,24 +126,12 @@ export function mount(root, api) {
   const say = (text, bad, ms = 5000) => { toast.textContent = text; toast.className = bad ? "toast bad" : "toast"; clearTimeout(timer); timer = setTimeout(() => (toast.textContent = ""), ms); };
   const act = (name, data) => Promise.resolve().then(() => api.act(name, data)).catch((e) => { say(e.message || "Chưa gửi được. Thử lại nhé.", true); throw e; });
 
-  // ---------- góc phải: logo Magnet. Trong một khách: kéo khung chat với Magnet ra. Ở danh sách: mở menu nhỏ ----------
+  // ---------- góc phải: logo Magnet, kéo khung chat với Magnet ra: về khách đang mở, hoặc về cả danh sách khách ----------
   function menu() {
-    const w = el("div", "menu"), b = button("logo", null, () => (rows.has(cur) ? keo(true) : l.hidden ? open() : shut())), l = el("div", "ds"); l.hidden = true; l.id = "menu-magnet";
+    const w = el("div", "menu"), b = button("logo", null, () => keo(true));
     // logo MG màu bản nền trắng, nằm trong hình tròn
     b.innerHTML = '<svg class="mg" viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><i class="cham"></i><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", l.id);
-    const shut = () => { l.hidden = true; b.setAttribute("aria-expanded", "false"); };
-    const item = (name, sub, fn) => { const i = button("muc", null, () => { shut(); b.focus(); fn(); }); i.append(el("span", "", name)); if (sub) i.append(el("small", "", sub)); return i; };
-    function open() {
-      const ds = [el("h2", "", "H·ai, trợ lý ảo"), el("p", "", api.hai ? "Mở một khách để chat với Magnet về khách đó." : "H·ai chưa được bật.")];
-      if (chua.size) ds.push(el("h2", "", "Magnet nhắc"), ...[...chua].slice(0, 4).map(([id, t]) => item(rows.get(id).name, t, () => show(id).then(() => cur === id && keo(true)))));
-      if (boss && api.link) ds.push(el("h2", "", "Quản lý"), item("Mời NMG đăng nhập", "", invite));
-      l.replaceChildren(...ds); l.hidden = false; b.setAttribute("aria-expanded", "true"); l.querySelector("button")?.focus();
-    }
-    w.onkeydown = (e) => { if (e.key === "Escape" && !l.hidden) { e.stopPropagation(); shut(); b.focus(); } };
-    w.addEventListener("focusout", (e) => { if (e.relatedTarget && !w.contains(e.relatedTarget)) shut(); });
-    root.addEventListener("pointerdown", (e) => { if (!w.contains(e.target)) shut(); });
-    w.append(b, l); root.append(w);
+    w.append(b); root.append(w);
   }
   // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
   // Chỉ nói chuyện, không có nút. H·ai soạn, người dùng nhắn OK thì mới gửi cho khách. Lời trao đổi giữ trên máy này, tải lại trang là hết.
@@ -133,16 +141,25 @@ export function mount(root, api) {
     gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Tin nhắn"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
     dau.append(mgDong); mgForm.append(nutBang, mgBox, gui); mgThan.append(mgLog, bang, mgForm); kMg.append(dau, mgThan); main.append(kMg);
-    who.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
+    for (const x of [who, ten]) x.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
     mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; mgForm.classList.toggle("co", !!mgBox.value.trim()); };
     mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
-    mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (cho(cur)) return; moBang(false); mgBox.value = ""; mgBox.oninput(); nghe(t); }; }
+    mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (cho(cur || "")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); nghe(t); }; }
   function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
   function keo(mo) {
     const dang = root.classList.contains("keo"); if (mo === dang) return;
-    root.classList.toggle("keo", mo);
-    for (const x of [log, fresh, tabs, emo, form]) x.inert = mo; // đang bị khung Magnet che
-    if (mo) { toast.textContent = ""; chua.delete(cur); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (rows.has(cur)) root.querySelector(".logo").focus(); }
+    // điện thoại ở trang danh sách: khung nằm trên danh sách; còn lại nằm trên khung chat
+    if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
+    const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
+    for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, tabs, emo, form]) x.inert = mo; // đang bị khung Magnet che
+    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) chua.delete(cur); else nhacDs(); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus(); }
+  }
+  // lời nhắc của mọi khách, đọc ở trang danh sách thì coi như đã xem
+  function nhacDs() {
+    if (!chua.size) return;
+    const l = loi.get("") || [], can = [...chua.keys()].filter((id) => rows.get(id)?.need), i = l.findIndex((x) => x.cho); loi.set("", l);
+    l.splice(i < 0 ? l.length : i, 0, { text: [...chua.values()].join("\n") }); chua.clear();
+    if (can.length === 1 && !treo.has("")) treo.set("", { doi: "chuyen", kh: can[0] });
   }
   // Magnet nhắc việc: hiện chấm trên logo, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
   const treo = new Map(), chua = new Map(), daNhac = new Map();
@@ -163,17 +180,18 @@ export function mount(root, api) {
       l.splice(i < 0 ? l.length : i, 0, { text: n[1] }); if (n[0] === "need" && !treo.has(r.id)) treo.set(r.id, { doi: "chuyen" });
       if (r.id === cur && root.classList.contains("keo")) veMg(); else chua.set(r.id, n[1]);
     }
+    if (!cur && root.classList.contains("keo") && chua.size) { nhacDs(); veMg(); }
     cham();
   }
   function cham() {
     const b = root.querySelector(".logo"), co = cur ? chua.has(cur) : chua.size > 0;
-    b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", (cur ? "Chat với Magnet" : "Menu Magnet") + (co ? ", có lời nhắc mới" : ""));
+    b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", "Chat với Magnet" + (co ? ", có lời nhắc mới" : ""));
   }
   const quen = (id) => { loi.delete(id); treo.delete(id); chua.delete(id); daNhac.delete(id); };
   function veMg() {
-    const r = rows.get(cur); if (!r || !root.classList.contains("keo")) return;
-    const l = loi.get(cur) || [];
-    mgLog.replaceChildren(...[{ text: api.hai ? "Em là H·ai. Anh/chị cần em giúp gì ạ?" : "H·ai chưa được bật." }, ...l].map((m) => {
+    if ((cur && !rows.has(cur)) || !root.classList.contains("keo")) return;
+    const l = loi.get(cur || "") || [];
+    mgLog.replaceChildren(...[{ text: !cur ? "Em là H·ai. Anh/chị muốn hỏi gì về danh sách khách ạ?" : api.hai ? "Em là H·ai. Anh/chị cần em giúp gì ạ?" : "H·ai chưa được bật." }, ...l].map((m) => {
       const b = el("div", m.me ? "tb toi" : "tb"); b.append(el("p", "", m.text));
       if (m.cau) { const c = el("p", "cau", m.cau); c.append("  ", el("span", "sig", `—${m.ky}`)); b.append(c); if (m === l.at(-1)) b.append(el("p", "duoi", "Anh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.")); }
       if (m.kem) for (const k of m.kem) b.append(veKem(k, (i) => xemAnh(k.ds[i].src)));
@@ -185,22 +203,27 @@ export function mount(root, api) {
   const tinCuoi = () => seen.findLast((m) => m.from !== "nhac")?.n || 0;
   // một lời nhắn cho Magnet. treo: việc đang chờ người dùng đồng ý (ok) hoặc chọn tên (doi)
   function nghe(t) {
-    const id = cur, r = rows.get(id), nmg = boss ? api.team() : [], ds = nmg.filter((a) => a.id !== r.ownerId), cho1 = treo.get(id), y = hieu(t, { boss, khach: r.name, nmg, doi: cho1?.doi });
-    const l = loi.get(id) || [], cau = l.findLast((x) => x.cau && !x.xong), dap = (text, them) => { if (loi.get(id) !== l) return; l.push({ text, ...them }); if (cur === id) veMg(); };
-    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x }); if (cur === id) veMg(); }); };
+    const id = cur || "", tat = [...rows.values()].sort((a, b) => b.at - a.at), nmg = boss ? api.team() : [], cho1 = treo.get(id), o = { boss, khach: rows.get(cur)?.name, nmg, doi: cho1?.doi }, hoiDs = () => hieuDs(t, { ...o, khach: tat });
+    let y = cur ? hieu(t, o) : hoiDs();
+    if (cur && y.viec === "dan" && HOI_DS.test(boDau(t))) { const z = hoiDs(); if (["loc", "tomtat"].includes(z.viec)) y = z; }
+    const r = rows.get(cur || y.kh || cho1?.kh), ds = nmg.filter((a) => a.id !== r?.ownerId);
+    const l = loi.get(id) || [], cau = l.findLast((x) => x.cau && !x.xong), dap = (text, them) => { if (loi.get(id) !== l) return; l.push({ text, ...them }); if ((cur || "") === id) veMg(); };
+    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x }); if ((cur || "") === id) veMg(); }); };
     const hoiLai = (text, ok) => { treo.set(id, { ok }); dap(`${text} Anh/chị nhắn OK để em làm, không thì nhắn Không ạ.`); };
-    const chon = (text, doi, d) => { treo.set(id, { doi }); dap(`${text}\n${d.map((a) => `• ${a.name}${doi === "chuyen" ? `: điểm ${a.score}, ${a.holding} khách${a.locked ? ", đang ngưng nhận" : a.busy ? ", đang bận" : ""}` : ""}`).join("\n")}`); };
-    if (["soan", "vietlai", "dan"].includes(y.viec)) { const go = mode === "send" && box.value.trim(); treo.delete(id); return y.viec === "dan" ? hoi(t, t) : y.viec === "vietlai" && go ? hoi(t, go) : hoi(t, ""); }
+    const chon = (text, doi, d) => { treo.set(id, { doi, kh: r?.id }); dap(`${text}\n${d.map((a) => `• ${a.name}${doi === "chuyen" ? `: điểm ${a.score}, ${a.holding} khách${a.locked ? ", đang ngưng nhận" : a.busy ? ", đang bận" : ""}` : ""}`).join("\n")}`); };
+    if (cur && ["soan", "vietlai", "dan"].includes(y.viec)) { const go = mode === "send" && box.value.trim(); treo.delete(id); return y.viec === "dan" ? hoi(t, t) : y.viec === "vietlai" && go ? hoi(t, go) : hoi(t, ""); }
     loi.set(id, l); l.push({ me: true, text: t }); treo.delete(id);
     if (y.viec === "ok") {
       if (cho1?.ok) return cho1.ok();
+      if (!cur) return dap("Dạ chưa có việc nào đang chờ anh/chị đồng ý ạ.");
       if (!cau) return dap(`Dạ em chưa có câu nào để gửi ${r.name}. Anh/chị nhắn em câu muốn nói nhé.`);
       // đoạn chat đã khác lúc soạn: đọc lại rồi mới gửi
       if (tinCuoi() !== cau.n) { const m = seen.findLast((x) => x.from !== "nhac"); cau.n = tinCuoi(); return dap(`Đoạn chat vừa có tin mới${m?.text ? ` của ${m.from === "kh" ? r.name : m.sig}: “${m.text}”` : ""}. Anh/chị vẫn muốn gửi câu này thì nhắn OK lần nữa ạ.`); }
       cau.xong = true;
       return lam("send", { text: cau.cau }, `Dạ em đã gửi ${r.name} rồi ạ.`).then(() => { if (l.at(-1).text.startsWith("Em chưa làm được")) cau.xong = false; });
     }
-    if (y.viec === "khong") { if (!cho1?.ok && cau) cau.xong = true; return dap(cho1?.ok ? "Dạ em không làm nữa ạ." : `Dạ em không gửi. Anh/chị muốn nói gì với ${r.name} ạ?`); }
+    if (y.viec === "khong") { if (!cho1?.ok && cau) cau.xong = true; return dap(cho1?.ok || !cur ? "Dạ em không làm nữa ạ." : `Dạ em không gửi. Anh/chị muốn nói gì với ${r.name} ạ?`); }
+    if (["loc", "tomtat", "diem", "mot", "mo", "thieu", "trung", "chua"].includes(y.viec) || (!cur && ["giup", "soan"].includes(y.viec))) return danhMuc(y, r, tat, nmg, dap);
     if (y.viec === "sua") return cau ? dung(cau) : dap("Dạ em chưa có câu nào để anh/chị sửa ạ.");
     if (y.viec === "giup") return dap(`Anh/chị cứ nhắn như nói chuyện ạ, ví dụ:\n• Soạn câu trả lời\n• Nói thêm là cuối tuần có xe đón\n• OK, để em gửi cho ${r.name}\n• Để tôi sửa\n• Xem ảnh, tệp, link${boss ? "\n• Chuyển khách cho Tuấn\n• Khách đã tham quan\n• Khách đã cọc\n• Mời Tuấn đăng nhập" : ""}`);
     if (y.viec === "kho") { const kem = seen.map((m) => m.kem).filter((k) => ["anh", "tep", "link", "vitri"].includes(k?.loai)); return dap(kem.length ? `Dạ đây là ảnh, tệp và link trong đoạn chat với ${r.name}:` : `Đoạn chat với ${r.name} chưa có ảnh hay tệp nào ạ.`, { kem }); }
@@ -221,6 +244,19 @@ export function mount(root, api) {
     if (!r.owner) return dap(`${r.name} chưa có NMG phụ trách, em chưa ghi được ạ.`);
     if (r[y.viec]) return dap(`Dạ ${r.name} đã được ghi ${v} rồi ạ.`);
     hoiLai(`Ghi ${r.name} đã ${v}? ${r.owner} được cộng điểm, ghi rồi không gỡ được.`, () => lam("mark", { what: y.viec }, `Dạ em đã ghi ${r.name} ${v} rồi ạ.`));
+  }
+  // trả lời về danh sách khách, chỉ từ những khách người này được xem
+  function danhMuc(y, r, tat, nmg, dap) {
+    const dong = (x) => `• ${x.name}: ${status(x)[0].toLowerCase()}${boss && x.owner && y.loc !== "nmg" ? `, ${x.owner} giữ` : ""}`, ke = (dau, l) => dap(l.length ? `${dau} (${l.length} khách):\n${l.slice(0, 10).map(dong).join("\n")}${l.length > 10 ? `\nvà ${l.length - 10} khách nữa.` : ""}` : `${dau}: chưa có khách nào ạ.`);
+    const loc = (k) => tat.filter((x) => (k === "wait" ? x.wait || x.need : x[k])), a = nmg.find((x) => x.id === y.n);
+    if (y.viec === "mo" || y.viec === "soan") { const id = r.id; keo(false); return show(id).then(() => { if (y.viec === "soan" && cur === id) { keo(true); if (!cho(id)) hoi("Soạn câu trả lời giúp", ""); } }); }
+    if (y.viec === "mot") return dap(`${dong(r).slice(2)}.${r.last ? `\nTin cuối: “${r.last}”` : ""}\nAnh/chị nhắn “Mở ${r.name}” để vào chat ạ.`);
+    if (y.viec === "trung") return dap(`Có mấy khách cùng tên ${y.ten}. Anh/chị mở đúng khách rồi nhắn em ở đó giúp em ạ.`);
+    if (y.viec === "thieu") return dap("Anh/chị nhắn kèm tên khách giúp em ạ.");
+    if (y.viec === "diem") return dap(boss ? `Điểm CSKH:\n${(a ? [a] : [...nmg].sort((p, q) => q.score - p.score)).map((x) => `• ${x.name}: ${x.score}, đang giữ ${x.holding} khách`).join("\n")}` : `Điểm CSKH của anh/chị là ${api.me.score} ạ.`);
+    if (y.viec === "loc") return y.loc === "nmg" ? ke(`${a.name} đang giữ`, tat.filter((x) => x.ownerId === a.id)) : ke({ wait: "Đang chờ trả lời", late: "Chờ quá 2 giờ", need: "Chưa giao cho ai", visit: "Đã tham quan", deposit: "Đã cọc" }[y.loc], loc(y.loc));
+    if (y.viec === "tomtat") return dap([`Anh/chị có ${tat.length} khách ạ:`, ...[["wait", "chờ trả lời"], ["late", "chờ quá 2 giờ"], ...(boss ? [["need", "chưa giao cho ai"]] : []), ["visit", "đã tham quan"], ["deposit", "đã cọc"]].map(([k, t]) => `• ${loc(k).length} ${t}`)].join("\n"));
+    dap(`${y.viec === "chua" ? "Em chưa hiểu câu này. " : ""}Anh/chị hỏi được em, ví dụ:\n• Ai đang chờ trả lời?\n• Khách nào quá 2 giờ?\n• Tình hình hôm nay\n• Mở Minh Anh\n• Soạn cho Minh Anh${boss ? "\n• Khách nào chưa giao?\n• Tuấn đang giữ mấy khách?\n• Chuyển Minh Anh cho Tuấn\n• Điểm của các NMG\n• Mời Tuấn đăng nhập" : "\n• Điểm của tôi"}`);
   }
   async function hoi(noi, dan) {
     const id = cur, l = loi.get(id) || [], n = tinCuoi(), cu = dan ? l.findLast((x) => x.cau && !x.xong)?.cau || (mode === "send" && box.value.trim() !== dan ? box.value.trim() : "") : "", doi = { text: "Em đang soạn…", cho: true }, ten = rows.get(id).name;
@@ -406,13 +442,6 @@ export function mount(root, api) {
     im.onpointerdown = (e) => { x0 = e.clientX; }; im.onpointerup = (e) => { if (x0 != null && Math.abs(e.clientX - x0) > 40) di(e.clientX < x0 ? 1 : -1); x0 = null; }; im.draggable = false;
     d.onclose = () => { d.remove(); if (panel === d) panel = null; };
     d.append(nut("dong-x", "Đóng ảnh", '<path d="M6 6l12 12M18 6L6 18"/>', () => d.close()), im, truoc, sau, ten); root.append(d); di(0); panel = d; d.showModal();
-  }
-  function invite() {
-    const { d, body } = sheet("Mời NMG đăng nhập"), out = el("input"), copy = button("go", "Chép link", () => { out.select(); (navigator.clipboard?.writeText(out.value) || Promise.reject()).then(() => { d.close(); say("Đã chép link"); }, () => (copy.textContent = "Giữ để chép link")); });
-    const pick = el("div", "chon"), done = el("div", "ra"); done.hidden = true; out.readOnly = true; out.setAttribute("aria-label", "Link đăng nhập");
-    const note = el("p"); done.append(note, out, copy);
-    for (const a of api.team()) pick.append(button("dong", a.name, () => api.link(a.id).then((r) => { out.value = r.link.startsWith("/") ? location.origin + r.link : r.link; note.textContent = `Gửi link này cho ${a.name}. Link dùng một lần, trong 24 giờ.`; pick.hidden = true; done.hidden = false; copy.focus(); }, (e) => { d.close(); say(e.message, true); })));
-    body.append(pick, done, button("ghost", "Đóng", () => d.close()));
   }
   // ev = { me?, id?, row|null, msgs[] }; row = null nghĩa là không còn quyền xem: xoá ngay khỏi màn hình
   api.on((ev) => {

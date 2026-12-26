@@ -31,3 +31,14 @@ test("manager: chuyển khách, ghi nhận, mời", () => {
   assert.equal(v("khách đã tham quan"), "visit"); assert.equal(v("lô này đã cọc"), "dan"); assert.equal(v("lô 12 đã cọc rồi"), "dan");
   assert.deepEqual(hieu("Mời Tuấn đăng nhập", o).ai, [nmg[1]]); assert.equal(v("mời Tuấn đăng nhập", { boss: false }), "dan");
 });
+test("trang danh sách: hỏi về cả danh sách, nhờ việc theo tên khách", async () => {
+  const { hieuDs } = await import("../public/app.js"), khach = ["Minh Anh", "Anh Nam", "Chú Bình"].map((name, i) => ({ id: `k${i + 1}`, name })), d = (t, x) => hieuDs(t, { boss: true, nmg, khach, ...x });
+  for (const [t, loc] of [["Ai đang chờ trả lời?", "wait"], ["khách nào quá 2 giờ", "late"], ["Khách nào chưa giao?", "need"], ["khách nào đã cọc?", "deposit"], ["Ai đã tham quan rồi", "visit"], ["Tuấn đang giữ mấy khách?", "nmg"]]) assert.equal(d(t).loc, loc, t);
+  for (const t of ["Tình hình hôm nay", "Có bao nhiêu khách?", "danh mục"]) assert.equal(d(t).viec, "tomtat", t);
+  assert.equal(d("điểm của Tuấn").n, "n2"); assert.equal(d("Điểm của tôi", { boss: false }).viec, "diem");
+  assert.deepEqual([d("Mở Minh Anh").viec, d("Mở Minh Anh").kh], ["mo", "k1"]); assert.equal(d("Soạn cho Anh Nam").kh, "k2");
+  const c = d("giao Chú Bình cho Tuấn"); assert.deepEqual([c.viec, c.kh, c.ai[0].id], ["chuyen", "k3", "n2"]);
+  assert.equal(d("Minh Anh đã cọc").viec, "deposit"); assert.equal(d("khách đã cọc").viec, "thieu"); assert.equal(d("Minh Anh thế nào rồi").viec, "mot");
+  assert.equal(d("Tuấn", { doi: "chuyen" }).viec, "chuyen"); assert.equal(d("thời tiết đẹp quá").viec, "chua");
+  assert.equal(d("mở Minh Anh", { khach: [...khach, { id: "k9", name: "Minh Anh" }] }).viec, "trung");
+});
