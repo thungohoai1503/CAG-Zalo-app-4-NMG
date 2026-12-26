@@ -541,14 +541,28 @@ export function mount(root, api) {
     if (r.late) return ["Chờ quá 2 giờ", "hot"];
     if (r.due) { const m = Math.ceil((r.due - now()) / 60000); return [m > 0 ? `Còn ${m} phút` : "Quá hạn trả lời", "hot"]; }
     if (r.queued) return ["Giao lúc 8:00", ""];
-    if (r.wait) return ["Chờ trả lời", "warm"];
+    if (r.wait) { const m = choPhut(r); return m < 15 ? ["Chờ trả lời", "warm"] : [`Chờ ${m < 60 ? `${m} phút` : `1 giờ${m > 60 ? ` ${m % 60} phút` : ""}`}`, m < 30 ? "warm" : "hot"]; }
     return [r.deposit ? "Đã cọc" : r.visit ? "Đã tham quan" : "Đã trả lời", ""];
+  }
+  // vòng bụi sao quanh avatar: khách nhắn mà chưa ai trả lời. Bậc 1 vừa nhắn, 2 quá 15 phút, 3 quá 30, 4 quá 60: càng lâu càng dày, nhanh và nóng màu
+  const choPhut = (r) => (r.wait && !r.queued ? Math.max(0, Math.floor((now() - r.wait) / 60000)) : -1), bacCho = (r) => { const m = choPhut(r); return m < 0 ? 0 : m < 15 ? 1 : m < 30 ? 2 : m < 60 ? 3 : 4; };
+  const SAO = [1, 2, 3, 4].map((bac) => {
+    let s = bac * 7919; const nn = () => (s = (s * 16807) % 2147483647) / 2147483647, f = (x) => x.toFixed(1), lop = [24 + bac * 10, 5 + bac * 2];
+    return lop.map((n, j) => `<svg class="bui s${j}" viewBox="-34 -34 68 68" aria-hidden="true">${Array.from({ length: n }, (_, i) => {
+      // lớp 0: hạt bụi, dày và sáng ở đầu, thưa và mờ dần về đuôi. lớp 1: ngôi sao bốn cánh lấp lánh
+      const t = j ? (i + nn() * 0.6) / n : Math.pow((i + nn()) / n, 1.5), a = -t * Math.PI * 2, k = 28.6 + (nn() - 0.5) * (j ? 4 : 1.5 + t * 6), x = Math.cos(a) * k, y = Math.sin(a) * k, r = j ? 2.4 + nn() * 1.8 : (0.7 + nn() * 1.1) * (1.3 - t * 0.6);
+      return j ? `<path d="M${f(x)} ${f(y - r)}q${f(r * 0.15)} ${f(r * 0.85)} ${f(r)} ${f(r)}q${f(-r * 0.85)} ${f(r * 0.15)} ${f(-r)} ${f(r)}q${f(-r * 0.15)} ${f(-r * 0.85)} ${f(-r)} ${f(-r)}q${f(r * 0.85)} ${f(-r * 0.15)} ${f(r)} ${f(-r)}"/>` : `<circle cx="${f(x)}" cy="${f(y)}" r="${r.toFixed(2)}" opacity="${(1 - t * 0.75).toFixed(2)}"/>`;
+    }).join("")}</svg>`).join("");
+  });
+  function rac(av, bac) {
+    if ((+av.dataset.cho || 0) === bac) return; for (const x of av.querySelectorAll(".bui")) x.remove();
+    if (bac) { av.dataset.cho = bac; av.insertAdjacentHTML("beforeend", SAO[bac - 1]); } else delete av.dataset.cho;
   }
   function drawRow(r) {
     let b = nodes.get(r.id);
     if (!b) { b = button("row", null, () => show(r.id)); b.hinh = r.hinh; b.append(avatar(r.name, r.hinh), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
     if (b.hinh !== r.hinh) { b.hinh = r.hinh; b.firstChild.replaceWith(avatar(r.name, r.hinh)); }
-    const [, n, t, l, s] = b.children, [text, cls] = status(r);
+    const [av, n, t, l, s] = b.children, [text, cls] = status(r); rac(av, bacCho(r));
     n.textContent = r.name; t.textContent = !r.at ? "" : gon(r.at) === "Hôm nay" ? hm(r.at) : gon(r.at); l.textContent = r.last;
     s.textContent = boss && r.owner ? `${r.owner} · ${text}` : text; s.className = cls;
     b.classList.toggle("on", r.id === cur);

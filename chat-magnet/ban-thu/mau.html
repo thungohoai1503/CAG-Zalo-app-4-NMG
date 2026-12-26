@@ -15,7 +15,7 @@ html,body{height:100%;margin:0}body{background:light-dark(#d9dee5,#050607);color
 body:not(.lon) .cot{width:100%}
 .lk{display:block;min-height:44px;padding:0!important;color:var(--me)!important;background:none;border:0;text-align:left;text-decoration:underline}
 .gui-khach{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;background:var(--bg);border-top:1px solid var(--line)}.app .gui-khach button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none}
-.av svg{width:100%;height:100%;border-radius:50%;background:#fff}
+.av svg:not(.bui){width:100%;height:100%;border-radius:50%;background:#fff}
 </style></head><body><div id="ban"></div>
 <script>{
 /*CORE*/
@@ -23,7 +23,7 @@ body:not(.lon) .cot{width:100%}
 /*APP*/
 const MG = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="#f97316" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg>';
 const the = (t, c = "", x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong" };
+const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong", c2: "Chị Mai", c3: "Anh Tú" };
 function chay(luu) {
   let lech = luu.lech || 0, bot = null;
   const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
@@ -38,7 +38,8 @@ function chay(luu) {
     const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
     lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
     core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");
-    lech = -50 * M; core.tick(); core.incoming("d", KHACH.d, "Còn lô nào gần công viên không cháu?"); for (const p of [-34, -18, -2]) { lech = p * M; core.tick(); }
+    lech = -90 * M; for (const z of ["c3", "c2"]) core.send(h, den(z, "Cho hỏi về Villa Ny'ah"), "Dạ em chào mình, em hỗ trợ ngay ạ"); // hai khách cũ, lát nữa nhắn lại và phải chờ
+    lech = -50 * M; core.tick(); core.incoming("d", KHACH.d, "Còn lô nào gần công viên không cháu?"); for (const p of [-37, -34, -21, -18, -2]) { lech = p * M; core.tick(); if (p === -37) core.incoming("c3", KHACH.c3, "Có lô góc nào không em?"); if (p === -21) core.incoming("c2", KHACH.c2, "Chiều nay xem nhà được không em?"); }
     lech = -4 * M; napMau(core, m, "n1", now()); den("g", "Villa còn căn nào view sông không em?"); // khách mới, đang đếm 15 phút
     lech = -M; core.send(h, den("e", "Villa mấy phòng ngủ vậy em?"), "Dạ em chào chị Hoa, chị thích mấy phòng ngủ ạ?");
     lech = 0; const k = den("f", "Lô 29 nằm ở đâu vậy em?"); core.send(h, k, "Dạ lô 29 nằm mặt sông ạ.", "troly"); core.send(h, k, "Chị cho em xin 5 phút, em kiểm tra giá rồi báo chị ngay ạ");
