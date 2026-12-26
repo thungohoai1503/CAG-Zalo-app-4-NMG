@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zalo giả · khách mua</title>
+<style>:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:16px/1.4 system-ui}header{background:#0068ff;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}#log p{margin:0;max-width:80%;padding:8px 12px;border-radius:14px;background:light-dark(#eef0f3,#222932);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}#log .me{align-self:flex-end;background:light-dark(#cfe3ff,#1d3d6b)}form{display:flex;gap:8px;padding:10px 14px}input,button{font:inherit;padding:10px 12px;min-height:44px}#tin{flex:1;min-width:0}#ten{width:150px;padding:4px 8px;min-height:36px}</style></head>
+<body><header><b>OA Magnet</b><label>Tôi là <input id="ten" value="Minh Anh"></label></header><div id="log"></div><form id="f"><input id="tin" placeholder="Nhắn cho OA Magnet" autocomplete="off" aria-label="Tin nhắn"><button>Gửi</button></form>
+<script>{
+const $ = (i) => document.getElementById(i); let es;
+function noi() { es?.close(); es = new EventSource("/gia/su-kien?zid=" + encodeURIComponent($("ten").value)); es.onmessage = (e) => { $("log").replaceChildren(...JSON.parse(e.data).map((m) => { const p = document.createElement("p"); p.textContent = (m.by ? m.by + ": " : "") + m.text; if (m.me) p.className = "me"; return p; })); $("log").scrollTop = 1e9; }; }
+$("ten").onchange = noi; noi();
+$("f").onsubmit = (e) => { e.preventDefault(); const text = $("tin").value.trim(); if (!text) return; $("tin").value = ""; fetch("/gia/nhan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ zid: $("ten").value, name: $("ten").value, text }) }); };
+}</script></body></html>

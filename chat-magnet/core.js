@@ -1,0 +1,191 @@
+// LÕI CHAT MAGNET: chia khách theo điểm CSKH, chuyển khi quá hạn, và AI ĐƯỢC XEM GÌ.
+// Không dùng thư viện, không đụng mạng hay file: chạy được cả trên máy chủ lẫn trong trình duyệt (bản bấm thử).
+// Mọi dữ liệu đưa ra cho người dùng đều đi qua row() / open() / fresh(), nơi kiểm tra quyền xem.
+export const RULE = {
+  replyMin: 15, // NMG phải trả lời khách mới trong bấy nhiêu phút
+  maxTries: 3, // qua bấy nhiêu NMG chưa ai trả lời thì báo manager
+  waitMin: 120, // khách đang được chăm mà chờ quá lâu thì báo manager
+  maxMissed: 3, // lỡ liên tiếp bấy nhiêu lần thì ngưng nhận khách
+  hours: [8, 21], // giờ giao khách (giờ VN); null = cả ngày
+  base: 100, virtual: 10, last: 20, min: 0.5, max: 2,
+  onTime: 80, report: 20, visit: 100, deposit: 300, reportHours: 24,
+};
+const MIN = 60000;
+const PHONE = /(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g;
+export const hidePhone = (s) => s.replace(PHONE, "[SĐT lưu ở NHD]");
+const clean = (s, max) => String(s ?? "").trim().slice(0, max);
+export class Denied extends Error {}
+
+export function createCore({ state, now = () => Date.now(), rule = {}, onChange = () => {} } = {}) {
+  const R = { ...RULE, ...rule };
+  const db = state || { seq: 0, agents: [], customers: [], msgs: {}, turns: [], log: [] };
+  const agent = (id) => db.agents.find((a) => a.id === id);
+  const customer = (id) => db.customers.find((c) => c.id === id);
+  const isManager = (v) => v?.role === "manager";
+  const canSee = (v, c) => !!v && !!c && !v.off && (isManager(v) || c.owner === v.id);
+  // người không có quyền nhận đúng một câu như khi khách không tồn tại, để không dò được
+  function need(v, cid) {
+    const c = customer(cid);
+    if (!canSee(v, c)) throw new Denied("Không tìm thấy khách này.");
+    return c;
+  }
+  const needManager = (v) => { if (!isManager(v) || v.off) throw new Denied("Chỉ manager làm được việc này."); };
+  const add = (c, m) => { const x = { n: ++db.seq, at: now(), ...m }; (db.msgs[c.id] ||= []).push(x); return x; };
+  const openHour = () => { if (!R.hours) return true; const h = (new Date(now()).getUTCHours() + 7) % 24; return h >= R.hours[0] && h < R.hours[1]; };
+
+  // hạn trả lời; rơi ra ngoài giờ giao khách thì tính lại từ giờ mở cửa hôm sau
+  function dueAt() {
+    const due = now() + R.replyMin * MIN;
+    if (!R.hours) return due;
+    const d = new Date(due + 7 * 60 * MIN), h = d.getUTCHours();
+    if (h >= R.hours[0] && h < R.hours[1]) return due;
+    if (h >= R.hours[1]) d.setUTCDate(d.getUTCDate() + 1);
+    d.setUTCHours(R.hours[0], R.replyMin, 0, 0);
+    return d.getTime() - 7 * 60 * MIN;
+  }
+
+  // ---------- điểm CSKH: trung bình 20 khách gần nhất + 10 khách ảo 100 điểm ----------
+  function score(id) {
+    const t = db.turns.filter((x) => x.agent === id && x.points != null).slice(-R.last);
+    return Math.round((R.virtual * R.base + t.reduce((s, x) => s + x.points, 0)) / (R.virtual + t.length));
+  }
+  const weight = (id) => Math.max(R.min, Math.min(R.max, score(id) / R.base));
+  const turnOf = (c) => db.turns.findLast((t) => t.cid === c.id && t.agent === c.owner);
+
+  // ---------- chia khách: xoay vòng có trọng số, bỏ qua người đã từng giữ khách này ----------
+  function pick(c) {
+    const list = db.agents.filter((a) => a.role === "nmg" && !a.off && !a.busy && !a.locked && !c.held.includes(a.id));
+    if (!list.length) return null;
+    let total = 0;
+    for (const a of list) { const w = weight(a.id); total += w; a.cur = (a.cur || 0) + w; }
+    const best = list.reduce((x, a) => (a.cur > x.cur + 1e-9 ? a : x));
+    best.cur -= total;
+    return best;
+  }
+  function give(c, a, by, reason) {
+    db.log.push({ at: now(), cid: c.id, from: c.owner, to: a?.id || null, by, reason });
+    c.owner = a?.id || null;
+    c.need = !a;
+    c.due = a ? dueAt() : null;
+    if (a) {
+      if (!c.held.includes(a.id)) c.held.push(a.id);
+      db.turns.push({ cid: c.id, agent: a.id, at: now(), points: null });
+    }
+  }
+  const auto = (c, reason) => give(c, c.tries >= R.maxTries ? null : pick(c), "hệ thống", reason);
+
+  // ---------- khách nhắn vào OA ----------
+  function incoming(zid, name, text) {
+    text = clean(text, 2000);
+    if (!text) return null;
+    let c = db.customers.find((x) => x.zid === zid);
+    if (!c) {
+      c = { id: `K${db.customers.length + 1}`, zid, name: clean(name, 60) || "Khách Zalo", owner: null, held: [], tries: 0, need: false, queued: true, due: null, wait: null, phone: null };
+      db.customers.push(c);
+    }
+    add(c, { from: "kh", text });
+    c.phone = text.match(PHONE)?.at(-1)?.replace(/\D/g, "").replace(/^84/, "0") || c.phone;
+    c.wait ??= now();
+    if (c.queued && openHour()) { c.queued = false; auto(c, "khách mới"); }
+    onChange(c.id);
+    return c.id;
+  }
+
+  // ---------- nhân viên ----------
+  function send(v, cid, text) {
+    const c = need(v, cid);
+    text = clean(text, 2000);
+    if (!text) throw new Error("Tin đang trống.");
+    const m = add(c, { from: "nv", by: v.id, text });
+    const t = turnOf(c);
+    if (c.due && t && t.points == null) {
+      if (v.id === c.owner) { t.points = R.onTime; v.missed = 0; } else t.helped = true; // manager đỡ hộ: không tính điểm
+    }
+    if (c.queued) { c.queued = false; c.need = true; }
+    c.due = null;
+    c.wait = null;
+    onChange(c.id);
+    return m.n;
+  }
+  // nhắc riêng: chỉ manager và đúng NMG đang giữ khách lúc đó đọc được
+  function note(v, cid, text) {
+    needManager(v);
+    const c = need(v, cid);
+    text = clean(text, 1000);
+    if (!text) throw new Error("Lời nhắc đang trống.");
+    if (!c.owner) throw new Error("Khách chưa có NMG phụ trách.");
+    add(c, { from: "nhac", by: v.id, to: c.owner, text });
+    onChange(c.id);
+  }
+  // chuyển hoặc giao lại; chỉ manager mới giao được cho người đã từng giữ khách
+  function transfer(v, cid, to, reason) {
+    needManager(v);
+    const c = need(v, cid);
+    const a = agent(to);
+    if (!a || a.role !== "nmg" || a.off) throw new Error("Chưa chọn NMG nhận khách.");
+    if (a.id === c.owner) throw new Error("NMG này đang giữ khách rồi.");
+    c.queued = false;
+    c.tries = 0;
+    give(c, a, v.id, clean(reason, 200) || "manager chuyển");
+    c.wait ??= now();
+    onChange(c.id);
+  }
+  // NMG báo kết quả trong 24 giờ; manager ghi tham quan / cọc
+  function mark(v, cid, what, text) {
+    const c = need(v, cid);
+    const t = turnOf(c);
+    if (what === "report") {
+      if (v.id !== c.owner) throw new Error("NMG phụ trách mới báo kết quả được.");
+      text = clean(text, 500);
+      if (!text) throw new Error("Kết quả đang trống.");
+      add(c, { from: "nhac", by: v.id, to: v.id, text: `Kết quả: ${text}` });
+      if (t?.points != null && !t.report && now() - t.at <= R.reportHours * 60 * MIN) { t.report = true; t.points += R.report; }
+    } else if (what === "visit" || what === "deposit") {
+      needManager(v);
+      if (!t) throw new Error("Khách chưa có NMG phụ trách.");
+      if (t[what]) throw new Error("Đã ghi rồi.");
+      t[what] = true;
+      t.points = (t.points || 0) + R[what];
+      c[what] = true;
+    } else throw new Error("Không rõ việc cần ghi.");
+    onChange(c.id);
+  }
+  function unlock(v, id) { needManager(v); const a = agent(id); if (a) { a.locked = false; a.missed = 0; onChange(null); } }
+  function busy(v, on) { v.busy = !!on; onChange(null); }
+
+  // ---------- chạy định kỳ ----------
+  function tick() {
+    for (const c of db.customers) {
+      if (c.queued && openHour()) { c.queued = false; auto(c, "đến giờ giao khách"); onChange(c.id); continue; }
+      if (c.due && now() > c.due && openHour()) {
+        const a = agent(c.owner), t = turnOf(c);
+        if (t && t.points == null) t.points = 0;
+        if (a) { a.missed = (a.missed || 0) + 1; if (a.missed >= R.maxMissed) a.locked = true; }
+        c.tries++;
+        auto(c, `quá ${R.replyMin} phút chưa trả lời`);
+        onChange(c.id);
+      } else if (!c.due && !c.late && c.wait && now() - c.wait > R.waitMin * MIN) { c.late = true; onChange(c.id); }
+      if (c.late && !c.wait) { c.late = false; onChange(c.id); }
+    }
+  }
+
+  // ---------- đọc dữ liệu (đã lọc theo quyền) ----------
+  const visible = (v, m) => m.from !== "nhac" || isManager(v) || m.to === v.id;
+  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id });
+  function row(v, cid) {
+    const c = customer(cid);
+    if (!canSee(v, c)) return null;
+    const last = (db.msgs[cid] || []).findLast((m) => visible(v, m));
+    const r = { id: c.id, name: c.name, last: last ? out(v, last).text.slice(0, 90) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
+    return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, need: c.need, queued: c.queued, phone: c.phone } : r;
+  }
+  const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
+  const open = (v, cid, limit = 50) => (need(v, cid), (db.msgs[cid] || []).filter((m) => visible(v, m)).slice(-limit).map((m) => out(v, m)));
+  const fresh = (v, cid, after) => (canSee(v, customer(cid)) ? (db.msgs[cid] || []).filter((m) => m.n > after && visible(v, m)).slice(-50).map((m) => out(v, m)) : []);
+  const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(isManager(v) ? {} : { score: score(v.id) }) });
+  const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
+  // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
+  const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", by: m.by && agent(m.by)?.name, text: m.text })) : []; };
+
+  return { db, rule: R, agent, incoming, send, note, transfer, mark, unlock, busy, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+}

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Magnet chạy thử</title>
+<meta name="claude:search" content="Bản bấm thử trang chat Magnet với Zalo giả: đóng vai khách mua, NMG hoặc manager, nhắn qua lại, tua thời gian để xem khách tự chuyển, chuyển và giao lại khách. Hai khung chat cạnh nhau, nhẹ, chạy ngay trong trình duyệt.">
+<style>/*CSS*/
+html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:#0068ff;color:#fff}.top h1{font-size:20px;line-height:1.1;margin:0;flex:1 1 200px}
+.top button,.vai button{font:inherit;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:0;cursor:pointer}.top button{background:#fff;color:#0050c8}
+#tin-he{margin:0;padding:8px 16px;font-size:14px;border-bottom:1px solid var(--line);min-height:38px}
+.hai{flex:1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);min-height:0}
+.o{display:flex;flex-direction:column;min-height:0;overflow:hidden}.o+.o{border-left:6px solid #0068ff}
+.vai{display:flex;gap:6px;padding:8px;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}.vai button{flex:none;background:var(--kh);color:var(--ink)}.vai button[aria-pressed=true]{background:#0068ff;color:#fff}
+.vai button:focus-visible,.top button:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
+.khung{flex:1;min-height:0;container:khung/inline-size}#kh .log .msg{max-width:88%}
+#kh form{display:flex;gap:8px;padding:10px 14px}#kh input{flex:1;font:inherit;color:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#kh form button{font:inherit;font-weight:600;min-width:60px;min-height:44px;border:0;border-radius:12px;background:#0068ff;color:#fff}
+.doi{display:none}
+@media(max-width:700px){.hai{grid-template-columns:minmax(0,1fr)}.o+.o{border:0}.doi{display:inline-block}body:not(.nv) #nv,body.nv #kh{display:none}}
+</style></head><body>
+<div class="top"><h1>Chat Magnet chạy thử</h1><button id="doi" class="doi" type="button">Sang NMG và manager</button><button id="tua" type="button">Tua 16 phút</button></div>
+<p id="tin-he" role="status">Zalo giả, khách và NMG mẫu. Chọn một khách, nhắn thử rồi xem ai nhận được.</p>
+<div class="hai">
+<section class="o" id="kh" aria-label="Zalo của khách"><div class="vai" id="ds-kh"></div><div class="log" id="log-kh"></div><form id="f-kh"><input id="tin-kh" placeholder="Khách nhắn OA Magnet" aria-label="Khách nhắn" autocomplete="off"><button>Gửi</button></form></section>
+<section class="o" id="nv" aria-label="Trang chat của NMG và manager"><div class="vai" id="ds-nv"></div><div class="khung"><div id="app"></div></div></section>
+</div>
+<script>{
+/*CORE*/
+/*APP*/
+const $ = (i) => document.getElementById(i);
+function chay(luu) {
+  let lech = luu.lech || 0, kh = luu.kh || 0, nv = luu.nv || "n1", nghe = null, ui = null, seq = 0;
+  const now = () => Date.now() + lech;
+  const khach = luu.khach || ["Minh Anh", "Chị Hoa", "Anh Khánh"];
+  const core = createCore({ state: luu.db, now, rule: { hours: null }, onChange: doi });
+  if (!luu.db) {
+    core.db.agents.push(...["Lan", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg" })), { id: "m", name: "Manager", role: "manager" });
+    core.incoming("z0", khach[0], "Chào em, căn ven sông còn không?");
+    core.incoming("z1", khach[1], "Cho chị xin thông tin Villa với");
+    core.send(core.agent("n2"), "K2", "Dạ em chào chị Hoa, em là Tuấn ở Magnet ạ. Chị thích Villa mấy phòng ngủ ạ?");
+  }
+  const v = () => core.agent(nv);
+  function doi(id) {
+    if (nghe) nghe({ me: core.me(v()), id, row: id && core.row(v(), id), msgs: id ? core.fresh(v(), id, seq) : [] });
+    seq = core.db.seq; veKhach(); veVai();
+  }
+  const bao = (t) => ($("tin-he").textContent = t);
+  const giu = (zid) => { const c = core.db.customers.find((x) => x.zid === zid); return c?.owner ? `${core.agent(c.owner).name} đang giữ khách này` : c?.need ? "chưa ai trả lời, đã báo manager" : ""; };
+  function nut(ten, chon, fn) { const b = document.createElement("button"); b.type = "button"; b.textContent = ten; b.setAttribute("aria-pressed", chon); b.onclick = fn; return b; }
+  function veKhach() {
+    $("ds-kh").replaceChildren(...khach.map((t, i) => nut(t, i === kh, () => { kh = i; veKhach(); })), nut("+ Khách mới", false, () => { khach.push(`Khách ${khach.length + 1}`); kh = khach.length - 1; veKhach(); $("tin-kh").focus(); }));
+    $("log-kh").replaceChildren(...core.customerView(`z${kh}`).map((m) => { const d = document.createElement("div"), p = document.createElement("p"); d.className = "msg " + (m.me ? "nv me" : "kh"); if (m.by) { const s = document.createElement("small"); s.textContent = `OA Magnet · ${m.by}`; d.append(s); } p.textContent = m.text; d.append(p); return d; }));
+    $("log-kh").scrollTop = 1e9;
+  }
+  function veVai() { $("ds-nv").replaceChildren(...core.db.agents.map((a) => { const n = core.list(a).length; return nut(a.name + (n ? ` (${n})` : ""), a.id === nv, () => { nv = a.id; mo(); }); })); }
+  function mo() {
+    ui?.close(); nghe = null; seq = core.db.seq; veVai();
+    ui = mount($("app"), { me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
+      act: (viec, d) => ({ send: () => core.send(v(), d.id, d.text), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+  }
+  $("f-kh").onsubmit = (e) => { e.preventDefault(); const t = $("tin-kh").value.trim(); if (!t) return; $("tin-kh").value = ""; core.incoming(`z${kh}`, khach[kh], t); bao(`${khach[kh]} vừa nhắn: ${giu(`z${kh}`)}.`); };
+  $("tua").onclick = () => { const n = core.db.log.length; lech += 16 * 60000; core.tick(); ui.draw(); veVai(); const x = core.db.log.slice(n); bao(x.length ? "Đã tua 16 phút. " + x.map((l) => `${core.db.customers.find((c) => c.id === l.cid).name}: ${core.agent(l.from)?.name} ${l.reason}, ${l.to ? "chuyển sang " + core.agent(l.to).name : "báo manager"}`).join(". ") + "." : "Đã tua 16 phút. Không có khách nào bị quá hạn."); };
+  $("doi").onclick = () => { $("doi").textContent = document.body.classList.toggle("nv") ? "Sang khách" : "Sang NMG và manager"; veKhach(); };
+  setInterval(() => core.tick(), 5000);
+  veKhach(); mo();
+  window.claude?.hot?.snapshot?.(() => ({ db: core.db, lech, kh, nv, khach }));
+}
+const hot = window.claude?.hot;
+hot?.ready ? hot.ready((d) => chay(d || {})) : chay(hot?.data || {});
+}</script></body></html>
