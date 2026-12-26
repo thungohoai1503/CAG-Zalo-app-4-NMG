@@ -24,7 +24,7 @@
 .row :is(.last,i){grid-column:2/-1}.row .last{color:var(--dim)}.row i{font-style:normal;font-size:14px;color:var(--dim)}.row i.hot{color:var(--hot);font-weight:600}.row i.warm{color:var(--ink)}
 .main{position:relative;display:flex;flex-direction:column;overflow:hidden}.app:not(.chat) .main{visibility:hidden}
 .main header{flex-wrap:nowrap}.who{flex:1}.who h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{display:block}.who .hot{color:#fff;font-weight:600}
-.app .back{display:none;flex:none;width:44px;height:44px;margin-left:-4px;padding:0;place-items:center;border:0;border-radius:50%;background:rgb(255 255 255/.2)}
+.app .back{display:none;flex:none;width:44px;height:44px;margin:0 -4px 0 -10px;padding:0;place-items:center;border:0;border-radius:10px;background:none}
 .log{flex:1;overflow-y:auto;padding:12px;background:var(--nen);display:flex;flex-direction:column;gap:5px;overscroll-behavior:contain}
 .log .ngay,.log .tai{align-self:center;margin:12px 0;padding:2px 12px;border-radius:12px;background:light-dark(#77828e,#2c343d);color:#fff;font-size:13px;font-weight:400}
 .msg{position:relative;max-width:78%;align-self:flex-start;padding:8px 12px;border-radius:12px;background:var(--kh);border:1px solid var(--vien);overflow-wrap:anywhere}

@@ -56,7 +56,7 @@ export function mount(root, api) {
   const main = el("section", "main"), bar = el("header"), who = el("div", "who"), log = el("div", "log"), tabs = el("div", "tabs"), form = el("form"), box = el("textarea"), go = el("button", "go", "Gửi");
   const back = button("back", null, () => (pushed ? history.back() : leave())), fresh = button("fresh", "Xem tin mới", () => bottom());
   const toast = el("p", "toast");
-  back.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.500 4l-8 8 8 8"/></svg>';
   back.setAttribute("aria-label", "Về danh sách khách");
   box.rows = 1; box.id = "tin"; box.enterKeyHint = "send";
   toast.setAttribute("role", "status"); log.setAttribute("aria-live", "polite"); fresh.hidden = true;
