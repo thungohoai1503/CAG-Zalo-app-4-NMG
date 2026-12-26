@@ -8,7 +8,7 @@ html,body{height:100%;margin:0}body{background:light-dark(#d9dee5,#050607);color
 #ban{display:flex;justify-content:center;gap:24px;height:100%}
 .cot{display:flex;flex-direction:column}.cot[hidden]{display:none}
 .thanh{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 8px;color:var(--ink)}
-.thanh select,.thanh button{height:44px;font:inherit;font-size:16px;font-weight:600;color:inherit;background:none;border:0;border-radius:8px;cursor:pointer}.thanh select{flex:1;min-width:0}.thanh option,.thanh optgroup{color:#081c36;background:#fff}.thanh button{padding:0 10px;font-weight:400}
+.thanh select{height:44px;font:inherit;font-size:16px;font-weight:600;color:inherit;background:none;border:0;border-radius:8px;cursor:pointer}.thanh select{flex:1;min-width:0}.thanh option,.thanh optgroup{color:#081c36;background:#fff}
 .thanh :focus-visible{outline:3px solid #0a5cff;outline-offset:-3px}
 .may{position:relative;flex:1;min-height:0;overflow:hidden;container:khung/inline-size}.may>div{height:100%}
 .lon .may{flex:none;width:402px;height:874px;border-radius:44px;box-shadow:0 0 0 10px #101317}.lon .may .app{--tren:47px}.lon .may :is(.main,.mg-khung) form{padding-bottom:30px}
@@ -25,7 +25,7 @@ body:not(.lon) .thanh{background:#101317;color:#fff}body:not(.lon) .cot{width:10
 /*APP*/
 const MG = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="#f97316" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg>';
 const the = (t, c = "", x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam" };
+const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong" };
 function chay(luu) {
   let lech = luu.lech || 0, bot = null;
   const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
@@ -41,7 +41,7 @@ function chay(luu) {
     lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
     core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");
     lech = -50 * M; core.tick(); core.incoming("d", KHACH.d, "Còn lô nào gần công viên không cháu?"); for (const p of [-34, -18, -2]) { lech = p * M; core.tick(); }
-    lech = -4 * M; napMau(core, m, "n1", now());
+    lech = -4 * M; napMau(core, m, "n1", now()); den("g", "Villa còn căn nào view sông không em?"); // khách mới, đang đếm 15 phút
     lech = -M; core.send(h, den("e", "Villa mấy phòng ngủ vậy em?"), "Dạ em chào chị Hoa, chị thích mấy phòng ngủ ạ?");
     lech = 0; const k = den("f", "Lô 29 nằm ở đâu vậy em?"); core.send(h, k, "Dạ lô 29 nằm mặt sông ạ.", "troly"); core.send(h, k, "Chị cho em xin 5 phút, em kiểm tra giá rồi báo chị ngay ạ");
     core.incoming("f", KHACH.f, "Ok em, cảm ơn em"); core.note(m, k, "Nhớ hỏi khách ngân sách khoảng bao nhiêu nhé"); core.incoming("f", KHACH.f, "Lô 12 thì ở đâu em?");
@@ -51,14 +51,14 @@ function chay(luu) {
 
   // ---------- một chiếc điện thoại: đóng vai NMG, manager, khách, hoặc Zalo của NMG ----------
   function motMay(i) {
-    const cot = the("section", "cot"), thanh = the("div", "thanh"), chon = the("select"), tua = the("button", "", "Tua 16 phút"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
+    const cot = the("section", "cot"), thanh = the("div", "thanh"), chon = the("select"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
     let goc, ui, nghe, seq, ai;
-    chon.setAttribute("aria-label", "Điện thoại của ai"); tua.type = "button"; tua.onclick = () => { lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); };
-    for (const [nhom, l] of [["Magnet", core.db.agents.map((a) => [a.id, `Máy của ${a.name}${a.role === "manager" ? " (manager)" : ""}`])], ["Zalo của khách", Object.entries(KHACH).map(([z, t]) => [`kh:${z}`, `Zalo của ${t}`])], ["Zalo của NMG", core.db.agents.filter((a) => a.role === "nmg").map((a) => [`zl:${a.id}`, `Zalo của ${a.name} với H·ai`])]]) {
+    chon.setAttribute("aria-label", "Điện thoại của ai");
+    for (const [nhom, l] of [["Magnet", core.db.agents.map((a) => [a.id, `Máy của ${a.name}${a.role === "manager" ? " (manager)" : ""}`])], ["Zalo của khách", Object.entries(KHACH).map(([z, t]) => [`kh:${z}`, `Zalo của ${t}`])], ["Zalo của NMG", core.db.agents.filter((a) => a.role === "nmg").map((a) => [`zl:${a.id}`, `Zalo của ${a.name} với H·ai`])], ["Để thử", [["tua", "Cho 16 phút trôi qua"]]]]) {
       const g = the("optgroup"); g.label = nhom; for (const [v, t] of l) { const o = the("option", "", t); o.value = v; g.append(o); } chon.append(g);
     }
-    chon.onchange = () => { xem[i] = chon.value; mo(); };
-    thanh.append(chon, tua); khung.append(gio); cot.append(thanh, khung); document.getElementById("ban").append(cot);
+    chon.onchange = () => { if (chon.value === "tua") { chon.value = xem[i]; lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); return; } xem[i] = chon.value; mo(); };
+    thanh.append(chon); khung.append(gio); cot.append(thanh, khung); document.getElementById("ban").append(cot);
     function mo() {
       ui?.close(); ui = nghe = null; goc?.remove(); goc = the("div"); khung.append(goc); chon.value = xem[i]; ai = xem[i]; seq = core.db.seq;
       if (ai.includes(":")) return zalo();
