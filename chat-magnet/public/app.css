@@ -66,11 +66,13 @@
 /* khung chat với Magnet: nền cam rất nhạt, title chuyển dần từ xanh của khách sang cam */
 .app .menu{transition:opacity .08s .16s}.app.keo .menu{visibility:hidden;opacity:0;transition:none}.keo .main>header{gap:0 4px;padding-right:66.667%}.keo .main>header h1{font-size:16px}.keo .main>header .who{cursor:pointer}.keo .main>header small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .logo .cham{display:none}.logo.co-nhac .cham{display:block;position:absolute;top:4px;right:32px;width:8px;height:8px;border-radius:50%;background:#ff7a1a}
+/* dải màu nằm dưới chữ của title khách: cam lấn sang 1/3 bên trái, 2/3 của Magnet không còn xanh */
+.app .main>header{position:relative;isolation:isolate}.main>header::before{content:"";position:absolute;z-index:-1;inset:0;opacity:0;transition:opacity .22s;background:linear-gradient(90deg,#3280ee00 22%,light-dark(#6f9ae6,#3f62a4) 29%,light-dark(#c3b6d2,#74606f) 34%,light-dark(#eec2b4,#80533f) 42%,light-dark(#fbc59e,#8c4f26) 56%,light-dark(#ffc08a,#94501c))}.keo .main>header::before{opacity:1}
 .mg-khung{--cuc:#f97316;position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;pointer-events:none;transform:translateX(100%);visibility:hidden;transition:transform .22s ease-out,visibility .22s}.keo .mg-khung{transform:none;visibility:visible;transition:transform .22s ease-out}
-.app .mg-khung header{flex-wrap:nowrap;gap:0 8px;width:66.667%;margin-left:auto;padding-inline:8px;background:linear-gradient(90deg,#3280ee00,light-dark(#6d9bea,#3f6cb8) 12%,light-dark(#a9b0dc,#5f6590) 28%,light-dark(#dcbec4,#7a5a5e) 46%,light-dark(#f7c5a4,#874f31) 66%,light-dark(#ffc08a,#94501c));color:light-dark(#3b1a08,#fff);pointer-events:auto}
+.app .mg-khung header{flex-wrap:nowrap;gap:0 8px;width:66.667%;margin-left:auto;padding-inline:8px;background:none;color:light-dark(#3b1a08,#fff);pointer-events:auto}
 .app .mg-dong{display:flex;align-items:center;gap:4px;width:100%;height:44px;padding:0 4px;border:0;border-radius:12px;background:none}.mg-dong .mg{border-radius:50%;background:#fff;padding:2px;box-sizing:border-box}
 .mg-than{flex:1;min-height:0;display:flex;flex-direction:column;background:light-dark(#fff5ec,#1d1510);pointer-events:auto}.mg-log{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:12px}
 .tb{align-self:flex-start;max-width:82%;padding:8px 12px;border:1px solid light-dark(#f2dcc9,#46331f);border-radius:12px;background:var(--bg);overflow-wrap:anywhere;white-space:pre-wrap}.tb.toi{align-self:flex-end;background:light-dark(#ffe0c4,#5a3414);border-color:light-dark(#f5c79d,#7a4a20)}.app .tb .cau{margin-top:6px;padding-left:10px;border-left:3px solid #f97316}
 .app .dung{display:block;width:calc(100% + 24px);min-height:44px;margin:8px -12px -8px;border:0;border-top:1px solid light-dark(#f2dcc9,#46331f);border-radius:0 0 12px 12px;background:none;color:var(--me);font-weight:600}
 .mg-than :is(form,.emo,.tabs){background:var(--bg)}
-@media(prefers-reduced-motion:reduce){.app .mg-khung,.app .menu{transition:none}}
+@media(prefers-reduced-motion:reduce){.app .mg-khung,.app .menu,.main>header::before{transition:none}}
