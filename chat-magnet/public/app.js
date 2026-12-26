@@ -70,27 +70,21 @@ export function mount(root, api) {
   main.append(bar, log, fresh, tabs, emo, form); root.append(side, main, toast);
   menu();
 
-  let cu = ""; // câu đang có trong ô nhập lúc bắt đầu dặn H·ai
   const say = (text, bad, ms = 5000) => { toast.textContent = text; toast.className = bad ? "toast bad" : "toast"; clearTimeout(timer); timer = setTimeout(() => (toast.textContent = ""), ms); };
   const act = (name, data) => Promise.resolve().then(() => api.act(name, data)).catch((e) => { say(e.message || "Chưa gửi được. Thử lại nhé.", true); throw e; });
 
-  // ---------- góc phải: logo Magnet, bấm mở menu nói chuyện với H·ai ----------
+  // ---------- góc phải: logo Magnet. Trong một khách: kéo khung chat với Magnet ra. Ở danh sách: mở menu nhỏ ----------
   function menu() {
-    const w = el("div", "menu"), b = button("logo", null, () => (l.hidden ? open() : shut())), l = el("div", "ds"); l.hidden = true; l.id = "menu-magnet";
+    const w = el("div", "menu"), b = button("logo", null, () => (rows.has(cur) ? keo(true) : l.hidden ? open() : shut())), l = el("div", "ds"); l.hidden = true; l.id = "menu-magnet";
     // logo MG màu bản nền trắng, nằm trong hình tròn
-    b.innerHTML = '<svg class="mg" viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-    b.setAttribute("aria-label", "Menu Magnet"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", l.id);
+    b.innerHTML = '<svg class="mg" viewBox="0 0 512 512" width="40" height="40" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="var(--cuc)" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg><i class="cham"></i><svg class="mui" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", l.id);
     const shut = () => { l.hidden = true; b.setAttribute("aria-expanded", "false"); };
     const item = (name, sub, fn) => { const i = button("muc", null, () => { shut(); b.focus(); fn(); }); i.append(el("span", "", name)); if (sub) i.append(el("small", "", sub)); return i; };
     function open() {
-      const r = rows.get(cur), go = !!box.value.trim() && mode === "send", ds = [el("h2", "", "H·ai, trợ lý ảo")];
-      if (!api.hai) ds.push(el("p", "", "H·ai chưa được bật."));
-      else if (!r) ds.push(el("p", "", "Mở một khách để nhờ H·ai soạn câu trả lời."));
-      else ds.push(go ? item("Viết lại câu đang gõ", "Giữ ý, viết lại cho dễ nghe", () => ask(box.value.trim()).catch(() => {})) : item("Soạn câu trả lời", `Xem trước rồi mới gửi ${r.name}`, () => ask("").catch(() => {})), item("Dặn H·ai viết theo ý", "Ví dụ: thêm lô này là căn góc", () => { cu = mode === "send" ? box.value.trim() : ""; setMode("hai"); box.value = ""; size(); box.focus(); }));
-      if (r) ds.push(el("h2", "", "Khách này"), item("Ảnh, tệp và link", "Trong các tin gần đây", khoTin));
-      if (boss && (r || api.link)) ds.push(el("h2", "", "Quản lý"));
-      if (boss && r) ds.push(item(r.owner ? "Chuyển khách, ghi nhận" : "Giao khách", r.owner ? `Khách của ${r.owner}` : "Chưa giao cho ai", manage));
-      if (boss && api.link) ds.push(item("Mời NMG đăng nhập", "", invite));
+      const ds = [el("h2", "", "H·ai, trợ lý ảo"), el("p", "", api.hai ? "Mở một khách để chat với Magnet về khách đó." : "H·ai chưa được bật.")];
+      if (chua.size) ds.push(el("h2", "", "Magnet nhắc"), ...[...chua].slice(0, 4).map(([id, t]) => item(rows.get(id).name, t, () => show(id).then(() => cur === id && keo(true)))));
+      if (boss && api.link) ds.push(el("h2", "", "Quản lý"), item("Mời NMG đăng nhập", "", invite));
       l.replaceChildren(...ds); l.hidden = false; b.setAttribute("aria-expanded", "true"); l.querySelector("button")?.focus();
     }
     w.onkeydown = (e) => { if (e.key === "Escape" && !l.hidden) { e.stopPropagation(); shut(); b.focus(); } };
@@ -98,19 +92,79 @@ export function mount(root, api) {
     root.addEventListener("pointerdown", (e) => { if (!w.contains(e.target)) shut(); });
     w.append(b, l); root.append(w);
   }
-  // nhờ H·ai: kết quả chỉ vào ô nhập, người dùng xem rồi tự bấm Gửi
-  function ask(dan) {
-    const id = cur, truoc = box.value, c = dan && dan !== truoc.trim() ? cu : "";
-    say("H·ai đang soạn…", false, 30000);
-    return act("soan", { id, dan, cu: c }).then(({ text }) => {
-      if (!text || text === dan) return say(text ? "H·ai giữ nguyên câu này" : "H·ai chưa có thông tin này, cần người trả lời", false), !!text && put(text);
-      if (put(text)) say("H·ai soạn xong. Xem lại rồi bấm Gửi");
-    });
-    function put(text) {
-      if (cur !== id) { if (rows.has(id) && !drafts.get(id)?.text) drafts.set(id, { mode: "send", text }); return false; }
-      if (box.value !== truoc && box.value) { say("Ô nhập đang có chữ nên H·ai không ghi đè"); return false; }
-      setMode("send"); box.value = text; size(); box.focus(); return true;
+  // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
+  // H·ai chỉ soạn; người dùng bấm "Dùng câu này" để đưa vào ô nhập, xem lại rồi tự gửi. Lời trao đổi giữ trên máy này, tải lại trang là hết.
+  const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgTen = el("div", "who"), mgLog = el("div", "mg-log"), mgNut = el("div", "mg-nut"), mgForm = el("form", "mg-form"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
+  { const dau = el("header"), gui = el("button", "mg-gui"), logo = root.querySelector(".logo");
+    mgDong.innerHTML = logo.innerHTML; mgDong.setAttribute("aria-label", "Đóng khung Magnet");
+    gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Nhắn Magnet"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
+    kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
+    dau.append(mgDong, mgTen); mgForm.append(mgBox, gui); mgForm.hidden = !api.hai; mgThan.append(mgLog, mgNut, mgForm); kMg.append(dau, mgThan); main.append(kMg);
+    who.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
+    mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; };
+    mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
+    mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (cho(cur)) return; mgBox.value = ""; mgBox.oninput(); hoi(t, t); }; }
+  function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
+  function keo(mo) {
+    const dang = root.classList.contains("keo"); if (mo === dang) return;
+    root.classList.toggle("keo", mo);
+    for (const x of [log, fresh, tabs, emo, form]) x.inert = mo; // đang bị khung Magnet che
+    if (mo) { toast.textContent = ""; chua.delete(cur); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (rows.has(cur)) root.querySelector(".logo").focus(); }
+  }
+  // Magnet nhắc việc: hiện chấm trên logo, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
+  const chua = new Map(), daNhac = new Map();
+  function nhac(r) {
+    const con = r.due && Math.ceil((r.due - now()) / 60000);
+    if (r.need) return boss && ["need", `Chưa ai trả lời ${r.name}. Anh/chị giao khách này giúp em nhé.`];
+    if (r.late) return ["late", `${r.name} đã chờ quá 2 giờ rồi ạ.`];
+    if (boss || !r.wait) return null;
+    if (con > 0 && con <= 5) return ["due", `Còn ${con} phút là ${r.name} chuyển cho người khác. Anh/chị trả lời giúp em nhé.`];
+    return now() - r.wait >= 3e5 && ["wait", `${r.name} đang chờ trả lời. Anh/chị cần em soạn giúp không ạ?`];
+  }
+  function quet() {
+    for (const r of rows.values()) {
+      const n = nhac(r), k = n && `${n[0]} ${r.wait}`;
+      if (!n) { chua.delete(r.id); continue; }
+      if (daNhac.get(r.id) === k) continue;
+      const l = loi.get(r.id) || [], i = l.findIndex((x) => x.cho); loi.set(r.id, l); daNhac.set(r.id, k);
+      l.splice(i < 0 ? l.length : i, 0, { text: n[1] });
+      if (r.id === cur && root.classList.contains("keo")) veMg(); else chua.set(r.id, n[1]);
     }
+    cham();
+  }
+  function cham() {
+    const b = root.querySelector(".logo"), co = cur ? chua.has(cur) : chua.size > 0;
+    b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", (cur ? "Chat với Magnet" : "Menu Magnet") + (co ? ", có lời nhắc mới" : ""));
+  }
+  const quen = (id) => { loi.delete(id); chua.delete(id); daNhac.delete(id); };
+  function veMg() {
+    const r = rows.get(cur); if (!r || !root.classList.contains("keo")) return;
+    const l = loi.get(cur) || [], go = mode === "send" && box.value.trim(), nut = (t, fn) => mgNut.append(button("", t, fn));
+    mgTen.replaceChildren(el("h1", "", "Magnet"), el("small", "", `Về ${r.name}`));
+    mgLog.replaceChildren(...[{ text: api.hai ? `Em là H·ai. Anh/chị cần em giúp gì với ${r.name} ạ?` : "H·ai chưa được bật." }, ...l].map((m) => {
+      const b = el("div", m.me ? "tb toi" : "tb"); b.append(el("p", "", m.text));
+      if (m.cau) { b.append(el("p", "cau", m.cau)); if (m === l.findLast((x) => x.cau)) b.append(button("dung", "Dùng câu này", () => dung(m.cau))); }
+      return b;
+    }));
+    mgLog.scrollTop = mgLog.scrollHeight;
+    mgNut.replaceChildren();
+    if (api.hai) nut(go ? "Viết lại câu đang gõ" : "Soạn câu trả lời", () => { if (!cho(cur)) go ? hoi(`Viết lại giúp: “${go}”`, go) : hoi("Soạn câu trả lời giúp", ""); });
+    nut("Ảnh, tệp, link", khoTin);
+    if (boss) nut(r.owner ? "Chuyển khách" : "Giao khách", manage);
+    if (boss && api.link) nut("Mời NMG", invite);
+  }
+  async function hoi(noi, dan) {
+    const id = cur, l = loi.get(id) || [], cu = dan ? l.findLast((x) => x.cau)?.cau || (mode === "send" && box.value.trim() !== dan ? box.value.trim() : "") : "", doi = { text: "Em đang soạn…", cho: true }, ten = rows.get(id).name;
+    loi.set(id, l); l.push({ me: true, text: noi }, doi); veMg();
+    let tra;
+    try { const { text } = await api.act("soan", { id, dan, cu }); tra = text ? { text: text === dan ? "Em giữ nguyên câu này:" : "Em soạn thế này:", cau: text } : { text: `Em chưa có thông tin này. Anh/chị muốn trả lời ${ten} thế nào ạ?` }; } catch (e) { tra = { text: e.message || "Em chưa soạn được. Anh/chị thử lại nhé." }; }
+    if (loi.get(id) !== l) return; // khách đã chuyển đi
+    l.splice(l.indexOf(doi), 1, tra); if (cur === id) veMg();
+  }
+  function dung(cau) {
+    const cu = box.value.trim();
+    if (cu && cu !== cau) loi.get(cur).push({ text: `Câu anh/chị gõ dở, em giữ lại ở đây: “${cu}”` });
+    keo(false); setMode("send"); box.value = cau; size(); box.focus(); say("Xem lại rồi bấm Gửi");
   }
 
   // [chữ, kiểu, nhóm]: nhóm 0 là việc gấp
@@ -149,7 +203,7 @@ export function mount(root, api) {
     sub.textContent = [boss ? `Tất cả ${rows.size} khách` : `${rows.size} khách`, api.me.score != null && `điểm CSKH ${api.me.score}`, api.me.locked && "đang ngưng nhận khách"].filter(Boolean).join(" · ");
     none.hidden = !!want.length;
     none.textContent = key ? `Không có khách nào khớp “${q.value.trim()}”.` : "Chưa có khách nào. Khách mới sẽ hiện ngay ở đây.";
-    root.classList.toggle("chat", !!cur);
+    root.classList.toggle("chat", !!cur); quet();
     const r = rows.get(cur);
     if (!r) return;
     const [text, cls] = status(r), line = el("small");
@@ -197,27 +251,27 @@ export function mount(root, api) {
 
   const keep = () => { if (cur) drafts.set(cur, { mode, text: box.value }); };
   const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
-  function leave() { keep(); cur = null; pushed = false; panel?.close(); draw(); }
+  function leave() { keep(); keo(false); cur = null; pushed = false; panel?.close(); draw(); }
   async function show(id) {
     if (cur !== id) keep();
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
     cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
     const d = drafts.get(id);
-    setMode(d?.mode || "send"); box.value = d?.text || ""; draw(); size();
+    setMode(d?.mode || "send"); box.value = d?.text || ""; draw(); size(); mgBox.value = ""; veMg();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
     try { const list = await api.open(id); if (cur === id) { add(list, true); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
   }
   function setMode(m) {
     mode = m;
     const owner = rows.get(cur)?.owner;
-    const label = { send: "Nhắn khách", note: owner ? `Nhắc riêng ${owner}` : "", report: "Báo kết quả", hai: "Dặn H·ai" };
-    box.placeholder = { send: "Tin nhắn", note: `Chỉ ${owner} thấy, khách không thấy`, report: "Khách cần gì, hẹn khi nào", hai: "Muốn nói gì với khách?" }[m];
+    const label = { send: "Nhắn khách", note: owner ? `Nhắc riêng ${owner}` : "", report: "Báo kết quả" };
+    box.placeholder = { send: "Tin nhắn", note: `Chỉ ${owner} thấy, khách không thấy`, report: "Khách cần gì, hẹn khi nào" }[m];
     box.setAttribute("aria-label", label[m]);
-    const nut = { send: "Gửi", note: "Nhắc", report: "Lưu", hai: "Nhờ" }[m];
+    const nut = { send: "Gửi", note: "Nhắc", report: "Lưu" }[m];
     if (m === "send") go.innerHTML = GUI; else go.textContent = nut;
     go.setAttribute("aria-label", nut);
     form.className = m; form.classList.toggle("co", !!box.value.trim()); emo.hidden = true; nutEmo.setAttribute("aria-expanded", "false");
-    tabs.replaceChildren(...["send", boss ? "note" : "report", m === "hai" && "hai"].filter((k) => label[k]).map((k) => { const b = button("", label[k], () => { setMode(k); box.focus(); }); b.setAttribute("aria-pressed", k === m); return b; }));
+    tabs.replaceChildren(...["send", boss ? "note" : "report"].filter((k) => label[k]).map((k) => { const b = button("", label[k], () => { setMode(k); box.focus(); }); b.setAttribute("aria-pressed", k === m); return b; }));
   }
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -225,7 +279,6 @@ export function mount(root, api) {
     if (!id) return;
     if (!text) return box.focus();
     box.value = ""; size(); drafts.delete(id); emo.hidden = true; nutEmo.setAttribute("aria-expanded", "false");
-    if (m === "hai") return ask(text).catch(() => { if (cur === id && !box.value) { box.value = text; size(); } });
     const undo = () => { if (cur !== id) drafts.set(id, { mode: m, text }); else if (!box.value) { setMode(m); box.value = text; size(); } };
     if (m !== "send") return act(m === "note" ? "note" : "mark", { id, text, what: "report" }).then(() => { if (cur === id) setMode("send"); say(m === "note" ? "Đã nhắc riêng" : "Đã lưu kết quả"); }, undo);
     // hiện tin ngay, không chờ máy chủ
@@ -250,7 +303,7 @@ export function mount(root, api) {
   function them() {
     const { d, body } = sheet("Gửi thêm"), pick = el("div", "chon"), dong = (t, fn) => button("dong", t, () => { d.close(); fn(); });
     pick.append(dong("Ảnh", () => moTep("image/*")), dong("Tệp PDF", () => moTep("application/pdf")));
-    if (api.hai) pick.append(dong("Nhờ H·ai soạn câu trả lời", () => ask("").catch(() => {})));
+    if (api.hai) pick.append(dong("Nhờ H·ai soạn câu trả lời", () => { keo(true); if (!cho(cur)) hoi("Soạn câu trả lời giúp", ""); }));
     body.append(pick, button("ghost", "Đóng", () => d.close()));
   }
   // thu nhỏ ảnh ngay trên máy: gửi nhanh, và bỏ luôn vị trí chụp nằm trong ảnh
@@ -341,7 +394,7 @@ export function mount(root, api) {
     if (ev.reset) { rows.clear(); for (const r of ev.reset) rows.set(r.id, r); if (cur && rows.has(cur)) show(cur); }
     if (ev.id) {
       const old = rows.get(ev.id)?.owner;
-      if (ev.row) rows.set(ev.id, ev.row); else { rows.delete(ev.id); drafts.delete(ev.id); }
+      if (ev.row) rows.set(ev.id, ev.row); else { rows.delete(ev.id); drafts.delete(ev.id); quen(ev.id); }
       if (ev.id === cur && ev.row) { if (ev.msgs?.length) add(ev.msgs); if (old !== ev.row.owner) setMode(mode === "note" && !ev.row.owner ? "send" : mode); }
     }
     if (cur && !rows.has(cur)) { const id = cur; log.textContent = ""; box.value = ""; if (pushed) history.back(); leave(); drafts.delete(id); say("Khách này đã được chuyển cho người khác."); }

@@ -23,7 +23,8 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - H·ai nhắn NMG qua Zalo hiện chỉ chạy khi có Zalo giả.
 - Tin có thể kèm ảnh (tối đa 9), tệp PDF, vị trí, link, ghi âm, sticker và cảm xúc. NMG và manager gửi được ảnh và PDF (tối đa 10 MB); ảnh được thu nhỏ ngay trên máy và bỏ vị trí chụp. Tệp nằm ở `data/tep/` (bản thử) hoặc `data/tep-that/`, chỉ người đang giữ khách và manager tải được. **Bản sao lưu hằng ngày chưa gồm hai thư mục này.**
 - Ảnh trong bản thử (`ban-thu/anh-mau.js`) là hình vẽ, thông tin là bịa.
-- Trên trang chat, bấm logo Magnet ở góc phải để nhờ H·ai soạn hoặc viết theo ý. Câu soạn chỉ vào ô nhập, người dùng tự bấm Gửi: gửi y nguyên thì ký `—H·ai`, sửa rồi thì ký tên người gửi. Chạy thật thì cần khoá API và tài liệu khách thật, không bao giờ dùng câu mẫu.
+- Trên trang chat, bấm logo Magnet (góc phải, mũi tên "<") thì khung chat với Magnet màu cam kéo ra: nhờ H·ai soạn, dặn viết theo ý, rồi bấm "Dùng câu này" để đưa vào ô nhập và tự gửi. Gửi y nguyên thì ký `—H·ai`, sửa rồi thì ký tên người gửi. H·ai không tự gửi cho khách. Chạy thật thì cần khoá API và tài liệu khách thật, không bao giờ dùng câu mẫu. Bấm ">" hoặc title của khách để đóng. Lời trao đổi trong khung chưa lưu trên máy chủ, tải lại trang là hết.
+- Logo có chấm đỏ khi Magnet cần nhắc: khách chờ từ 5 phút, còn 5 phút là chuyển người khác, chờ quá 2 giờ; manager được nhắc khi khách chưa có ai trả lời hoặc chờ quá 2 giờ.
 
 ## Chạy thật
 Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).
