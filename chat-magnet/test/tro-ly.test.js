@@ -1,0 +1,116 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createCore } from "../core.js";
+import { createAssistant, soanMau } from "../tro-ly.js";
+
+const nap = () => new Promise((k) => setImmediate(k));
+function setup(soan = soanMau, n = 1) {
+  const t = { now: Date.UTC(2026, 11, 26, 3) };
+  let bot;
+  const core = createCore({ now: () => t.now, onChange: (id) => id && bot?.sync(id) });
+  for (let i = 1; i <= n; i++) core.db.agents.push({ id: `n${i}`, name: `NMG ${i}`, role: "nmg" });
+  core.db.agents.push({ id: "m", name: "QL", role: "manager" });
+  bot = createAssistant({ core, soan, now: () => t.now });
+  const kh = async (z, text, name = z) => { core.incoming(z, name, text); await nap(); };
+  const nmg = async (text, id = "n1") => { t.now += 5000; await bot.hear(id, text); await nap(); };
+  const last = (id = "n1") => bot.log(id).filter((m) => !m.me).at(-1)?.text || "";
+  const got = (z) => core.customerView(z).filter((m) => !m.me).map((m) => m.text);
+  return { t, core, bot, kh, nmg, last, got, m: core.agent("m") };
+}
+
+test("khách hỏi lô 29: trợ lý soạn sẵn, NMG nhắn OK mới gửi, manager thấy ai duyệt", async () => {
+  const s = setup();
+  await s.kh("Miss A", "Lô số 29 nằm ở đâu em?");
+  assert.match(s.last(), /Miss A hỏi:\n“Lô số 29 nằm ở đâu em\?”[\s\S]*mặt sông/);
+  assert.deepEqual(s.got("Miss A"), [], "chưa OK thì khách chưa nhận gì");
+  await s.nmg("Ok em");
+  assert.match(s.got("Miss A")[0], /lô 29 nằm mặt sông/);
+  const x = s.core.open(s.m, "K1").at(-1);
+  assert.deepEqual([x.by, x.via], ["NMG 1", "troly"]);
+  assert.equal(s.core.db.turns[0].points, 80, "duyệt cho trợ lý gửi cũng tính là trả lời đúng hạn");
+});
+
+test("NMG nói lại: trợ lý đưa xem trước, OK mới gửi đúng câu đó", async () => {
+  const s = setup();
+  await s.kh("Miss A", "lô 29 ở đâu");
+  await s.nmg("thêm lô này là căn góc nữa");
+  assert.match(s.last(), /Em sẽ gửi cho Miss A:[\s\S]*mặt sông[\s\S]*căn góc/);
+  assert.deepEqual(s.got("Miss A"), []);
+  await s.nmg("Chào chị, em gọi chị lúc 3 giờ nhé");
+  await s.nmg("gửi đi");
+  assert.deepEqual(s.got("Miss A"), ["Chào chị, em gọi chị lúc 3 giờ nhé"]);
+});
+
+test("không có thông tin thì không bịa; OK lúc đó không gửi gì", async () => {
+  const s = setup();
+  for (const [z, q] of [["A", "lô 88 ở đâu"], ["B", "lô 29 giá bao nhiêu"]]) {
+    await s.kh(z, q);
+    assert.match(s.last(), /chưa có thông tin/);
+    await s.nmg("ok");
+    assert.deepEqual(s.got(z), []);
+    await s.nmg("để em hỏi rồi báo mình ngay ạ"); await s.nmg("ok");
+    assert.equal(s.got(z).length, 1);
+  }
+});
+
+test("hai khách cùng lúc: hỏi từng người, OK liền tay không lọt sang khách sau", async () => {
+  const s = setup();
+  await s.kh("A", "lô 29 ở đâu"); await s.kh("B", "lô 12 ở đâu");
+  assert.match(s.last(), /Khách A hỏi/);
+  await s.nmg("ok");
+  assert.match(s.last(), /Khách B hỏi/);
+  await s.bot.hear("n1", "ok"); // bấm tiếp ngay, chưa kịp đọc
+  assert.deepEqual(s.got("B"), []);
+  assert.match(s.last(), /đọc lại/);
+  await s.nmg("ok");
+  assert.match(s.got("B")[0], /lô 12/);
+  assert.equal(s.got("A").length, 1);
+});
+
+test("khách nhắn thêm khi NMG chưa duyệt: soạn lại, câu cũ không gửi", async () => {
+  const s = setup();
+  await s.kh("A", "lô 29 ở đâu"); s.t.now += 60000;
+  await s.kh("A", "à không, lô 12 cơ");
+  assert.match(s.last(), /lô 12 cơ/);
+  await s.bot.hear("n1", "ok");
+  assert.deepEqual(s.got("A"), []);
+});
+
+test("soạn chậm (AI): câu trả lời về trễ sau khi khách đã chuyển thì bỏ", async () => {
+  const wait = [];
+  const s = setup(() => new Promise((k) => wait.push(k)), 2);
+  await s.kh("A", "lô 29 ở đâu");
+  s.core.transfer(s.m, "K1", "n2");
+  wait[0]("câu cũ"); await nap();
+  assert.equal(s.bot.log("n1").length, 0);
+  wait[1]("câu mới"); await nap();
+  assert.match(s.last("n2"), /câu mới/);
+});
+
+test("khách bị chuyển: NMG cũ nhắn OK không gửi được; đọc trực tiếp thì trợ lý thôi soạn", async () => {
+  const s = setup(soanMau, 2);
+  await s.kh("A", "lô 29 ở đâu");
+  s.core.transfer(s.m, "K1", "n2"); await nap();
+  assert.match(s.last("n1"), /đã chuyển cho người khác/);
+  await s.nmg("ok", "n1");
+  assert.deepEqual(s.got("A"), []);
+  s.bot.direct("n1", "K1"); // không giữ khách thì vô hiệu
+  s.bot.direct("n2", "K1");
+  assert.match(s.last("n2"), /chat trực tiếp/);
+  await s.kh("A", "lô 12 ở đâu");
+  assert.match(s.last("n2"), /chat trực tiếp/);
+  s.t.now += 31 * 60000; s.bot.tick(); await nap();
+  assert.match(s.last("n2"), /Khách A hỏi/, "NMG bỏ dở quá 30 phút thì trợ lý hỏi lại");
+});
+
+test("từ chối, để sau, nhắc trước hạn, và che SĐT", async () => {
+  const s = setup();
+  await s.kh("A", "lô 29 ở đâu, số chị 0911 222 333"); await s.kh("B", "lô 12 ở đâu");
+  assert.doesNotMatch(s.last(), /222/);
+  await s.nmg("dừng"); await s.nmg("ok");
+  assert.deepEqual(s.got("A"), []);
+  await s.nmg("để sau");
+  assert.match(s.last(), /Khách B hỏi/);
+  s.t.now += 10.5 * 60000; s.bot.tick(); s.bot.tick(); await nap();
+  assert.equal(s.bot.log("n1").filter((m) => /Khách A còn \d phút/.test(m.text)).length, 1);
+});

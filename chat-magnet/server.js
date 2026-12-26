@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { createCore, Denied } from "./core.js";
+import { createAssistant, soanMau } from "./tro-ly.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -20,7 +21,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   const COOKIE = live ? "__Host-mg" : "mg";
   const saved = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   let core, dirty = null;
-  const staff = new Set(), buyers = new Set();
+  const staff = new Set(), buyers = new Set(), phones = new Set(); // phones: Zalo giả của NMG
+  let bot = null;
   // chỉ tài khoản chạy máy chủ đọc được file (có hội thoại và SĐT khách)
   function flush() { clearTimeout(dirty); dirty = null; if (!file) return; fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.writeFileSync(file + ".tmp", JSON.stringify(core.db), { mode: 0o600 }); fs.renameSync(file + ".tmp", file); }
   const save = () => { if (file) dirty ??= setTimeout(flush, 300); };
@@ -44,10 +46,13 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
       if (row) s.has.add(id); else s.has.delete(id);
     }
     for (const s of staff) s.seq = core.db.seq;
+    if (id) bot?.sync(id);
     for (const b of buyers) if (id && b.zid === core.zidOf(id)) write(b.res, core.customerView(b.zid));
   }
   core = createCore({ state: saved, now, rule, onChange });
   core.db.sessions ||= {};
+  // trợ lý chỉ chạy ở bản thử (Zalo giả); chạy thật cần nối kênh Zalo của bot và AI
+  if (!live) bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => { save(); for (const s of phones) if (s.aid === aid) write(s.res, bot.log(aid)); } });
   core.sync(agents);
   for (const [k, s] of Object.entries(core.db.sessions)) if (s.until < Date.now()) delete core.db.sessions[k];
 
@@ -76,6 +81,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   const DO = {
     send: (v, d) => core.send(v, d.id, d.text), note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
+    direct: (v, d) => bot?.direct(v.id, d.id),
     link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },
   };
 
@@ -106,6 +112,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
       // ---------- Zalo giả (bản thật sẽ thay bằng webhook và API của OA) ----------
       if (req.method === "POST" && p === "/gia/nhan") { const d = await body(req); core.incoming(String(d.zid), d.name, d.text); return json(res, 200, {}); }
       if (req.method === "GET" && p === "/gia/su-kien") { const zid = url.searchParams.get("zid"); stream(req, res, buyers, { res, zid }); return write(res, core.customerView(zid)); }
+      if (req.method === "POST" && p === "/gia/nmg/nhan") { const d = await body(req); await bot.hear(String(d.zid), d.text); return json(res, 200, {}); }
+      if (req.method === "GET" && p === "/gia/nmg/su-kien") { const aid = url.searchParams.get("zid"); stream(req, res, phones, { res, aid }); return write(res, bot.log(aid)); }
       // ---------- nhân viên ----------
       const v = viewer(req);
       if (!v) return json(res, 401, { error: "Bạn chưa đăng nhập." });
@@ -123,11 +131,11 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
       json(res, 404, { error: "Không có trang này." });
     } catch (e) { if (!res.headersSent) json(res, e instanceof Denied ? 403 : 400, { error: e.message }); else res.end(); }
   });
-  const timer = setInterval(() => core.tick(), tickMs);
+  const timer = setInterval(() => { core.tick(); bot?.tick(); }, tickMs);
   backup();
   const daily = setInterval(backup, 3600e3);
-  const ping = setInterval(() => { for (const s of [...staff, ...buyers]) s.res.write(":\n\n"); }, 25000);
-  return new Promise((ok) => server.listen(port, host, () => ok({ core, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
+  const ping = setInterval(() => { for (const s of [...staff, ...buyers, ...phones]) s.res.write(":\n\n"); }, 25000);
+  return new Promise((ok) => server.listen(port, host, () => ok({ core, bot, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
 }
 
 // nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]
@@ -148,7 +156,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   });
   const base = publicUrl ? "" : `http://localhost:${s.port}`;
   const live = new Set(Object.values(s.core.db.sessions).map((x) => x.id));
-  console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);
+  console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\nZalo của NMG (giả): ${s.core.db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => `${base}/gia-zalo?nmg=${a.id}`).join("  ")}\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);
   // bản thật chỉ in link cho manager chưa đăng nhập máy nào; link của NMG do manager tạo trên trang
   for (const a of s.core.db.agents) if (!a.off && (!publicUrl || (a.role === "manager" && !live.has(a.id)))) console.log(`  Link đăng nhập ${a.name} (dùng một lần, 24 giờ): ${base}${s.loginLink(a.id)}`);
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { s.close(); process.exit(0); });

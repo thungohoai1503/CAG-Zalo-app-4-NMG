@@ -59,7 +59,7 @@ export function mount(root, api) {
   }
   function bubble(m) {
     const b = el("div", `msg ${m.from}${m.me ? " me" : ""}${m.wait ? " wait" : ""}`);
-    if (m.from !== "kh") b.append(el("small", "", m.from === "nhac" ? `Nội bộ · ${m.by}` : m.by));
+    if (m.from !== "kh") b.append(el("small", "", m.from === "nhac" ? `Nội bộ · ${m.by}` : m.by + (m.via ? " · trợ lý soạn, NMG duyệt" : "")));
     b.append(el("p", "", m.text), el("time", "", m.wait ? "đang gửi" : hm(m.at)));
     b.dataset.n = m.n || "";
     return b;
@@ -118,6 +118,7 @@ export function mount(root, api) {
   });
   for (const r of api.list()) rows.set(r.id, r);
   setMode("send"); draw();
+  if (api.start && rows.has(api.start)) show(api.start);
   const clock = setInterval(draw, 15000);
-  return { draw, close() { stop = true; clearInterval(clock); } };
+  return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; clearInterval(clock); } };
 }

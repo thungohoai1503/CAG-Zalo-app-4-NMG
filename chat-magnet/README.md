@@ -11,7 +11,14 @@ Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager
 - Điểm CSKH và các mốc (15 phút, 3 người, 2 giờ, 8:00–21:00) nằm ở `RULE` trong `core.js`.
 - NMG không thấy SĐT khách gõ trong chat; manager thấy.
 
+## Trợ lý nhắn NMG (`tro-ly.js`)
+Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nhắn câu khác để sửa, hoặc mở link chat trực tiếp.
+- Mỗi lúc chỉ hỏi về một khách, luôn kèm tên. Chưa OK thì không gửi gì cho khách.
+- Không có thông tin thì nói không có, không đoán. Câu nào hỏi giá cũng hỏi lại NMG.
+- NMG mở link hoặc tự nhắn thì trợ lý thôi soạn cho khách đó 30 phút.
+- Bản thử dùng câu soạn mẫu và thông tin lô BỊA (`LO_MAU`), chưa gọi AI, chỉ chạy khi có Zalo giả.
+
 ## Chạy thật
 Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [trien-khai/README.md](trien-khai/README.md).
 
-Còn thiếu: nối webhook và API của Zalo OA, báo khách mới cho NMG qua Zalo, tự lấy danh sách M3 từ bot.
+Còn thiếu: nối webhook và API của Zalo OA, nối trợ lý vào Zalo của bot và AI, nạp danh sách lô thật, tự lấy danh sách M3 từ bot.
