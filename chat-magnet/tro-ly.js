@@ -31,7 +31,29 @@ export function createDraft({ core, soan }) {
     nho.delete(k);
     return r;
   }
-  return { draft, send };
+  // ---------- trong nhóm Magnet: H·ai soạn, manager hoặc NMG đồng ý thì mới gửi cho khách. Lời nội bộ trong nhóm không đưa cho AI ----------
+  const cuoi = (v, cid) => core.open(v, cid).findLast((m) => m.from !== "nhac"), noi = (v, cid, text, them) => core.note(v, cid, text, { via: "hai", ...them });
+  async function soanNhom(v, cid, dan = "", cu = "") {
+    const toi = cuoi(v, cid)?.n || 0, ten = core.row(v, cid).name;
+    dan = String(dan || "").trim().slice(0, 1900);
+    const { text } = await draft(v, cid, dan, dan ? core.nhap(v, cid)?.cau || cu : "");
+    if (!text) return void noi(v, cid, `Em chưa có thông tin này. Anh/chị muốn trả lời ${ten} thế nào ạ?`);
+    const truoc = core.nhap(v, cid); if (truoc) core.xongNhap(truoc, cid); // chỉ câu mới nhất mới gửi được
+    noi(v, cid, `Em sẽ gửi cho ${ten}:`, { cau: text, ky: text === dan ? core.signOf(v) : core.BOT_SIGN, toi });
+  }
+  function lay(v, cid, n) { const m = core.nhap(v, cid); if (!m || m.n !== n) throw new Error("Câu này đã gửi hoặc đã có câu mới hơn."); return m; }
+  function duyet(v, cid, n) {
+    const m = lay(v, cid, n), c = cuoi(v, cid), ten = core.row(v, cid).name;
+    // đoạn chat đã khác lúc soạn: hỏi lại rồi mới gửi
+    if ((c?.n || 0) !== m.toi) { core.xongNhap(m, cid); return void noi(v, cid, `Đoạn chat vừa có tin mới${c.text ? ` của ${c.from === "kh" ? ten : c.sig}: “${core.hidePhone(c.text)}”` : ""}. Anh/chị vẫn muốn gửi câu này ạ?`, { cau: m.cau, ky: m.ky, by: m.by, toi: c.n }); }
+    core.send(v, cid, m.cau, m.ky === core.BOT_SIGN ? "troly" : undefined, undefined, core.agent(m.by));
+    core.xongNhap(m, cid); noi(v, cid, `Dạ em đã gửi ${ten} rồi ạ.`);
+  }
+  function thoi(v, cid, n, sua) {
+    const m = lay(v, cid, n); core.xongNhap(m, cid);
+    if (!sua) noi(v, cid, "Dạ em không gửi câu này ạ."); else if (m.ky === core.BOT_SIGN) nho.set(`${v.id} ${cid}`, m.cau);
+  }
+  return { draft, send, soanNhom, duyet, thoi };
 }
 
 export function createAssistant({ core, soan, sign = "H·ai", now = () => Date.now(), onSay = () => {} }) {

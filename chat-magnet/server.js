@@ -112,8 +112,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   const DO = {
     send: (v, d) => (d.kem ? guiKem(v, d) : (hai || core).send(v, d.id, d.text)),
     tha: (v, d) => core.react(v, d.id, d.n),
-    soan: (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return hai.draft(v, d.id, d.dan, d.cu); },
-    note: (v, d) => core.note(v, d.id, d.text), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
+    ...Object.fromEntries(["soan", "duyet", "thoi"].map((k) => [k, (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return k === "soan" ? hai.soanNhom(v, d.id, d.dan, d.cu) : hai[k](v, d.id, d.n, !!d.sua); }])),
+    note: (v, d) => void core.note(v, d.id, d.text), doc: (v, d) => core.docNhom(v, d.id), chung: (v) => core.chung(v), nhanChung: (v, d) => core.nhanChung(v, d.text, d.to), docChung: (v) => core.docChung(v), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
     mark: (v, d) => core.mark(v, d.id, d.what, d.text), unlock: (v, d) => core.unlock(v, d.agent), busy: (v, d) => core.busy(v, d.on),
     direct: (v, d) => bot?.direct(v.id, d.id),
     link: (v, d) => { core.team(v); const a = core.agent(d.agent); if (!a || a.off || a.role !== "nmg") throw new Error("Không tìm thấy NMG này."); return { link: loginLink(a.id) }; },

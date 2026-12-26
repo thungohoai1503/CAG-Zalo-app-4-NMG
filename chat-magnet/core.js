@@ -126,12 +126,12 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
     return text;
   }
   // via: "troly" = câu trợ lý soạn, người duyệt là v; "ho" = lời của v, trợ lý chỉ gửi hộ
-  function send(v, cid, text, via, kem) {
+  function send(v, cid, text, via, kem, loiCua) {
     const c = need(v, cid);
     text = unsign(clean(text, 1900).normalize("NFC"));
     kem = sachKem(kem);
     if (!text && !kem) throw new Error("Tin đang trống.");
-    const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(v), ...(via ? { via } : {}), ...(kem ? { kem } : {}) });
+    const m = add(c, { from: "nv", by: v.id, text, sig: via === "troly" ? BOT_SIGN : signOf(loiCua || v), ...(via ? { via } : {}), ...(kem ? { kem } : {}) });
     const t = turnOf(c);
     if (c.due && t && t.points == null) {
       if (v.id === c.owner) { t.points = R.onTime; v.missed = 0; } else t.helped = true; // manager đỡ hộ: không tính điểm
@@ -151,16 +151,35 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   }
   const react = (v, cid, n, hinh = "❤️") => tha(need(v, cid).id, v.id, n, hinh);
   const khachTha = (zid, n, hinh) => { const c = db.customers.find((x) => x.zid === zid); if (c) tha(c.id, "kh", n, hinh); };
-  // nhắc riêng: chỉ manager và đúng NMG đang giữ khách lúc đó đọc được
-  function note(v, cid, text) {
-    needManager(v);
+  // nhóm Magnet về một khách: manager, NMG đang giữ khách và H·ai nhắn riêng với nhau. NMG nhận khách sau không đọc được đoạn cũ.
+  // them = { via: "hai" } là lời H·ai (by = người nhờ); cau, ky, toi: câu nháp chờ đồng ý, soạn khi tin khách cuối là số toi
+  function note(v, cid, text, them = {}) {
     const c = need(v, cid);
     text = clean(text, 1000);
-    if (!text) throw new Error("Lời nhắc đang trống.");
-    if (!c.owner) throw new Error("Khách chưa có NMG phụ trách.");
-    add(c, { from: "nhac", by: v.id, to: c.owner, text });
+    if (!text) throw new Error("Tin đang trống.");
+    const m = add(c, { from: "nhac", by: v.id, to: c.owner, text, ...them });
+    if (!them.via) (c.doc ||= {})[v.id] = m.n;
     onChange(c.id);
+    return m;
   }
+  // ---------- nhóm ở trang danh sách: mỗi NMG một nhóm riêng với manager, các NMG không thấy nhau. to "*" = manager nhắn mọi NMG ----------
+  const thayChung = (v, m) => isManager(v) || m.to === v.id || m.to === "*";
+  function nhanChung(v, text, to) {
+    text = clean(text, 1000);
+    if (!agent(v?.id) || v.off) throw new Denied("Chưa đăng nhập.");
+    if (!text) throw new Error("Tin đang trống.");
+    if (!isManager(v)) to = v.id; else { const a = agent(to); if (to !== "*" && (!a || a.off || a.role !== "nmg")) throw new Error("Chưa rõ nhắn cho ai."); }
+    const l = (db.chung ||= []), m = { n: ++db.seq, at: now(), by: v.id, to, text }; l.push(m); if (l.length > 2000) l.shift();
+    v.docChung = m.n; onChange(null);
+  }
+  const chung = (v) => (v.off ? [] : (db.chung || []).filter((m) => thayChung(v, m)).slice(-60).map((m) => ({ n: m.n, at: m.at, from: "nhac", text: m.text, me: m.by === v.id, sig: signOf(agent(m.by)), ...(isManager(v) ? { by: agent(m.by).role === "nmg" ? m.by : null, to: m.to, den: m.to === "*" ? "mọi người" : signOf(agent(m.to)) } : {}) })));
+  function docChung(v) { const n = (db.chung || []).findLast((m) => thayChung(v, m))?.n || 0; if (n > (v.docChung || 0)) { v.docChung = n; onChange(null); } }
+  function docNhom(v, cid) { const c = need(v, cid), l = moiCua(v, c); if (l) { (c.doc ||= {})[v.id] = l.n; onChange(c.id); } }
+  // tin mới nhất trong nhóm do đồng nghiệp nhắn mà người này chưa xem
+  const moiCua = (v, c) => (db.msgs[c.id] || []).findLast((m) => m.from === "nhac" && !m.via && m.by !== v.id && m.n > (c.doc?.[v.id] || 0) && visible(v, m));
+  // câu nháp còn chờ đồng ý
+  const nhap = (v, cid) => { need(v, cid); return (db.msgs[cid] || []).findLast((m) => m.cau && !m.xong && visible(v, m)); };
+  function xongNhap(m, cid) { m.xong = true; m.sua = ++db.seq; onChange(cid); }
   // chuyển hoặc giao lại; chỉ manager mới giao được cho người đã từng giữ khách
   function transfer(v, cid, to, reason) {
     needManager(v);
@@ -225,21 +244,21 @@ export function createCore({ state, now = () => Date.now(), rule = {}, onChange 
   const cx = (m, toi) => { const l = Object.entries(m.cx || {}); return l.length ? { cx: { hinh: [...new Set(l.map((x) => x[1]))], so: l.length, toi: l.some((x) => x[0] === toi) } } : {}; };
   // NMG không thấy SĐT khách, kể cả khi nằm trong tên tệp hay địa chỉ
   const che = (v, m) => { const k = m.kem; return !k ? {} : { kem: isManager(v) || m.from !== "kh" || !k.ten ? k : { ...k, ten: hidePhone(k.ten), ...(k.diachi ? { diachi: hidePhone(k.diachi) } : {}) } }; };
-  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig || m.from === "nhac" ? { sig: m.sig || signOf(agent(m.by)) } : {}), ...che(v, m), ...cx(m, v.id) });
+  const out = (v, m) => ({ n: m.n, at: m.at, from: m.from, text: isManager(v) || m.from !== "kh" ? m.text : hidePhone(m.text), by: m.by && agent(m.by)?.name, me: m.by === v.id, ...(m.via ? { via: m.via } : {}), ...(m.sig || m.from === "nhac" ? { sig: m.via === "hai" ? BOT_SIGN : m.sig || signOf(agent(m.by)) } : {}), ...(m.cau ? { cau: m.cau, ky: m.ky, xong: !!m.xong } : {}), ...che(v, m), ...cx(m, v.id) });
   function row(v, cid) {
     const c = customer(cid);
     if (!canSee(v, c)) return null;
-    const last = (db.msgs[cid] || []).findLast((m) => visible(v, m));
-    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit };
+    const last = (db.msgs[cid] || []).findLast((m) => m.from !== "nhac"), moi = moiCua(v, c);
+    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit, ...(moi ? { moi: { n: moi.n, ten: signOf(agent(moi.by)), text: moi.text.slice(0, 120) } } : {}) };
     return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);
-  const open = (v, cid, limit = 50) => (need(v, cid), (db.msgs[cid] || []).filter((m) => visible(v, m)).slice(-limit).map((m) => out(v, m)));
+  const open = (v, cid, limit = 50) => { need(v, cid); const l = (db.msgs[cid] || []).filter((m) => visible(v, m)), k = [false, true].flatMap((x) => l.filter((m) => (m.from === "nhac") === x).slice(-limit)); return k.sort((a, b) => a.n - b.n).map((m) => out(v, m)); };
   const fresh = (v, cid, after) => (canSee(v, customer(cid)) ? (db.msgs[cid] || []).filter((m) => (m.n > after || m.sua > after) && visible(v, m)).slice(-50).map((m) => out(v, m)) : []);
-  const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(isManager(v) ? {} : { score: score(v.id) }) });
+  const me = (v) => ({ id: v.id, name: v.name, role: v.role, busy: !!v.busy, locked: !!v.locked, ...(() => { const l = (db.chung || []).filter((m) => thayChung(v, m)), x = l.findLast((m) => m.by !== v.id); return { chung: l.at(-1)?.n || 0, chungMoi: !!x && x.n > (v.docChung || 0) }; })(), ...(isManager(v) ? {} : { score: score(v.id) }) });
   const team = (v) => (needManager(v), db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => ({ id: a.id, name: a.name, score: score(a.id), busy: !!a.busy, locked: !!a.locked, holding: db.customers.filter((c) => c.owner === a.id).length })));
   // khách chỉ thấy tin của mình và tin trả lời, không thấy lời nhắc nội bộ
   const customerView = (zid) => { const c = db.customers.find((x) => x.zid === zid); return c ? (db.msgs[c.id] || []).filter((m) => m.from !== "nhac").slice(-50).map((m) => ({ n: m.n, at: m.at, me: m.from === "kh", text: m.sig ? `${m.text}  —${m.sig}`.trim() : m.text, ...(m.kem ? { kem: m.kem } : {}), ...cx(m, "kh") })) : []; };
 
-  return { db, rule: R, agent, signOf, hidePhone, moTa, incoming, datHinh, send, react, khachTha, note, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
+  return { db, rule: R, BOT_SIGN, agent, signOf, hidePhone, moTa, incoming, datHinh, send, react, khachTha, note, nhanChung, chung, docChung, docNhom, nhap, xongNhap, transfer, mark, unlock, busy, sync, tick, row, list, open, fresh, me, team, score, customerView, zidOf: (cid) => customer(cid)?.zid };
 }

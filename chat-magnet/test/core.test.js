@@ -42,7 +42,7 @@ test("NMG không đọc, không nhắn, không thấy được khách của NMG 
   assert.throws(() => core.mark(x, k2, "report", "x"), Denied);
   assert.equal(core.row(x, k2), null);
   assert.deepEqual(core.fresh(x, k2, 0), []);
-  for (const f of [() => core.note(x, k1, "x"), () => core.transfer(x, k1, y.id), () => core.team(x), () => core.unlock(x, x.id)]) assert.throws(f, Denied);
+  for (const f of [() => core.note(x, k2, "x"), () => core.docNhom(x, k2), () => core.nhap(x, k2), () => core.transfer(x, k1, y.id), () => core.team(x), () => core.unlock(x, x.id)]) assert.throws(f, Denied);
   let same; try { core.open(x, "K999"); } catch (e) { same = e.message; }
   assert.throws(() => core.open(x, k2), { message: same }); // không dò được khách có tồn tại hay không
 });
@@ -87,6 +87,17 @@ test("đã trả lời thì không tự chuyển; khách chờ quá 2 giờ ch�
   core.tick();
   assert.equal(core.row(m, k).late, false);
   assert.equal(owner(k), "n1");
+});
+
+test("nhóm Magnet: manager và NMG nhắn hai chiều, báo tin chưa xem, không lẫn vào danh sách và chat khách", () => {
+  const { core, a, m } = setup(), k = core.incoming("z1", "K", "alo"), h = a("n1");
+  core.note(m, k, "hỏi ngân sách nhé"); core.note(h, k, "dạ chị, 10 tỷ ạ");
+  assert.deepEqual(core.open(m, k).filter((x) => x.from === "nhac").map((x) => [x.sig, x.me]), core.open(h, k).filter((x) => x.from === "nhac").map((x) => [x.sig, !x.me]));
+  assert.equal(core.row(h, k).moi, undefined); assert.equal(core.row(m, k).moi.text, "dạ chị, 10 tỷ ạ");
+  core.docNhom(m, k); assert.equal(core.row(m, k).moi, undefined);
+  assert.equal(core.row(m, k).last, "alo"); assert.equal(core.customerView("z1").length, 1);
+  for (let i = 0; i < 60; i++) core.note(h, k, `n${i}`);
+  assert.ok(core.open(h, k).some((x) => x.text === "alo"), "nhắn nội bộ nhiều không đẩy mất tin của khách");
 });
 
 test("lời nhắc riêng: khách không thấy, NMG nhận khách sau cũng không thấy", () => {
@@ -157,4 +168,13 @@ test("giao sát giờ nghỉ: hạn dời sang 8:15 sáng hôm sau", () => {
   assert.equal(core.row(a("n1"), k).due, Date.UTC(2026, 11, 27, 1, 15));
   t.now = Date.UTC(2026, 11, 27, 1, 1); core.tick();
   assert.equal(owner(k), "n1");
+});
+
+test("nhóm ở trang danh sách: NMG chỉ thấy lời mình và manager, không thấy NMG khác; nhắn chung thì ai cũng thấy", () => {
+  const { core, a, m } = setup(), [x, y] = [a("n1"), a("n2")], tin = (v) => core.chung(v).map((t) => t.text);
+  core.nhanChung(x, "em đang gọi khách", "n2"); core.nhanChung(m, "gọi ngay nhé", "n1"); core.nhanChung(m, "mọi người ơi họp 5 giờ", "*");
+  assert.deepEqual(tin(x), ["em đang gọi khách", "gọi ngay nhé", "mọi người ơi họp 5 giờ"]); assert.deepEqual(tin(y), ["mọi người ơi họp 5 giờ"]); assert.equal(tin(m).length, 3);
+  assert.doesNotMatch(JSON.stringify(core.chung(x)), /"(to|by|den)"/);
+  assert.equal(core.me(y).chungMoi, true); core.docChung(y); assert.equal(core.me(y).chungMoi, false); assert.equal(core.me(m).chungMoi, false);
+  assert.throws(() => core.nhanChung(m, "alo"), /nhắn cho ai/); assert.throws(() => core.nhanChung({ id: "la" }, "x"));
 });

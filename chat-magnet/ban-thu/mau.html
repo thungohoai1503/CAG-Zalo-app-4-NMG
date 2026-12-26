@@ -73,7 +73,7 @@ function chay(luu) {
     ui?.close(); nghe = null; seq = core.db.seq; veVai(); veZalo();
     ui = mount($("app"), { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
       tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
-      act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.draft(v(), d.id, d.dan, d.cu), note: () => core.note(v(), d.id, d.text), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+      act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text)), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text), doc: () => core.docNhom(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
   }
   $("f-zl").onsubmit = (e) => { e.preventDefault(); const t = $("tin-zl").value; $("tin-zl").value = ""; bot.hear(nv, t); };
   $("ok").onclick = () => bot.hear(nv, "OK");

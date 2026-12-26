@@ -35,7 +35,7 @@ function loiRieng(cau, { boss, khach, nmg }) {
   if (!boss) {
     const m = b.match(/^(?:da )?(?:(?:bao|bao cao|ghi) ket qua(?=[\s:,.]|$)|ket qua *:)/);
     if (m && !/^[\s:]*cho (khach|anh|chi)/.test(b.slice(m[0].length))) return { viec: "report", text: lay(m[0].length) };
-    return /^(nhan|nhac) rieng( |:|$)/.test(b) ? { viec: "rieng" } : null;
+    return null;
   }
   const m = b.match(/^(?:em )?(?:nhan|nhac|dan|noi|bao|nho|hoi)( tin)?( rieng| noi bo)?(?: voi| cho)?(?=[\s:,]|$)[\s:,]*/);
   if (!m) return null;
@@ -69,6 +69,25 @@ export function hieu(cau, { boss = false, khach = "", nmg = [], doi = "" } = {})
   if (boss && (m = k.match(/^(?:moi|gui link|lay link|tao link)(?: (.+?))? dang nhap$/))) return { viec: "moi", ai: m[1] ? tim(m[1]) : [], ten: m[1] };
   return { viec: "dan" };
 }
+// Trong nhóm về một khách, câu không phải lời nhờ quen thuộc: là nói với H·ai hay đồng nghiệp nói với nhau?
+// sau: tin ngay trước là của H·ai trả lời chính người này. ten: tên đồng nghiệp đã biết trong nhóm
+export function noiVoiHai(cau, { khach = "", ten = [], sau = false } = {}) {
+  const k = boDau(cau).replace(/\s+/g, " ").trim(), kh = boDau(khach).trim();
+  if (/^@?h[·.-]ai(?![a-z])|^@?hai oi/.test(k)) return true;
+  if (ten.some((t) => new RegExp(`^((nhan|nhac|hoi|nho|dan|bao) )?((chi|anh|em|co|chu) )?${boDau(t).trim().split(" ").at(-1)}( |,|:|$)`).test(k))) return false;
+  if (/^(tra loi|soan|viet)( |$)|^noi (them|la|voi (khach|anh ay|chi ay))( |$)|^them /.test(k)) return true;
+  const m = k.match(/^(?:nhan|bao|gui|noi)(?: (?:cho|voi|voi cho))? (.+)/);
+  if (m && (/^(khach|anh ay|chi ay)( |$)/.test(m[1]) || (kh && m[1].startsWith(kh)))) return true;
+  return sau && !/\?$|(^| )oi([ ,]|$)/.test(k);
+}
+// Ở trang danh sách, manager nhắn đồng nghiệp: "Hương ơi…", "Nhắc Hương…", "Mọi người ơi…". Trả về { all } hoặc { ai } hoặc null
+export function goiTen(cau, nmg = []) {
+  const k = boDau(cau).replace(/\s+/g, " ").trim().replace(/^(da|alo) /, "").replace(/^(nhan|nhac|hoi|nho|dan|bao)( tin)?( rieng)?( cho| voi)? /, "").replace(/^(chi|anh|em|co|chu|ban) /, "");
+  if (/^(moi nguoi|ca nhom|cac ban|cac em|tat ca|ca nha)( |,|:|$)/.test(k)) return { all: true };
+  const co = (t) => t && k.startsWith(t) && !/^[a-z0-9]/.test(k.slice(t.length)), du = nmg.filter((a) => co(boDau(a.name).trim())), ai = du.length ? du : nmg.filter((a) => co(boDau(a.name).trim().split(" ").at(-1)));
+  return ai.length ? { ai } : null;
+}
+const boHai = (t) => t.replace(/^@?h[·.-]?ai( ơi)?[\s,:]+/i, "");
 // Câu nhắn cho Magnet ở trang danh sách khách: hỏi về cả danh sách, hoặc nhờ việc cho một khách gọi đúng tên
 export const HOI_DS = /^(con |co )?(ai|(nhung )?khach nao|may khach|bao nhieu khach|tinh hinh|tom tat|danh (sach|muc))( |$)/;
 export function hieuDs(cau, { boss = false, khach = [], nmg = [], doi = "" } = {}) {
@@ -78,11 +97,10 @@ export function hieuDs(cau, { boss = false, khach = [], nmg = [], doi = "" } = {
   if (kh) {
     if (ai[1] && boDau(ai[1].name) === boDau(kh.name)) return { viec: "trung", ten: kh.name };
     const y = hieu(cau, { boss, khach: kh.name, nmg }), ten = boDau(kh.name).trim();
-    if (["soan", "chuyen", "visit", "deposit", "nhan", "report", "rieng"].includes(y.viec)) return { ...y, kh: kh.id };
+    if (["soan", "chuyen", "visit", "deposit", "nhan", "report"].includes(y.viec)) return { ...y, kh: kh.id };
     if (k.endsWith(ten) && /^(mo|xem|vao|chat)( (chat|khach|doan chat|voi|cua))*$/.test(k.slice(0, -ten.length).trim())) return { viec: "mo", kh: kh.id };
     return { viec: "mot", kh: kh.id };
   }
-  if (chung.viec === "rieng") return chung;
   if (["soan", "chuyen", "visit", "deposit", "nhan", "report"].includes(chung.viec) && !/ nao|^hoi /.test(k)) return { viec: "thieu" };
   if (/diem/.test(k)) return { viec: "diem", n: n?.id };
   if (n) return { viec: "loc", loc: "nmg", n: n.id };
@@ -98,7 +116,7 @@ export function mount(root, api) {
   const MAU = ["#0b6bcb", "#7a4fc0", "#0b7a5b", "#b3472f", "#8a5a00", "#a83a78", "#36648b"];
   const avatar = (name, hinh) => { const a = el("span", "av", hinh ? "" : name.trim().split(/\s+/).slice(-2).map((x) => x[0]).join("").toUpperCase()); a.style.background = MAU[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % MAU.length]; a.setAttribute("aria-hidden", "true"); if (hinh) { const i = el("img"); i.src = hinh; i.alt = ""; a.append(i); } return a; };
   const GUI = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.3 10l12 2-12 2z"/></svg>';
-  const MAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.2 6.6A16.500 16.500 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.400M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></svg>';
+
   const now = api.now || Date.now;
   const day = (t) => { const d = new Date(t), n = new Date(now()); return `${hm(t)} ${d.toDateString() === n.toDateString() ? "Hôm nay" : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`; };
   const gon = (t) => (new Date(t).toDateString() === new Date(now()).toDateString() ? hm(t) : new Date(t).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }));
@@ -155,7 +173,9 @@ export function mount(root, api) {
     w.append(b); root.append(w);
   }
   // ---------- khung chat với Magnet: thân rộng hết khung, title chiếm 2/3 phải, 1/3 trái vẫn là title của khách ----------
-  // Chỉ nói chuyện, không có nút. H·ai soạn, người dùng nhắn OK thì mới gửi cho khách. Lời trao đổi giữ trên máy này, tải lại trang là hết.
+  // Ở một khách: nhóm riêng của manager, NMG đang giữ khách và H·ai; tin nằm trên máy chủ, cả nhóm thấy, khách không thấy.
+  // Ở trang danh sách: mỗi NMG một nhóm với manager và H·ai (nhom), mở ra thấy ngay việc cần làm gấp.
+  // loi: phần chỉ người này thấy (lời nhắc, việc của manager, hỏi danh sách), giữ trên máy này; sau = đứng sau tin nhóm số mấy.
   const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgForm = el("form", "send"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
   { const dau = el("header"), gui = el("button", "go mg-gui"), [bang, nutBang, moBang] = camXuc(mgBox, () => mgBox.oninput()), logo = root.querySelector(".logo");
     mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").remove(); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
@@ -165,7 +185,7 @@ export function mount(root, api) {
     for (const x of [who, ten]) x.addEventListener("click", (e) => { if (!e.target.closest("a")) keo(false); }); kMg.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keo(false); } };
     mgBox.oninput = () => { mgBox.style.height = "auto"; mgBox.style.height = `${Math.min(mgBox.scrollHeight + 2, 110)}px`; mgForm.classList.toggle("co", !!mgBox.value.trim()); };
     mgBox.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); mgForm.requestSubmit(); } };
-    mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (cho(cur || "")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); nghe(t); }; }
+    mgForm.onsubmit = (e) => { e.preventDefault(); const t = mgBox.value.trim(); if (!t) return mgBox.focus(); if (!cur && cho("")) return; moBang(false); mgBox.value = ""; mgBox.oninput(); nghe(t); }; }
   function cho(id) { return !!loi.get(id)?.at(-1)?.cho; }
   function keo(mo) {
     const dang = root.classList.contains("keo"); if (mo === dang) return;
@@ -173,17 +193,30 @@ export function mount(root, api) {
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form]) x.inert = mo; // đang bị khung Magnet che
-    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) chua.delete(cur); else nhacDs(); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus(); }
+    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); mgDong.focus(); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus(); }
   }
   // lời nhắc của mọi khách, đọc ở trang danh sách thì coi như đã xem
   function nhacDs() {
-    if (!chua.size) return;
-    const l = loi.get("") || [], can = [...chua.keys()].filter((id) => rows.get(id)?.need), i = l.findIndex((x) => x.cho); loi.set("", l);
-    l.splice(i < 0 ? l.length : i, 0, { text: [...chua.values()].join("\n") }); chua.clear();
+    taiChung();
+    const can = [...chua.keys()].filter((id) => rows.get(id)?.need); chua.clear(); for (const r of moiNhat()) daBao.set(r.id, r.moi.n);
     if (can.length === 1 && !treo.has("")) treo.set("", { doi: "chuyen", kh: can[0] });
   }
+  // tải tin nhóm ở trang danh sách khi có tin mới hơn tin đang giữ
+  async function taiChung() {
+    const n = api.me.chung || 0;
+    if (n > nChung) { nChung = n; try { nhom = await api.act("chung", {}); veMg(); } catch { nChung = 0; return; } }
+    if (!stop && !cur && root.classList.contains("keo") && api.me.chungMoi && docN !== n) { docN = n; Promise.resolve().then(() => api.act("docChung", {})).catch(() => (docN = 0)); }
+  }
+  // việc cần làm ngay, tính từ những khách người này được xem
+  function viecGap() {
+    const l = [...rows.values()].map((r) => [r, r.need ? 0 : r.late ? 1 : r.due && !boss ? 2 : r.wait ? 3 : 9]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1] || a[0].wait - b[0].wait), moi = [...rows.values()].filter((r) => r.moi);
+    return `Em là H·ai. ${l.length ? `Việc cần làm ngay ạ:\n${l.slice(0, 8).map(([r]) => `• ${r.name}: ${status(r)[0].toLowerCase()}${boss && r.owner ? `, ${r.owner} giữ` : ""}`).join("\n")}${l.length > 8 ? `\nvà ${l.length - 8} khách nữa.` : ""}` : "Hiện không có khách nào cần xử lý gấp ạ."}${moi.length ? `\nTin mới về khách:\n${moi.slice(0, 5).map((r) => `• ${r.name}: ${r.moi.ten} nhắn “${r.moi.text}”`).join("\n")}` : ""}`;
+  }
+  // tin đồng nghiệp nhắn trong nhóm mà chưa xem
+  const moiNhat = () => [...rows.values()].filter((r) => r.moi && daBao.get(r.id) !== r.moi.n);
+  function docNhom() { const r = rows.get(cur); if (r?.moi && daDoc !== r.moi.n) { daDoc = r.moi.n; Promise.resolve().then(() => api.act("doc", { id: cur })).catch(() => (daDoc = 0)); } }
   // Magnet nhắc việc: hiện chấm trên logo, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
-  const treo = new Map(), chua = new Map(), daNhac = new Map();
+  const treo = new Map(), chua = new Map(), daNhac = new Map(), daBao = new Map(); let daDoc = 0, nhom = [], nChung = 0, docN = 0, gap = "";
   function nhac(r) {
     const con = r.due && Math.ceil((r.due - now()) / 60000);
     if (r.need) return boss && ["need", `Chưa ai trả lời ${r.name}. Anh/chị muốn giao cho ai ạ?`];
@@ -198,64 +231,99 @@ export function mount(root, api) {
       if (!n) { chua.delete(r.id); continue; }
       if (daNhac.get(r.id) === k) continue;
       const l = loi.get(r.id) || [], i = l.findIndex((x) => x.cho); loi.set(r.id, l); daNhac.set(r.id, k);
-      l.splice(i < 0 ? l.length : i, 0, { text: n[1] }); if (n[0] === "need" && !treo.has(r.id)) treo.set(r.id, { doi: "chuyen" });
+      l.splice(i < 0 ? l.length : i, 0, { text: n[1], sau: r.id === cur ? cuoiNhom() : 1e15 }); if (!treo.has(r.id) && ["need", "wait"].includes(n[0])) treo.set(r.id, n[0] === "need" ? { doi: "chuyen" } : { soan: true });
       if (r.id === cur && root.classList.contains("keo")) veMg(); else chua.set(r.id, n[1]);
     }
-    if (!cur && root.classList.contains("keo") && chua.size) { nhacDs(); veMg(); }
+    if (root.classList.contains("keo")) { if (cur) docNhom(); else { nhacDs(); if (gap !== viecGap()) veMg(); } }
     cham();
   }
   function cham() {
-    const b = root.querySelector(".logo"), co = cur ? chua.has(cur) : chua.size > 0;
-    b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", "Chat với Magnet" + (co ? ", có lời nhắc mới" : ""));
+    const b = root.querySelector(".logo"), co = cur ? chua.has(cur) || (!!rows.get(cur)?.moi && !root.classList.contains("keo")) : chua.size + moiNhat().length > 0 || (!!api.me.chungMoi && !root.classList.contains("keo"));
+    b.classList.toggle("co-nhac", co); b.setAttribute("aria-label", "Chat với Magnet" + (co ? ", có tin mới" : ""));
   }
-  const quen = (id) => { loi.delete(id); treo.delete(id); chua.delete(id); daNhac.delete(id); };
+  const quen = (id) => { loi.delete(id); treo.delete(id); chua.delete(id); daNhac.delete(id); daBao.delete(id); };
   function veMg() {
     if ((cur && !rows.has(cur)) || !root.classList.contains("keo")) return;
-    const l = loi.get(cur || "") || [];
-    mgLog.replaceChildren(...[{ text: !cur ? "Em là H·ai. Anh/chị muốn hỏi gì về danh sách khách ạ?" : api.hai ? "Em là H·ai. Anh/chị cần em giúp gì ạ?" : "H·ai chưa được bật." }, ...l].map((m) => {
-      const b = el("div", m.me ? "tb toi" : "tb"); b.append(el("p", "", m.text));
-      if (m.cau) { const c = el("p", "cau", m.cau); c.append("  ", el("span", "sig", `—${m.ky}`)); b.append(c); if (m === l.at(-1)) b.append(el("p", "duoi", "Anh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.")); }
+    const r = rows.get(cur), l = [...(loi.get(cur || "") || [])], tin = cur ? seen.filter((m) => m.from === "nhac") : nhom, hai = "Em là H·ai. ";
+    const dau = { text: !cur ? (gap = viecGap()) : `${api.hai ? hai : ""}${boss ? (r.owner ? `${r.owner}, anh/chị` : "Anh/chị") : "Anh/chị, manager"}${api.hai ? " và em" : ""} nhắn riêng về ${r.name} ở đây, ${r.name} không thấy ạ.` }, ds = [dau];
+    for (const m of tin) { while (l.length && (l[0].sau || 0) < m.n) ds.push(l.shift()); ds.push(m); }
+    ds.push(...l);
+    mgLog.replaceChildren(...ds.map((m) => {
+      const ai = m.via === "hai", toi = m.me && !ai, b = el("div", `tb${toi ? " toi" : ""}${m.wait ? " wait" : ""}`), p = el("p", "", m.text); b.append(p);
+      if (m.n && !toi && !m.cau) p.append("  ", el("span", "sig", `—${m.sig}`)); // người khác nhắn: ký tên ở cuối như trong chat với khách
+      if (m.cau) { const c = el("p", "cau", m.cau); c.append("  ", el("span", "sig", `—${m.ky}`)); b.append(c); if (!m.xong && m === tin.at(-1)) b.append(el("p", "duoi", "Anh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.")); }
       if (m.kem) for (const k of m.kem) b.append(veKem(k, (i) => xemAnh(k.ds[i].src)));
+      if (toi && m.den) b.append(el("small", "", `Gửi ${m.den}`));
+      if (cur && m.rieng) b.append(el("small", "", "Chỉ mình anh/chị thấy"));
       return b;
     }));
     mgLog.scrollTop = mgLog.scrollHeight;
     mgBox.oninput();
   }
-  const tinCuoi = () => seen.findLast((m) => m.from !== "nhac")?.n || 0;
-  // một lời nhắn cho Magnet. treo: việc đang chờ người dùng đồng ý (ok) hoặc chọn tên (doi)
+  const cuoiNhom = () => (cur ? seen.findLast((m) => m.from === "nhac") : nhom.at(-1))?.n || 0;
+  // một lời nhắn trong khung Magnet. treo: việc riêng đang chờ người này đồng ý (ok), chọn tên (doi) hoặc nhờ soạn (soan)
   function nghe(t) {
     const id = cur || "", tat = [...rows.values()].sort((a, b) => b.at - a.at), nmg = boss ? api.team() : [], cho1 = treo.get(id), o = { boss, khach: rows.get(cur)?.name, nmg, doi: ["nhan", "report"].includes(cho1?.doi) ? "" : cho1?.doi }, hoiDs = () => hieuDs(t, { ...o, khach: tat });
     let y = cur ? hieu(t, o) : hoiDs();
     if (["nhan", "report"].includes(cho1?.doi) && ["dan", "chua", "mot", "loc", "thieu", "tomtat"].includes(y.viec)) y = { viec: cho1.doi, ai: [], text: t, kh: cho1.kh }; // đang hỏi "nhắn gì ạ?"
     if (cur && y.viec === "dan" && HOI_DS.test(boDau(t))) { const z = hoiDs(); if (["loc", "tomtat"].includes(z.viec)) y = z; }
     const r = rows.get(cur || y.kh || cho1?.kh), ds = nmg.filter((a) => a.id !== r?.ownerId);
-    const l = loi.get(id) || [], cau = l.findLast((x) => x.cau && !x.xong), dap = (text, them) => { if (loi.get(id) !== l) return; l.push({ text, ...them }); if ((cur || "") === id) veMg(); };
-    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x }); if ((cur || "") === id) veMg(); }); };
-    const hoiLai = (text, ok) => { treo.set(id, { ok }); dap(`${text} Anh/chị nhắn OK để em làm, không thì nhắn Không ạ.`); };
+    const l = loi.get(id) || [], them = (x) => l.push({ sau: cuoiNhom(), ...x }), dap = (text, x) => { if (loi.get(id) !== l) return; them({ text, rieng: true, ...x }); if ((cur || "") === id) veMg(); };
+    const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true, sau: cuoiNhom() }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x, rieng: true, sau: doi.sau }); if ((cur || "") === id) veMg(); }); };
+    const hoiLai = (text, ok) => { treo.set(id, { ok, lai: () => hoiLai(text, ok), sau: cuoiNhom() }); dap(`${text} Anh/chị nhắn OK để em làm, không thì nhắn Không ạ.`); };
     const chon = (text, doi, d) => { treo.set(id, { doi, kh: r?.id }); dap(`${text}\n${d.map((a) => `• ${a.name}${doi === "chuyen" ? `: điểm ${a.score}, ${a.holding} khách${a.locked ? ", đang ngưng nhận" : a.busy ? ", đang bận" : ""}` : ""}`).join("\n")}`); };
-    if (cur && ["soan", "vietlai", "dan"].includes(y.viec)) { const go = box.value.trim(); treo.delete(id); return y.viec === "dan" ? hoi(t, t) : y.viec === "vietlai" && go ? hoi(t, go) : hoi(t, ""); }
-    loi.set(id, l); l.push({ me: true, text: t }); treo.delete(id);
-    if (y.viec === "ok") {
-      if (cho1?.ok) return cho1.ok();
-      if (!cur) return dap("Dạ chưa có việc nào đang chờ anh/chị đồng ý ạ.");
-      if (!cau) return dap(`Dạ em chưa có câu nào để gửi ${r.name}. Anh/chị nhắn em câu muốn nói nhé.`);
-      // đoạn chat đã khác lúc soạn: đọc lại rồi mới gửi
-      if (tinCuoi() !== cau.n) { const m = seen.findLast((x) => x.from !== "nhac"); cau.n = tinCuoi(); return dap(`Đoạn chat vừa có tin mới${m?.text ? ` của ${m.from === "kh" ? r.name : m.sig}: “${m.text}”` : ""}. Anh/chị vẫn muốn gửi câu này thì nhắn OK lần nữa ạ.`); }
-      cau.xong = true;
-      return lam("send", { text: cau.cau }, `Dạ em đã gửi ${r.name} rồi ạ.`).then(() => { if (l.at(-1).text.startsWith("Em chưa làm được")) cau.xong = false; });
+    loi.set(id, l); treo.delete(id);
+    if (cur) {
+      const nhom = seen.filter((m) => m.from === "nhac"), cuoi = nhom.at(-1), nhap = nhom.findLast((m) => m.cau && !m.xong), k = boDau(t), rieng = cho1?.ok && ["ok", "khong"].includes(y.viec), noi = () => guiNhom(t).catch(() => {});
+      if (rieng && y.viec === "ok" && cho1.sau !== cuoiNhom()) { them({ me: true, text: t }); return cho1.lai(); } // trong nhóm vừa có tin mới: OK có thể là trả lời đồng nghiệp
+      if (!rieng) {
+        if (y.viec === "ok" && cho1?.soan) return hoi(t, "");
+        // OK và Không chỉ dành cho câu nháp khi nháp là tin cuối, hoặc nói rõ "gửi", "đừng gửi"
+        if (["ok", "khong"].includes(y.viec)) {
+          if (nhap && (cuoi === nhap || /gui|huy/.test(k))) return guiNhom(t).then(() => api.act(y.viec === "ok" ? "duyet" : "thoi", { id, n: nhap.n })).catch((e) => dap(e.message || "Em chưa làm được. Anh/chị thử lại nhé."));
+          if (y.viec === "ok" && /gui/.test(k)) { them({ me: true, text: t }); return dap(`Dạ em chưa có câu nào để gửi ${r.name}. Anh/chị nhắn em câu muốn nói nhé.`); }
+          return noi().then(() => nhap && y.viec === "ok" && dap(`Câu nháp gửi ${r.name} vẫn đang chờ. Anh/chị nhắn “Gửi đi” thì em gửi ạ.`));
+        }
+        if (y.viec === "sua" && nhap) return guiNhom(t).then(() => dung(nhap)).catch(() => {});
+        if (api.hai && ["soan", "vietlai"].includes(y.viec)) return hoi(t, y.viec === "vietlai" ? box.value.trim() : "");
+        const ten = [r.owner, ...nhom.filter((m) => !m.me && m.via !== "hai").map((m) => m.sig)].filter(Boolean);
+        if (y.viec === "dan" && api.hai && noiVoiHai(t, { khach: r.name, ten, sau: cuoi?.via === "hai" && cuoi.me })) return hoi(t, boHai(t));
+        const la = y.viec === "nhan" && y.ai.length && !y.ai.some((a) => a.id === r.ownerId);
+        if (["dan", "sua", "soan", "vietlai"].includes(y.viec) || (y.viec === "nhan" && !la) || (!boss && ["chuyen", "visit", "deposit", "moi"].includes(y.viec))) return noi();
+        if (y.viec === "report" && y.text) return Promise.resolve().then(() => api.act("mark", { id, what: "report", text: y.text })).catch((e) => dap(e.message));
+      }
     }
-    if (y.viec === "khong") { if (!cho1?.ok && cau) cau.xong = true; return dap(cho1?.ok || !cur ? "Dạ em không làm nữa ạ." : `Dạ em không gửi. Anh/chị muốn nói gì với ${r.name} ạ?`); }
+    if (!cur) {
+      const chot = cho1?.ok && y.viec === "ok";
+      if (chot && cho1.sau !== cuoiNhom()) { them({ me: true, text: t }); return cho1.lai(); }
+      // ai đang nói với ai: gọi tên đồng nghiệp, trả lời tin vừa tới, hoặc câu H·ai không nhận ra
+      const cuoi = nhom.at(-1), traLoi = cuoi && !cuoi.me && (l.at(-1)?.sau ?? 0) < cuoi.n, goi = boss && goiTen(t, nmg), hoiAi = /\?\s*$|(^| )(may|bao nhieu|the nao|sao roi|ra sao)( |$)/.test(boDau(t)) && !/(^| )oi([ ,]|$)/.test(boDau(t));
+      const gui = (to) => guiNhom(t, to).catch(() => {});
+      if (cho1?.nhanGi) { const g = goiTen(t, nmg); if (g && (g.all || g.ai.length === 1)) return guiNhom(cho1.nhanGi, g.all ? "*" : g.ai[0].id).catch(() => {}); }
+      if (goi && !(hoiAi && ["loc", "diem"].includes(y.viec)) && !(y.viec === "nhan" && r) && !["moi", "chuyen"].includes(y.viec)) {
+        if (goi.all) return gui("*");
+        if (goi.ai.length === 1) return gui(goi.ai[0].id);
+        them({ me: true, text: t }); return chon("Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em ạ:", "", goi.ai), void treo.set(id, { nhanGi: t });
+      }
+      const chuyen = !/^@?(h[·.-]ai|hai oi)/.test(boDau(t)) && (["chua", "dan"].includes(y.viec) || (y.viec === "mot" && !hoiAi && boDau(t).trim() !== boDau(r.name)) || (["ok", "khong"].includes(y.viec) && !cho1?.ok && traLoi) || (!boss && ["thieu", "chuyen", "visit", "deposit", "nhan"].includes(y.viec)));
+      if (chuyen && !boss) return gui();
+      if (chuyen) {
+        const to = traLoi ? cuoi.by : y.viec === "mot" ? r.ownerId : null; if (to) return gui(to);
+        them({ me: true, text: t }); treo.set(id, { nhanGi: t }); return dap("Anh/chị nhắn câu này cho ai ạ? Nhắn tên NMG, hoặc “Mọi người”.");
+      }
+    }
+    them({ me: true, text: t }); if (cur) veMg();
+    if (y.viec === "ok") return cho1?.ok ? cho1.ok() : dap("Dạ chưa có việc nào đang chờ anh/chị đồng ý ạ.");
+    if (y.viec === "khong") return dap("Dạ em không làm nữa ạ.");
     if (["loc", "tomtat", "diem", "mot", "mo", "thieu", "trung", "chua"].includes(y.viec) || (!cur && ["giup", "soan"].includes(y.viec))) return danhMuc(y, r, tat, nmg, dap);
-    if (y.viec === "rieng") return dap("Dạ em chưa nhắn riêng cho manager được. Anh/chị nhắn “Báo kết quả: …” thì manager đọc được ạ.");
     if (y.viec === "report") return y.text ? lam("mark", { what: "report", text: y.text }, `Dạ em đã báo kết quả: “${y.text}”. ${r.name} không thấy câu này ạ.`) : (treo.set(id, { doi: "report", kh: r.id }), dap(`${r.name} cần gì, hẹn khi nào ạ?`));
     if (y.viec === "nhan") {
       if (!r.owner) return dap(`${r.name} chưa có NMG phụ trách. Anh/chị giao khách trước rồi em nhắn ạ.`);
-      if (y.ai.length && !y.ai.some((a) => a.id === r.ownerId)) return dap(`${r.name} đang do ${r.owner} giữ, nên em chỉ nhắn riêng ${r.owner} về khách này được ạ.`);
+      if (y.ai.length && !y.ai.some((a) => a.id === r.ownerId)) return dap(`${r.name} đang do ${r.owner || "chưa ai"} giữ, nên ở đây chỉ nhắn được với ${r.owner || "em"} thôi ạ.`);
       if (!y.text) { treo.set(id, { doi: "nhan", kh: r.id }); return dap(`Anh/chị muốn nhắn gì cho ${r.owner} ạ?`); }
-      return lam("note", { text: y.text }, `Dạ em đã nhắn riêng ${r.owner}: “${y.text}”. ${r.name} không thấy câu này ạ.`);
+      return lam("note", { text: y.text }, `Dạ em đã nhắn ${r.owner} trong nhóm của ${r.name}: “${y.text}”.`);
     }
-    if (y.viec === "sua") return cau ? dung(cau) : dap("Dạ em chưa có câu nào để anh/chị sửa ạ.");
-    if (y.viec === "giup") return dap(`Anh/chị cứ nhắn như nói chuyện ạ, ví dụ:\n• Soạn câu trả lời\n• Nói thêm là cuối tuần có xe đón\n• OK, để em gửi cho ${r.name}\n• Để tôi sửa\n• Xem ảnh, tệp, link${boss ? `\n• Nhắc ${r.owner || "Hương"} hỏi ngân sách nhé\n• Chuyển khách cho Tuấn\n• Khách đã tham quan\n• Khách đã cọc\n• Mời Tuấn đăng nhập` : "\n• Báo kết quả: khách cần 3 phòng ngủ"}`);
+    if (y.viec === "giup") return dap(`Anh/chị cứ nhắn như nói chuyện, cả nhóm cùng thấy. Cần em thì nhắn, ví dụ:\n• Soạn câu trả lời\n• Nói thêm là cuối tuần có xe đón\n• OK, để em gửi cho ${r.name}\n• Để tôi sửa\n• Xem ảnh, tệp, link${boss ? `\n• Chuyển khách cho Tuấn\n• Khách đã tham quan\n• Khách đã cọc\n• Mời Tuấn đăng nhập` : "\n• Báo kết quả: khách cần 3 phòng ngủ"}`);
     if (y.viec === "kho") { const kem = seen.map((m) => m.kem).filter((k) => ["anh", "tep", "link", "vitri"].includes(k?.loai)); return dap(kem.length ? `Dạ đây là ảnh, tệp và link trong đoạn chat với ${r.name}:` : `Đoạn chat với ${r.name} chưa có ảnh hay tệp nào ạ.`, { kem }); }
     if (!boss) return dap("Dạ việc này manager mới làm được ạ.");
     if (y.viec === "chuyen") {
@@ -279,27 +347,32 @@ export function mount(root, api) {
   function danhMuc(y, r, tat, nmg, dap) {
     const dong = (x) => `• ${x.name}: ${status(x)[0].toLowerCase()}${boss && x.owner && y.loc !== "nmg" ? `, ${x.owner} giữ` : ""}`, ke = (dau, l) => dap(l.length ? `${dau} (${l.length} khách):\n${l.slice(0, 10).map(dong).join("\n")}${l.length > 10 ? `\nvà ${l.length - 10} khách nữa.` : ""}` : `${dau}: chưa có khách nào ạ.`);
     const loc = (k) => tat.filter((x) => (k === "wait" ? x.wait || x.need : x[k])), a = nmg.find((x) => x.id === y.n);
-    if (y.viec === "mo" || y.viec === "soan") { const id = r.id; keo(false); return show(id).then(() => { if (y.viec === "soan" && cur === id) { keo(true); if (!cho(id)) hoi("Soạn câu trả lời giúp", ""); } }); }
+    if (y.viec === "mo" || y.viec === "soan") { const id = r.id; keo(false); return show(id).then(() => { if (y.viec === "soan" && cur === id) { keo(true); hoi("Soạn câu trả lời giúp", ""); } }); }
     if (y.viec === "mot") return dap(`${dong(r).slice(2)}.${r.last ? `\nTin cuối: “${r.last}”` : ""}\nAnh/chị nhắn “Mở ${r.name}” để vào chat ạ.`);
     if (y.viec === "trung") return dap(`Có mấy khách cùng tên ${y.ten}. Anh/chị mở đúng khách rồi nhắn em ở đó giúp em ạ.`);
     if (y.viec === "thieu") return dap("Anh/chị nhắn kèm tên khách giúp em ạ.");
     if (y.viec === "diem") return dap(boss ? `Điểm CSKH:\n${(a ? [a] : [...nmg].sort((p, q) => q.score - p.score)).map((x) => `• ${x.name}: ${x.score}, đang giữ ${x.holding} khách`).join("\n")}` : `Điểm CSKH của anh/chị là ${api.me.score} ạ.`);
     if (y.viec === "loc") return y.loc === "nmg" ? ke(`${a.name} đang giữ`, tat.filter((x) => x.ownerId === a.id)) : ke({ wait: "Đang chờ trả lời", late: "Chờ quá 2 giờ", need: "Chưa giao cho ai", visit: "Đã tham quan", deposit: "Đã cọc" }[y.loc], loc(y.loc));
     if (y.viec === "tomtat") return dap([`Anh/chị có ${tat.length} khách ạ:`, ...[["wait", "chờ trả lời"], ["late", "chờ quá 2 giờ"], ...(boss ? [["need", "chưa giao cho ai"]] : []), ["visit", "đã tham quan"], ["deposit", "đã cọc"]].map(([k, t]) => `• ${loc(k).length} ${t}`)].join("\n"));
-    dap(`${y.viec === "chua" ? "Em chưa hiểu câu này. " : ""}Anh/chị hỏi được em, ví dụ:\n• Ai đang chờ trả lời?\n• Khách nào quá 2 giờ?\n• Tình hình hôm nay\n• Mở Minh Anh\n• Soạn cho Minh Anh${boss ? "\n• Khách nào chưa giao?\n• Tuấn đang giữ mấy khách?\n• Chuyển Minh Anh cho Tuấn\n• Điểm của các NMG\n• Mời Tuấn đăng nhập" : "\n• Điểm của tôi"}`);
+    dap(`${y.viec === "chua" ? "Em chưa hiểu câu này. " : ""}Anh/chị nhắn được ${boss ? "NMG (“Hương ơi…”, “Mọi người ơi…”)" : "manager"} ở đây, hoặc hỏi em, ví dụ:\n• Ai đang chờ trả lời?\n• Khách nào quá 2 giờ?\n• Tình hình hôm nay\n• Mở Minh Anh\n• Soạn cho Minh Anh${boss ? "\n• Khách nào chưa giao?\n• Tuấn đang giữ mấy khách?\n• Chuyển Minh Anh cho Tuấn\n• Điểm của các NMG\n• Mời Tuấn đăng nhập" : "\n• Điểm của tôi"}`);
+  }
+  // nhắn vào nhóm: hiện ngay, không chờ máy chủ; lỗi thì trả chữ về ô nhập
+  async function guiNhom(text, to) {
+    const id = cur || "", l = loi.get(id) || [], b = { me: true, wait: true, text, sau: 1e15 }; loi.set(id, l); l.push(b); veMg();
+    try { if (id) await api.act("note", { id, text }); else { await api.act("nhanChung", { text, to }); nChung = 0; nhom = await api.act("chung", {}); } } catch (e) { if ((cur || "") === id && !mgBox.value) mgBox.value = text; say(e.message || "Chưa gửi được. Thử lại nhé.", true); throw e; } finally { l.splice(l.indexOf(b), 1); if ((cur || "") === id) veMg(); }
   }
   async function hoi(noi, dan) {
-    const id = cur, l = loi.get(id) || [], n = tinCuoi(), cu = dan ? l.findLast((x) => x.cau && !x.xong)?.cau || (box.value.trim() !== dan ? box.value.trim() : "") : "", doi = { text: "Em đang soạn…", cho: true }, ten = rows.get(id).name;
-    loi.set(id, l); l.push({ me: true, text: noi }, doi); veMg();
-    let tra;
-    try { const { text } = await api.act("soan", { id, dan, cu }); tra = text ? { text: `Em sẽ gửi cho ${ten}:`, cau: text, n, ky: text === dan ? api.me.name.trim().split(/\s+/).at(-1) : "H·ai" } : { text: `Em chưa có thông tin này. Anh/chị muốn trả lời ${ten} thế nào ạ?` }; } catch (e) { tra = { text: e.message || "Em chưa soạn được. Anh/chị thử lại nhé." }; }
+    const id = cur, go = box.value.trim(); try { await guiNhom(noi); } catch { return; }
+    const l = loi.get(id), doi = { text: "Em đang soạn…", cho: true, sau: 1e15 }; if (!l) return;
+    l.push(doi); if (cur === id) veMg();
+    let loiBao;
+    try { await api.act("soan", { id, dan, cu: dan && go !== dan ? go : "" }); } catch (e) { loiBao = e.message || "Em chưa soạn được. Anh/chị thử lại nhé."; }
     if (loi.get(id) !== l) return; // khách đã chuyển đi
-    if (tra.cau) for (const x of l) if (x.cau) x.xong = true; // chỉ câu mới nhất mới gửi được
-    l.splice(l.indexOf(doi), 1, tra); if (cur === id) veMg();
+    l.splice(l.indexOf(doi), 1, ...(loiBao ? [{ text: loiBao, rieng: true, sau: cur === id ? cuoiNhom() : 1e15 }] : [])); if (cur === id) veMg();
   }
   function dung(c) {
-    const cu = box.value.trim(); c.xong = true;
-    if (cu && cu !== c.cau) loi.get(cur).push({ text: `Câu anh/chị gõ dở, em giữ lại ở đây: “${cu}”` });
+    const cu = box.value.trim(), id = cur; Promise.resolve().then(() => api.act("thoi", { id, n: c.n, sua: true })).catch(() => {});
+    if (cu && cu !== c.cau) loi.get(id).push({ text: `Câu anh/chị gõ dở, em giữ lại ở đây: “${cu}”`, rieng: true, sau: cuoiNhom() });
     keo(false); box.value = c.cau; size(); box.focus();
   }
 
@@ -352,8 +425,6 @@ export function mount(root, api) {
     // địa chỉ web trong tin bấm được
     p.append(...m.text.split(/(https:\/\/[^\s"<>]+)/).filter(Boolean).map((x) => { if (!/^https:\/\//.test(x)) return x; const a = el("a", "", x); a.href = x; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }));
     if (m.sig) p.append(m.text ? "  " : "", el("span", "sig", `—${m.sig}`));
-    // lời nhắc nội bộ: con mắt gạch chéo sau chữ ký = khách không thấy
-    if (m.from === "nhac") { const i = el("span", "an"); i.innerHTML = MAT; i.title = "Khách không thấy"; i.setAttribute("role", "img"); i.setAttribute("aria-label", "Nội bộ, khách không thấy"); (p.querySelector(".sig") || p).append(" ", i); }
     if (p.firstChild) b.append(p);
     b.append(t);
     if (m.cx) { const c = el("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`); c.setAttribute("aria-label", `${m.cx.so} cảm xúc`); b.append(c); }
@@ -369,8 +440,8 @@ export function mount(root, api) {
     // tin tới trong lúc đang mở đoạn chat: gộp lại rồi xếp đúng thứ tự
     if (first) { const early = seen; seen = []; lastAt = 0; log.replaceChildren(); list = [...list, ...early.filter((m) => !list.some((x) => x.n === m.n))].sort((a, b) => a.n - b.n); }
     // tin cũ có thay đổi (thả cảm xúc): vẽ lại đúng tin đó, không kéo màn hình
-    else list = list.filter((m) => { const i = seen.findIndex((x) => x.n === m.n), b = log.querySelector(`[data-n="${m.n}"]`); if (i < 0) return true; seen[i] = m; if (b) { const f = b.contains(document.activeElement), x = bubble(m); b.replaceWith(x); if (f) x.querySelector(".tim")?.focus(); } return false; });
-    seen.push(...list);
+    else list = list.filter((m) => { const i = seen.findIndex((x) => x.n === m.n), b = log.querySelector(`[data-n="${m.n}"]`); if (i < 0) return true; seen[i] = m; if (m.from === "nhac") veMg(); if (b) { const f = b.contains(document.activeElement), x = bubble(m); b.replaceWith(x); if (f) x.querySelector(".tim")?.focus(); } return false; });
+    seen.push(...list); veMg(); list = list.filter((m) => m.from !== "nhac"); // tin nội bộ chỉ hiện trong khung Magnet
     const near = first || log.scrollHeight - log.scrollTop - log.clientHeight < 60, f = document.createDocumentFragment();
     let mine = false;
     for (const m of list) if (!log.querySelector(`[data-n="${m.n}"]`)) { if (m.at - lastAt > 36e5 || new Date(m.at).toDateString() !== new Date(lastAt).toDateString()) f.append(el("h2", "ngay", day(m.at))); lastAt = m.at; f.append(bubble(m)); mine ||= m.me; }

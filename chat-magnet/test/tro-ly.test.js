@@ -183,3 +183,18 @@ test("ảnh, vị trí, sticker: chỉ giữ trường đã biết, che SĐT tro
   assert.equal(s.core.open(a, "K1")[0].cx, undefined);
   assert.throws(() => s.core.react(a, "K1", m.n, "<b>"), /Không thả/);
 });
+
+test("nhóm Magnet: H·ai soạn, người kia đồng ý được; có tin mới thì hỏi lại; không gửi hai lần; nội bộ không tới AI", async () => {
+  const s = setup(soanMau, 2); await s.kh("A", "lô 29 ở đâu");
+  let nhan; const h = createDraft({ core: s.core, soan: (x) => { nhan = x; return soanMau(x); } }), a = s.core.agent("n1"), nhom = (v) => s.core.open(v, "K1").filter((m) => m.from === "nhac");
+  s.core.note(s.m, "K1", "khách này nội bộ giảm 5%");
+  await h.soanNhom(a, "K1"); assert.doesNotMatch(JSON.stringify(nhan), /giảm 5%/);
+  const n1 = nhom(s.m).at(-1); assert.match(n1.cau, /mặt sông/); assert.deepEqual([n1.sig, n1.ky, n1.xong], ["H·ai", "H·ai", false]);
+  assert.deepEqual(s.got("A"), [], "chưa đồng ý thì chưa gửi");
+  await s.kh("A", "có gần trường không"); h.duyet(s.m, "K1", n1.n);
+  assert.deepEqual(s.got("A"), []); const n2 = nhom(a).at(-1); assert.match(n2.text, /gần trường/); assert.equal(n2.cau, n1.cau);
+  h.duyet(s.m, "K1", n2.n); assert.match(s.got("A").at(-1), /  —H·ai$/); assert.throws(() => h.duyet(a, "K1", n2.n), /đã gửi/); assert.equal(s.got("A").length, 1);
+  await h.soanNhom(a, "K1", "Dạ em gọi anh sau ạ"); assert.equal(nhom(a).at(-1).ky, "1", "giữ nguyên lời thì ký tên người đó"); h.thoi(s.m, "K1", nhom(a).at(-1).n); assert.throws(() => h.duyet(a, "K1", nhom(a).at(-2).n), /đã gửi/); assert.equal(s.got("A").length, 1);
+  s.core.transfer(s.m, "K1", "n2"); assert.equal(nhom(s.core.agent("n2")).length, 0, "NMG nhận khách sau không đọc được nhóm cũ");
+  await assert.rejects(h.soanNhom(a, "K1"), /Không tìm thấy/);
+});

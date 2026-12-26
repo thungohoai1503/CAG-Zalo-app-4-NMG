@@ -53,9 +53,22 @@ test("nhắn riêng NMG và báo kết quả: giữ nguyên văn, không lẫn v
   for (const t of ["Nhắn khách là mai em gọi", "nhắc Minh Anh mang giấy tờ", "nói thêm là có xe đón", "báo giá sau ạ", "Nhắc lại giờ hẹn 9 giờ"]) assert.equal(v(t), "dan", t);
   const h = { boss: false, nmg: [] };
   assert.deepEqual(n("Báo kết quả: chị cần 3 phòng ngủ", h), ["report", undefined, "Chị cần 3 phòng ngủ"]);
-  assert.equal(v("báo kết quả", h), "report"); assert.equal(v("nhắn riêng Dung", h), "rieng");
+  assert.equal(v("báo kết quả", h), "report");
   for (const t of ["báo khách mai em gọi", "Nhắc Hương hỏi ngân sách", "kết quả thẩm định có rồi ạ"]) assert.equal(v(t, h), "dan", t);
   const { hieuDs } = await import("../public/app.js"), khach = [{ id: "k1", name: "Minh Anh" }], d = hieuDs("Nhắc Hương về Minh Anh: gọi lại nhé", { boss: true, nmg, khach });
   assert.deepEqual([d.viec, d.kh, d.text], ["nhan", "k1", "Gọi lại nhé"]);
   assert.equal(hieuDs("Nhắc Hương gọi lại nhé", { boss: true, nmg, khach }).viec, "thieu");
+});
+
+test("trong nhóm: phân biệt nói với H·ai và đồng nghiệp nói với nhau", async () => {
+  const { noiVoiHai } = await import("../public/app.js"), g = (t, sau) => noiVoiHai(t, { khach: "Minh Anh", ten: ["Hương", "Dung"], sau });
+  for (const t of ["H·ai thêm giá giúp", "Trả lời là lô 12 còn", "nói thêm có xe đón", "nhắn khách mai em gọi", "báo Minh Anh giá sau", "Thêm giá em báo sau ạ"]) assert.equal(g(t), true, t);
+  for (const t of ["Hỏi chị ấy ngân sách chưa", "Hương ơi gọi khách nhé", "Khách này khó tính lắm", "hai vợ chồng khách thích lô góc", "nhắn chị Dung rồi ạ"]) assert.equal(g(t), false, t);
+  assert.equal(g("cuối tuần có xe đón ạ", true), true, "ngay sau câu nháp thì là sửa nháp");
+  for (const t of ["chị Dung ơi giá này đúng không", "Hương gọi khách nhé", "Giá này đúng chưa?"]) assert.equal(g(t, true), false, t);
+});
+
+test("trang danh sách: manager gọi tên ai thì nhắn người đó", async () => {
+  const { goiTen } = await import("../public/app.js"), g = (t) => { const x = goiTen(t, nmg); return x && (x.all ? "*" : x.ai.map((a) => a.id).join()); };
+  for (const [t, id] of [["Hương ơi gọi Anh Khánh ngay nhé", "n1"], ["Nhắc em Tuấn gọi khách", "n2"], ["Mọi người ơi họp nhé", "*"], ["Hà ơi", "n3,n4"], ["Lê Hà ơi", "n4"], ["Khách này gấp", null], ["Hươngg ơi", null]]) assert.equal(g(t), id, t);
 });
