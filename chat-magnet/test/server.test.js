@@ -143,3 +143,11 @@ test("chuyển tiếp ảnh sang khách khác: NMG giữ khách đó tải đư�
   assert.equal(c.open(c.agent("n2"), k2).at(-1).kem.ds[0].src, src); assert.equal(await lay(src, tuan.cookie), 200); assert.equal(await lay(src, ""), 401);
   await post("/lam", { viec: "send", id: k2, text: "dạ", tl: n + 1 }, tuan.cookie); assert.ok(c.open(m, k2).at(-1).tl);
 });
+
+test("tìm tin: tải cả đoạn chat, chỉ cho người được xem khách; NMG vẫn không thấy SĐT", async (t) => {
+  const { s, login, post } = await up(t), c = s.core, m = c.agent("m"), k = c.incoming("x", "Khách", "gọi 0901234567"); if (c.db.customers[0].owner !== "n1") c.transfer(m, k, "n1");
+  for (let i = 0; i < 70; i++) c.incoming("x", "Khách", `câu ${i}`);
+  const lan = await login("n1"), tuan = await login("n2"), l = await (await post("/lam", { viec: "het", id: k }, lan.cookie)).json();
+  assert.equal(l.length, 71); assert.equal(l[0].text, "gọi [SĐT lưu ở NHD]"); assert.equal(c.open(m, k).length, 50);
+  assert.equal((await post("/lam", { viec: "het", id: k }, tuan.cookie)).status, 403);
+});

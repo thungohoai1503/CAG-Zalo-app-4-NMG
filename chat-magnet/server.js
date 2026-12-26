@@ -114,6 +114,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   const DO = {
     send: (v, d) => (d.kem ? guiKem(v, d) : hai ? hai.send(v, d.id, d.text, d.tl) : core.send(v, d.id, d.text, undefined, undefined, undefined, d.tl)),
     // tệp chuyển sang khách khác thì người xem được khách đó cũng tải được
+    het: (v, d) => core.open(v, d.id, 2000), // cả đoạn chat, chỉ tải khi tìm tin
     chuyen: (v, d) => { const k = core.chuyenTin(v, d.id, d.n, d.toi); for (const s of k ? [k.src, ...(k.ds || []).map((a) => a.src)] : []) { const t = String(s).slice(5); if (String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t)) (core.db.tep[t].them ||= []).push(...d.toi.map((x) => x.id)); } save(); },
     tha: (v, d) => core.react(v, d.id, d.n),
     ...Object.fromEntries(["soan", "duyet", "thoi"].map((k) => [k, (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return k === "soan" ? hai.soanNhom(v, d.id, d.dan, d.cu) : hai[k](v, d.id, d.n, !!d.sua); }])),

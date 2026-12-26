@@ -131,11 +131,11 @@ export function mount(root, api) {
   const side = el("section", "side"), head = el("header"), title = el("h1"), sub = el("small"), ul = el("div", "list"), none = el("p", "none");
   const find = el("label", "find"), q = el("input");
   q.type = "search"; q.id = "tim"; q.placeholder = boss ? "Tên khách hoặc NMG" : "Tên khách"; q.autocomplete = "off"; q.oninput = () => draw();
-  q.setAttribute("aria-label", "Tìm khách"); find.append(q); find.hidden = true;
-  const KINH = ic('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 20.500 20.500"/>', 26, 1.9), DONG = ic('<path d="M6 6l12 12M18 6 6 18"/>', 26, 1.9);
-  // bấm kính lúp: ô tìm hiện ngay trên title; đóng lại thì bỏ chữ đang tìm
+  q.setAttribute("aria-label", "Tìm khách"); find.innerHTML = ic('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 20.500 20.500"/>', 20, 1.8); find.append(q); find.hidden = true;
+  const KINH = ic('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 20.500 20.500"/>', 26, 1.9), LUI = ic('<path d="M15.500 4l-8 8 8 8"/>', 28, 1.7);
+  // bấm kính lúp: ô tìm hiện ngay trên title, mũi tên lui để đóng như Zalo; đóng lại thì bỏ chữ đang tìm
   const nutTim = button("tim-kh", null, () => tim(find.hidden));
-  function tim(mo) { find.hidden = !mo; ten.hidden = mo; nutTim.innerHTML = mo ? DONG : KINH; nutTim.setAttribute("aria-label", mo ? "Đóng tìm kiếm" : "Tìm khách"); if (mo) q.focus(); else { q.value = ""; draw(); nutTim.focus(); } }
+  function tim(mo) { find.hidden = !mo; ten.hidden = mo; head.classList.toggle("tk", mo); nutTim.innerHTML = mo ? LUI : KINH; nutTim.setAttribute("aria-label", mo ? "Đóng tìm kiếm" : "Tìm khách"); if (mo) q.focus(); else { q.value = ""; draw(); nutTim.focus(); } }
   q.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); tim(false); } };
   nutTim.innerHTML = KINH; nutTim.setAttribute("aria-label", "Tìm khách");
   const ten = el("div", "who"); ten.append(title, sub); head.append(ten, find, nutTim);
@@ -143,7 +143,7 @@ export function mount(root, api) {
 
   // ---------- khung chat ----------
   const main = el("section", "main"), bar = el("header"), who = el("div", "who"), log = el("div", "log"), form = el("form"), box = el("textarea"), go = el("button", "go", "Gửi");
-  const back = button("back", null, () => (pushed ? history.back() : leave())), fresh = button("fresh", "Xem tin mới", () => bottom());
+  const back = button("back", null, () => (tk ? tkMo(false) : pushed ? history.back() : leave())), fresh = button("fresh", "Xem tin mới", () => bottom());
   const toast = el("p", "toast");
   back.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.500 4l-8 8 8 8"/></svg>';
   back.setAttribute("aria-label", "Về danh sách khách");
@@ -231,7 +231,49 @@ export function mount(root, api) {
   }
   bangThem.hidden = true; box.addEventListener("focus", () => moThem(false)); nutEmo.addEventListener("click", () => moThem(false));
   form.append(nutEmo, box, nutThem, phu("Gửi ảnh", HINH_ANH, () => moTep("image/*")), go, tep); bar.append(back, who);
-  main.append(bar, log, fresh, emo, tlChat.d, form, bangThem); cuChi(log); root.append(side, main, toast);
+  // ---------- tìm tin trong đoạn chat, như Zalo: ô tìm trên title, chữ khớp tô vàng, thanh kết quả thay cho ô nhập ----------
+  let tk = null; // { ds: các bong bóng khớp, i: đang ở kết quả thứ mấy, ai: chỉ tin của người này }
+  const tkO = el("label", "find"), tkQ = el("input"), tkBar = el("div", "tk-bar"), tkSo = el("span"), nutTk = button("tim-kh", null, () => tkMo(true)), tkNut = (t, d, fn) => { const b = phu(t, d, fn); b.onmousedown = (e) => e.preventDefault(); return b; };
+  const tkAi = tkNut("Lọc theo người gửi", '<circle cx="9" cy="7" r="3.500"/><path d="M11 13.500H7a4 4 0 0 0-4 4V19h7"/><circle cx="16" cy="16" r="3.500"/><path d="m18.700 18.700 2.300 2.300"/>', tkChon), tkXuong = tkNut("Kết quả mới hơn", '<path d="m6 9 6 6 6-6"/>', () => tkDi(1)), tkLen = tkNut("Kết quả cũ hơn", '<path d="m6 15 6-6 6 6"/>', () => tkDi(-1));
+  nutTk.innerHTML = KINH; nutTk.setAttribute("aria-label", "Tìm tin nhắn"); tkO.innerHTML = find.innerHTML; tkO.querySelector("input").remove(); tkO.append(tkQ); tkO.hidden = tkBar.hidden = true; tkSo.setAttribute("role", "status");
+  tkQ.type = "search"; tkQ.placeholder = "Tìm tin nhắn"; tkQ.autocomplete = "off"; tkQ.enterKeyHint = "search"; tkQ.setAttribute("aria-label", "Tìm tin nhắn"); tkQ.oninput = () => tkLoc(); tkBar.append(tkAi, tkSo, tkXuong, tkLen); bar.append(tkO, nutTk);
+  tkQ.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); tkMo(false); } if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); tkDi(e.shiftKey ? 1 : -1); } };
+  function tkMo(mo) {
+    if (mo === !!tk) return; const id = cur; tk = mo ? { ds: [], i: -1, ai: "" } : null; bar.classList.toggle("tk", mo); who.hidden = nutTk.hidden = form.hidden = mo; tkO.hidden = tkBar.hidden = !mo; tkQ.value = ""; tkXoa(); tkAi.classList.remove("on");
+    if (!mo) { back.setAttribute("aria-label", "Về danh sách khách"); fresh.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 60; return; }
+    back.setAttribute("aria-label", "Đóng tìm kiếm"); moEmo(false); moThem(false); tlChat.dat(null); tkLoc(); tkQ.focus();
+    // lúc mở chat chỉ tải 50 tin cuối; tìm thì phải có cả đoạn
+    const t = tk; if (seen.filter((m) => m.from !== "nhac").length >= 50) api.act("het", { id }).then((l) => { if (tk === t && cur === id) { add(l, true); tkLoc(); } }).catch(() => say("Mới tìm được trong 50 tin gần nhất.", true));
+  }
+  const tkXoa = () => { for (const m of log.querySelectorAll("mark")) { const p = m.parentNode; m.replaceWith(m.textContent); p.normalize(); } log.querySelector(".dang")?.classList.remove("dang"); };
+  // gõ không dấu thì tìm cả chữ có dấu; gõ có dấu thì khớp đúng dấu
+  function tkLoc(giu) {
+    if (!tk) return; const cu = giu && tk.ds[tk.i]?.dataset.n, k = tkQ.value.normalize("NFC").trim().toLowerCase(), dau = boDau(k) !== k, gap = (c) => (dau ? c.toLowerCase() : boDau(c)); tkXoa(); tk.ds = [];
+    for (const b of k || tk.ai ? log.querySelectorAll(".msg[data-n]") : []) {
+      if (!b.m || (tk.ai && tenTin(b.m) !== tk.ai)) continue; let co = !k;
+      if (k) for (const o of b.querySelectorAll(":scope>p,.the b,.the.dut small")) {
+        const w = document.createTreeWalker(o, 4), nut = []; while (w.nextNode()) if (!w.currentNode.parentNode.closest(".sig")) nut.push(w.currentNode);
+        for (const t of nut) {
+          let chu = "", vt = [], s = t.data; for (let i = 0; i < s.length; i++) { const g = gap(s[i]); for (const x of g) { chu += x; vt.push(i); } }
+          const cho = []; for (let i = chu.indexOf(k); i >= 0; i = chu.indexOf(k, i + k.length)) cho.push([vt[i], vt[i + k.length - 1] + 1]);
+          for (const [a, z] of cho.reverse()) { const r = document.createRange(); r.setStart(t, a); r.setEnd(t, z); r.surroundContents(el("mark")); co = true; }
+        }
+      }
+      if (co) tk.ds.push(b);
+    }
+    tk.i = tk.ds.length - 1; if (cu) { const j = tk.ds.findIndex((b) => b.dataset.n === cu); if (j >= 0) tk.i = j; } tkHien();
+  }
+  function tkHien() {
+    const n = tk.ds.length; log.querySelector(".dang")?.classList.remove("dang"); tkSo.textContent = n ? `Kết quả ${tk.i + 1}/${n}` : tkQ.value.trim() || tk.ai ? "Không tìm thấy" : ""; tkXuong.disabled = tk.i >= n - 1; tkLen.disabled = tk.i <= 0;
+    if (n) { tk.ds[tk.i].classList.add("dang"); tkCuon(); }
+  }
+  const tkCuon = () => { const b = tk?.ds[tk.i]; if (b) log.scrollTop = b.offsetTop - log.offsetTop - (log.clientHeight - b.offsetHeight) / 2; };
+  function tkDi(d) { const i = tk.i + d; if (tk.ds[i]) { tk.i = i; tkHien(); } }
+  function tkChon() {
+    const { d, body } = sheet("Tin của ai"), pick = el("div", "chon"), dat = (t) => () => { d.close(); tk.ai = t; tkAi.classList.toggle("on", !!t); tkAi.setAttribute("aria-label", t ? `Đang lọc tin của ${t}` : "Lọc theo người gửi"); tkLoc(); };
+    pick.append(button("dong", "Tất cả", dat("")), ...[...new Set(seen.filter((m) => m.from !== "nhac").map(tenTin))].map((t) => button("dong", t, dat(t)))); body.append(pick, button("ghost", "Đóng", () => d.close()));
+  }
+  main.append(bar, log, fresh, emo, tlChat.d, form, tkBar, bangThem); cuChi(log); root.append(side, main, toast);
   menu();
 
   const say = (text, bad, ms = 5000) => { toast.textContent = text; toast.className = bad ? "toast bad" : "toast"; clearTimeout(timer); timer = setTimeout(() => (toast.textContent = ""), ms); };
@@ -265,15 +307,15 @@ export function mount(root, api) {
     // điện thoại ở trang danh sách: khung nằm trên danh sách; còn lại nằm trên khung chat
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
-    for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem]) x.inert = mo; // đang bị khung Magnet che
+    for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem, nutTk]) x.inert = mo; // đang bị khung Magnet che
     if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); mgLog.cuoi = !!cur || !!api.me.chungMoi; if (!mgLog.cuoi) mgLog.scrollTop = 0; veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; tlMg.dat(null); mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
   // bàn phím đóng mở làm khung tin đổi chiều cao: đang ở cuối thì vẫn ở cuối
-  for (const l of [log, mgLog]) { let cao = 0; l.cuoi = true; l.addEventListener("scroll", () => { if (l.clientHeight === cao) l.cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (l.cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
+  for (const l of [log, mgLog]) { let cao = 0; l.cuoi = true; l.addEventListener("scroll", () => { if (l.clientHeight === cao) l.cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (l === log && tk?.ds.length) tkCuon(); else if (l.cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
   root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
   // kéo khung bằng ngón tay; vuốt nhanh thì theo hướng vuốt, thả chậm thì về phía gần hơn
   { let g = null, chan = false; 
-    root.addEventListener("pointerdown", (e) => { chan = false; g = null; const t = e.target, mo = root.classList.contains("keo"), dau = t.closest("header,.menu"); if (e.button || !e.isPrimary || t.closest("input,textarea,.emo,dialog") || !(mo ? t.closest(".mg-khung") : dau) || (e.pointerType === "mouse" && !dau)) return; g = { x: e.clientX, y: e.clientY, mo, dau, v: 0, t: e.timeStamp, cu: e.clientX }; });
+    root.addEventListener("pointerdown", (e) => { chan = false; g = null; const t = e.target, mo = root.classList.contains("keo"), dau = t.closest("header,.menu"); if (e.button || !e.isPrimary || dau?.classList.contains("tk") || t.closest("input,textarea,.emo,dialog") || !(mo ? t.closest(".mg-khung") : dau) || (e.pointerType === "mouse" && !dau)) return; g = { x: e.clientX, y: e.clientY, mo, dau, v: 0, t: e.timeStamp, cu: e.clientX }; });
     root.addEventListener("pointermove", (e) => {
       if (!g) return; const dx = e.clientX - g.x;
       if (!g.q) {
@@ -562,16 +604,16 @@ export function mount(root, api) {
     if (!f.childNodes.length) return;
     log.append(f);
     // đang đọc đoạn cũ thì không kéo xuống, chỉ báo có tin mới
-    if (near || mine) bottom(); else fresh.hidden = false;
+    if (first || (!tk && (near || mine))) bottom(); else fresh.hidden = false;
   }
 
   const keep = () => { if (cur) drafts.set(cur, box.value); };
   const size = () => { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60; box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight, 132)}px`; if (near) bottom(); form.classList.toggle("co", !!box.value.trim()); };
-  function leave() { keep(); tlChat.dat(null); keo(false); cur = null; pushed = false; panel?.close(); draw(); }
+  function leave() { keep(); tkMo(false); tlChat.dat(null); keo(false); cur = null; pushed = false; panel?.close(); draw(); }
   async function show(id) {
     if (cur !== id) keep();
     if (api.hist && !cur) { history.pushState({ khach: 1 }, ""); pushed = true; }
-    if (cur !== id) tlChat.dat(null); cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
+    if (cur !== id) { tlChat.dat(null); tkMo(false); } cur = id; log.textContent = ""; lastAt = 0; seen = []; fresh.hidden = true;
     moEmo(false); moThem(false); box.value = drafts.get(id) || ""; draw(); size(); mgBox.value = ""; veMg();
     const slow = setTimeout(() => cur === id && !log.firstChild && log.append(el("p", "tai", "Đang mở đoạn chat…")), 150);
     try { const list = await api.open(id); if (cur === id) { add(list, true); } } catch (e) { if (cur === id) leave(); say(e.message, true); } finally { clearTimeout(slow); }
@@ -674,7 +716,7 @@ export function mount(root, api) {
     if (ev.reset) { rows.clear(); for (const r of ev.reset) rows.set(r.id, r); if (cur && rows.has(cur)) show(cur); }
     if (ev.id) {
       if (ev.row) rows.set(ev.id, ev.row); else { rows.delete(ev.id); drafts.delete(ev.id); quen(ev.id); }
-      if (ev.id === cur && ev.row) { if (ev.msgs?.length) add(ev.msgs); }
+      if (ev.id === cur && ev.row) { if (ev.msgs?.length) { add(ev.msgs); tkLoc(true); } }
     }
     if (cur && !rows.has(cur)) { const id = cur; log.textContent = ""; box.value = ""; if (pushed) history.back(); leave(); drafts.delete(id); say("Khách này đã được chuyển cho người khác."); }
     draw();
