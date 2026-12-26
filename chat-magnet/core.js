@@ -278,7 +278,7 @@ export function createCore({ state, now = () => Date.now(), rule = {}, noi = [],
     const c = customer(cid);
     if (!canSee(v, c)) return null;
     const last = (db.msgs[cid] || []).findLast((m) => m.from !== "nhac"), moi = moiCua(v, c);
-    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last, cid)) : "", at: last?.at || 0, due: c.due, wait: c.wait, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit, ...(moi ? { moi: { n: moi.n, ten: signOf(agent(moi.by)), text: moi.text.slice(0, 120) } } : {}) };
+    const r = { id: c.id, name: c.name, hinh: c.hinh || null, last: last ? ((o) => (o.text || moTa(o.kem)).slice(0, 90))(out(v, last, cid)) : "", at: last?.at || 0, due: c.due, wait: c.wait, khAt: (db.msgs[c.id] || []).findLast((m) => m.from === "kh")?.at || 0, late: !!c.late, visit: !!c.visit, deposit: !!c.deposit, ...(moi ? { moi: { n: moi.n, ten: signOf(agent(moi.by)), text: moi.text.slice(0, 120) } } : {}) };
     return isManager(v) ? { ...r, owner: agent(c.owner)?.name || null, ownerId: c.owner || null, need: c.need, queued: c.queued, phone: c.phone } : r;
   }
   const list = (v) => db.customers.map((c) => row(v, c.id)).filter(Boolean).sort((a, b) => b.at - a.at);

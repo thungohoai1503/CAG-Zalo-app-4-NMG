@@ -213,3 +213,8 @@ test("chuyển tiếp: chỉ tới khách mình được xem, che SĐT, tin nộ
   core.nhanChung(m, "riêng n2", "n2"); assert.throws(() => core.chuyenTin(n1, "", core.db.chung.at(-1).n, [{ id: k1, nhom: true }]), Denied);
   core.send(m, k1, "", undefined, { loai: "danhthiep", ai: "m" }); assert.throws(() => core.chuyenTin(n1, k1, core.db.msgs[k1].at(-1).n, [{ id: k3 }]), Denied);
 });
+
+test("hàng của khách có giờ khách nhắn lần cuối, tin của mình không làm mới giờ này", () => {
+  let t = 1e12; const c = createCore({ now: () => t, rule: { hours: null } }); c.db.agents.push({ id: "n1", name: "Lan", role: "nmg" });
+  const k = c.incoming("z", "Hoa", "alo"), a = c.agent("n1"); t += 4 * 864e5; c.send(a, k, "Dạ em chào chị"); assert.equal(c.row(a, k).khAt, 1e12); assert.equal(c.row(a, k).at, t);
+});

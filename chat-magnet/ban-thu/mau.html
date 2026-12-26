@@ -23,7 +23,7 @@ body:not(.lon) .cot{width:100%}
 /*APP*/
 const MG = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="#f97316" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg>';
 const the = (t, c = "", x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong", c2: "Chị Mai", c3: "Anh Tú" };
+const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong", c2: "Chị Mai", c3: "Anh Tú", c4: "Chị Thảo", c5: "Anh Dũng" };
 function chay(luu) {
   let lech = luu.lech || 0, bot = null;
   const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
@@ -36,6 +36,7 @@ function chay(luu) {
   function dung() {
     core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}`, xung: ["chị", "anh", "chị", "anh"][i] })), { id: "m", name: "Dung", xung: "chị", role: "manager", phone: "0900 000 009" });
     const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
+    for (const [z, ngay, t] of [["c5", 9, "Để anh bàn với vợ rồi báo em nhé"], ["c4", 4, "Chị đang đi công tác, tuần sau chị gọi"]]) { lech = -ngay * 1440 * M; core.send(h, den(z, t), "Dạ em cảm ơn, em chờ tin mình ạ"); } // im lặng quá 3 ngày
     lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
     core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");
     lech = -90 * M; for (const z of ["c3", "c2"]) core.send(h, den(z, "Cho hỏi về Villa Ny'ah"), "Dạ em chào mình, em hỗ trợ ngay ạ"); // hai khách cũ, lát nữa nhắn lại và phải chờ

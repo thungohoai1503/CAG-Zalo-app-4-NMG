@@ -29,6 +29,7 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 - Việc riêng của từng người có dòng "Chỉ mình anh/chị thấy", giữ trên máy đó, tải lại trang là hết: hỏi danh sách, xem lại ảnh, và việc của manager ("Chuyển khách cho Tuấn", "Khách đã tham quan", "Khách đã cọc", luôn hỏi lại và chờ OK; "Mời Tuấn đăng nhập").
 - H·ai nhắn từng tin ngắn, mỗi tin một ý, không gạch đầu dòng; nhắc tới khách nào thì gửi kèm thẻ bấm vào đoạn chat của khách đó. H·ai gọi "chị Hương", "anh Tuấn" theo `xung` trong `nhan-su.json`, chưa có thì gọi tên.
 - Khách nhắn mà chưa ai trả lời thì có vòng bụi sao bay quanh avatar ở danh sách: xanh là vừa nhắn, vàng quá 15 phút, cam quá 30, đỏ quá 60; dòng chữ ghi rõ đã chờ bao lâu. Trả lời xong thì vòng tắt.
+- Khách không nhắn gì từ 3 ngày trở lên: kéo tới thì avatar và tên hiện ra, lắc lư rồi chìm xuống nước, khoảng một phút sau mới từ từ nổi lên. Tin cuối và dòng "Im lặng 4 ngày" vẫn đứng yên để biết là ai. Đang tìm khách thì tên không chìm.
 - H·ai có điều muốn nói thì logo Magnet nhún nhảy, mở khung ra xem thì thôi.
 - Bấm một khách thì hàng đó bung ra thành đoạn chat, lúc về thì thu lại đúng vào hàng của khách; máy đặt giảm chuyển động thì không có hiệu ứng.
 - Tìm tin trong đoạn chat như Zalo: kính lúp trên title, chữ khớp tô vàng, "Kết quả 3/12" và mũi tên lên xuống nằm trên bàn phím, lọc được theo người gửi. Gõ không dấu cũng ra chữ có dấu. Tìm được cả tin cũ hơn 50 tin đang hiện.

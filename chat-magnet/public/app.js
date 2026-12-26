@@ -535,6 +535,13 @@ export function mount(root, api) {
     keo(false); box.value = c.cau; size(); box.focus();
   }
 
+  // khách không nhắn gì từ 3 ngày trở lên: kéo tới thì tên hiện ra, lắc lư rồi chìm xuống nước, khoảng một phút sau mới nổi lên lại
+  const imNgay = (r) => (r.khAt && !r.wait && !r.need && !r.queued ? Math.floor((now() - r.khAt) / 864e5) : 0);
+  const thay = new IntersectionObserver((l) => { for (const x of l) x.target.classList.toggle("noi", x.isIntersecting); }, { root: ul, threshold: 0.6 });
+  function chim(b, co) {
+    if (b.classList.contains("im") === co) return; b.classList.toggle("im", co);
+    if (co) { b.append(el("span", "nuoc"), el("span", "nuoc hai")); thay.observe(b); } else { thay.unobserve(b); b.classList.remove("noi"); for (const x of b.querySelectorAll(".nuoc")) x.remove(); }
+  }
   // [chữ, kiểu]: "hot" là việc gấp
   function status(r) {
     if (r.need) return ["Chưa ai trả lời, cần giao", "hot"];
@@ -542,7 +549,8 @@ export function mount(root, api) {
     if (r.due) { const m = Math.ceil((r.due - now()) / 60000); return [m > 0 ? `Còn ${m} phút` : "Quá hạn trả lời", "hot"]; }
     if (r.queued) return ["Giao lúc 8:00", ""];
     if (r.wait) { const m = choPhut(r); return m < 15 ? ["Chờ trả lời", "warm"] : [`Chờ ${m < 60 ? `${m} phút` : `1 giờ${m > 60 ? ` ${m % 60} phút` : ""}`}`, m < 30 ? "warm" : "hot"]; }
-    return [r.deposit ? "Đã cọc" : r.visit ? "Đã tham quan" : "Đã trả lời", ""];
+    const im = imNgay(r), xong = r.deposit ? "Đã cọc" : r.visit ? "Đã tham quan" : "";
+    return [im >= 3 ? `${xong ? `${xong} · im` : "Im"} lặng ${im} ngày` : xong || "Đã trả lời", ""];
   }
   // vòng bụi sao quanh avatar: khách nhắn mà chưa ai trả lời. Bậc 1 vừa nhắn, 2 quá 15 phút, 3 quá 30, 4 quá 60: càng lâu càng dày, nhanh và nóng màu
   const choPhut = (r) => (r.wait && !r.queued ? Math.max(0, Math.floor((now() - r.wait) / 60000)) : -1), bacCho = (r) => { const m = choPhut(r); return m < 0 ? 0 : m < 15 ? 1 : m < 30 ? 2 : m < 60 ? 3 : 4; };
@@ -565,7 +573,7 @@ export function mount(root, api) {
     const [av, n, t, l, s] = b.children, [text, cls] = status(r); rac(av, bacCho(r));
     n.textContent = r.name; t.textContent = !r.at ? "" : gon(r.at) === "Hôm nay" ? hm(r.at) : gon(r.at); l.textContent = r.last;
     s.textContent = boss && r.owner ? `${r.owner} · ${text}` : text; s.className = cls;
-    b.classList.toggle("on", r.id === cur);
+    b.classList.toggle("on", r.id === cur); chim(b, imNgay(r) >= 3 && !q.value.trim() && r.id !== cur); // đang tìm thì tên phải đứng yên
     if (r.id === cur) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     return b;
   }
@@ -639,7 +647,7 @@ export function mount(root, api) {
     const nho = { transform: `translateY(${o.y}px)`, clipPath: `inset(0px ${root.offsetWidth - o.x - o.w}px ${root.offsetHeight - o.h}px ${o.x}px round 12px)` }, to = { transform: "translateY(0px)", clipPath: "inset(0px 0px 0px 0px round 0px)" };
     // lúc về: cả cửa sổ nhỏ lại giữa màn hình trước, rồi mới rơi vào hàng. Nhờ vậy hàng nằm sát trên cùng cũng thấy rõ
     const W = root.offsetWidth, H = root.offsetHeight, giua = { transform: `translate(${W * 0.08}px, ${H * 0.08}px) scale(.84)`, clipPath: "inset(0px 0px 0px 0px round 32px)", offset: 0.42, easing: "cubic-bezier(.5,0,.2,1)" };
-    const bong = e.cloneNode(true), t = { duration: mo ? 340 : cu ? 300 : 520, easing: mo || cu ? "cubic-bezier(.32,.72,0,1)" : "linear", fill: "both" }, man = el("div", "man"); bong.classList.add("bong"); bong.classList.remove("on"); bong.inert = true; bong.style.cssText = `left:${o.x}px;width:${o.w}px;height:${o.h}px`;
+    const bong = e.cloneNode(true), t = { duration: mo ? 340 : cu ? 300 : 520, easing: mo || cu ? "cubic-bezier(.32,.72,0,1)" : "linear", fill: "both" }, man = el("div", "man"); bong.classList.add("bong"); bong.classList.remove("on", "noi"); bong.inert = true; bong.style.cssText = `left:${o.x}px;width:${o.w}px;height:${o.h}px`;
     root.classList.add("bung"); main.append(bong); root.append(man);
     const a = main.animate(mo ? [cu || nho, to] : cu ? [cu, nho] : [{ ...to, easing: "cubic-bezier(.2,.6,.3,1)" }, giua, nho], t), b = bong.animate(mo ? [{ opacity: 1 }, { opacity: 0, offset: 0.28 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: cu ? 0.2 : 0.6 }, { opacity: 1, offset: cu ? 0.5 : 0.82 }, { opacity: 1 }], { ...t, easing: "linear" }), c = man.animate(mo ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { ...t, easing: "linear" });
     const x = (bung = { xong() { if (bung !== x) return; bung = null; a.cancel(); b.cancel(); c.cancel(); bong.remove(); man.remove(); root.classList.remove("bung"); } }); a.onfinish = () => { x.xong(); if (!mo) e.classList.add("roi"), setTimeout(() => e.classList.remove("roi"), 600); };
@@ -770,5 +778,5 @@ export function mount(root, api) {
   draw();
   if (api.start && rows.has(api.start)) show(api.start, null);
   const clock = setInterval(draw, 15000);
-  return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; clearInterval(clock); panel?.close(); removeEventListener("popstate", pop); } };
+  return { draw, show: (id) => rows.has(id) && show(id), close() { stop = true; thay.disconnect(); clearInterval(clock); panel?.close(); removeEventListener("popstate", pop); } };
 }
