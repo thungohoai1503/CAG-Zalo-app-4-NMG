@@ -453,7 +453,7 @@ export function mount(root, api) {
     if (p.firstChild) b.append(p);
     b.append(t);
     if (m.cx) { const c = el("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`); c.setAttribute("aria-label", `${m.cx.so} cảm xúc`); b.append(c); }
-    if (m.from === "kh") { const h = button("tim", null, () => act("tha", { id: cur, n: m.n }).catch(() => {})); h.innerHTML = ic('<path d="M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15 12 20 12 20z"/>', 18, 1.7); h.setAttribute("aria-label", "Thả tim"); h.setAttribute("aria-pressed", !!m.cx?.toi); b.append(h); }
+    if (m.from === "kh") { const h = button("tim", null, () => act("tha", { id: cur, n: m.n }).catch(() => {})); h.innerHTML = ic('<path d="M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15 12 20 12 20z"/>', 14, 1.9); h.setAttribute("aria-label", "Thả tim"); h.setAttribute("aria-pressed", !!m.cx?.toi); b.append(h); }
     b.loai = m.from; b.dataset.n = m.n || ""; b.at = m.at || now(); b.title = hm(b.at);
     return b;
   }
