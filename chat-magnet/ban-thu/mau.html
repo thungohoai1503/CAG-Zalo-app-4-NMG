@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chat Magnet chạy thử</title>
+<meta name="claude:search" content="Bản bấm thử Chat Magnet trên điện thoại với Zalo giả: màn hình của NMG, của manager và Zalo của khách, nhắn qua lại được, nhóm Magnet với H·ai, chuyển khách, tua thời gian.">
+<style>/*CSS*/
+/* Bản thử chỉ có điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì nhiều khung điện thoại 402 × 874 đặt cạnh nhau */
+html,body{height:100%;margin:0}body{background:light-dark(#d9dee5,#050607);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow:hidden}
+#ban{display:flex;justify-content:center;gap:24px;height:100%;align-items:center}
+.cot{display:flex;flex-direction:column}body:not(.lon) .cot{height:100%}.cot[hidden]{display:none}
+.app header{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.may{position:relative;flex:1;min-height:0;overflow:hidden;container:khung/inline-size}.may>div{height:100%}
+.lon .may{flex:none;width:402px;height:874px;border-radius:44px;box-shadow:0 0 0 10px #101317}.lon .may .app{--tren:47px}.lon .may :is(.main,.mg-khung) form{padding-bottom:30px}
+.gio{display:none}.lon .gio{display:block;position:absolute;z-index:9;top:16px;left:40px;color:#fff;font:600 16px system-ui;pointer-events:none}
+.lon .may dialog{position:fixed;inset:auto;left:var(--x);bottom:var(--b);width:402px;max-width:402px;max-height:760px;margin:0}.lon .may dialog.sheet{border-radius:16px 16px 44px 44px}.lon .may dialog.xem{--tren:47px;height:874px;max-height:874px;border-radius:44px}
+body:not(.lon) .cot{width:100%}
+.lk{display:block;min-height:44px;padding:0!important;color:var(--me)!important;background:none;border:0;text-align:left;text-decoration:underline}
+.gui-khach{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;background:var(--bg);border-top:1px solid var(--line)}.app .gui-khach button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none}
+.av svg:not(.bui){width:100%;height:100%;border-radius:50%;background:#fff}
+</style></head><body><div id="ban"></div>
+<script>{
+/*CORE*/
+/*BOT*/
+/*APP*/
+const MG = '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#0f172a" d="M58 311V211A53 53 0 0 1 146 171.200A53 53 0 0 1 234 211V311H198V211A17 17 0 0 0 164 211V299H128V211A17 17 0 0 0 94 211V311ZM418 158H362A98 98 0 0 0 362 354H418V318H362A62 62 0 0 1 362 194H418Z"/><path fill="#f97316" d="M58 311H94V354H68A10 10 0 0 1 58 344ZM198 311H234V344A10 10 0 0 1 224 354H198ZM418 158H444A10 10 0 0 1 454 168V234H418ZM418 278H454V344A10 10 0 0 1 444 354H418Z"/></svg>';
+const the = (t, c = "", x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const M = 60000, KHACH = { f: "Minh Anh", e: "Chị Hoa", b: "Anh Khánh", d: "Chú Bình", a: "Cô Lan", zm: "Anh Nam", g: "Anh Phong", c2: "Chị Mai", c3: "Anh Tú", c4: "Chị Thảo", c5: "Anh Dũng" };
+function chay(luu) {
+  let lech = luu.lech || 0, bot = null;
+  const now = () => Date.now() + lech, may = [], xem = luu.xem || ["n1", "m", "kh:f"];
+  const core = createCore({ state: luu.db, now, rule: { hours: null }, noi: [{ ten: "Nhà mẫu (địa điểm bịa để thử)", diachi: "1 Đường Mẫu, TP.HCM", lat: 10.7769, lng: 106.7009 }], onChange: (id) => { for (const x of may) x.doi(id); if (id) bot?.sync(id); } });
+  if (!luu.db) dung();
+  const hai = createDraft({ core, soan: soanMau });
+  bot = createAssistant({ core, soan: soanMau, now, onSay: (aid) => may.forEach((x) => x.noi(aid)) });
+
+  // cùng khách và cùng đoạn chat với ảnh chụp màn hình
+  function dung() {
+    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}`, xung: ["chị", "anh", "chị", "anh"][i] })), { id: "m", name: "Dung", xung: "chị", role: "manager", phone: "0900 000 009" });
+    const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
+    for (const [z, ngay, t] of [["c5", 9, "Để anh bàn với vợ rồi báo em nhé"], ["c4", 4, "Chị đang đi công tác, tuần sau chị gọi"]]) { lech = -ngay * 1440 * M; core.send(h, den(z, t), "Dạ em cảm ơn, em chờ tin mình ạ"); } // im lặng quá 3 ngày
+    lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
+    core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");
+    lech = -90 * M; for (const z of ["c3", "c2"]) core.send(h, den(z, "Cho hỏi về Villa Ny'ah"), "Dạ em chào mình, em hỗ trợ ngay ạ"); // hai khách cũ, lát nữa nhắn lại và phải chờ
+    lech = -50 * M; core.tick(); core.incoming("d", KHACH.d, "Còn lô nào gần công viên không cháu?"); for (const p of [-37, -34, -21, -18, -2]) { lech = p * M; core.tick(); if (p === -37) core.incoming("c3", KHACH.c3, "Có lô góc nào không em?"); if (p === -21) core.incoming("c2", KHACH.c2, "Chiều nay xem nhà được không em?"); }
+    lech = -4 * M; napMau(core, m, "n1", now()); den("g", "Villa còn căn nào view sông không em?"); // khách mới, đang đếm 15 phút
+    lech = -M; core.send(h, den("e", "Villa mấy phòng ngủ vậy em?"), "Dạ em chào chị Hoa, chị thích mấy phòng ngủ ạ?");
+    lech = 0; const k = den("f", "Lô 29 nằm ở đâu vậy em?"); core.send(h, k, "Dạ lô 29 nằm mặt sông ạ.", "troly"); core.send(h, k, "Chị cho em xin 5 phút, em kiểm tra giá rồi báo chị ngay ạ");
+    core.incoming("f", KHACH.f, "Ok em, cảm ơn em"); core.note(m, k, "Nhớ hỏi khách ngân sách khoảng bao nhiêu nhé"); core.incoming("f", KHACH.f, "Lô 12 thì ở đâu em?"); for (const c of core.db.customers) { const cho = ["b", "c2"].includes(c.zid); if (!c.wait || cho) core.daXem(m, c.id); if (cho) core.daXem(h, c.id); } // Anh Khánh, Chị Mai: đã xem mà chưa trả lời
+    for (const a of core.db.agents) { a.locked = false; a.missed = 0; }
+    for (const [z, t] of Object.entries(KHACH)) core.datHinh(z, NGUOI[t]);
+  }
+
+  // ---------- một chiếc điện thoại: đóng vai NMG, manager, khách, hoặc Zalo của NMG ----------
+  function motMay(i) {
+    const cot = the("section", "cot"), khung = the("div", "may"), gio = the("span", "gio", "11:03");
+    let goc, ui, nghe, seq, ai;
+    khung.append(gio); cot.append(khung); document.getElementById("ban").append(cot);
+    // đổi vai để thử: nhấn giữ title. Không có nút nào trên màn hình vì app thật không có việc này
+    let giu, px, py; const thoi = () => clearTimeout(giu);
+    khung.addEventListener("pointerdown", (e) => { thoi(); px = e.clientX; py = e.clientY; if (e.target.closest("header") && !e.target.closest("button,input")) giu = setTimeout(doiVai, 600); });
+    khung.addEventListener("pointermove", (e) => Math.hypot(e.clientX - px, e.clientY - py) > 8 && thoi()); for (const t of ["pointerup", "pointercancel", "pointerleave"]) khung.addEventListener(t, thoi); khung.addEventListener("contextmenu", (e) => e.target.closest("header") && e.preventDefault());
+    function doiVai() {
+      const d = the("dialog", "sheet"), b = the("div", "body"), nut = (t, fn) => { const x = the("button", "dong", t); x.type = "button"; x.onclick = () => { d.close(); fn(); }; b.append(x); }, vai = (v) => () => { xem[i] = v; mo(); };
+      d.setAttribute("aria-label", "Đổi vai để thử"); d.onclose = () => d.remove(); let ha = null; d.addEventListener("pointerdown", (e) => (ha = e.target), true); d.addEventListener("click", (e) => { if (e.detail && !ha) { e.preventDefault(); e.stopPropagation(); } }, true); d.onclick = (e) => { if (e.target === d && ha === d) d.close(); }; b.append(the("h2", "", "Đổi vai để thử"));
+      for (const a of core.db.agents) nut(a.role === "manager" ? `${a.name}, manager` : a.name, vai(a.id));
+      for (const [z, t] of Object.entries(KHACH)) nut(`Khách ${t}`, vai(`kh:${z}`));
+      nut("Hương nhắn với H·ai trong Zalo", vai("zl:n1")); nut("Cho 16 phút trôi qua", () => { lech += 16 * M; core.tick(); bot.tick(); for (const x of may) x.ve(); });
+      d.append(b); (goc.classList.contains("app") ? goc : goc.querySelector(".app")).append(d); d.showModal();
+    }
+    function mo() {
+      ui?.close(); ui = nghe = null; goc?.remove(); goc = the("div"); khung.append(goc); ai = xem[i]; seq = core.db.seq;
+      if (ai.includes(":")) return zalo();
+      const v = () => core.agent(ai);
+      ui = mount(goc, { hai: true, me: core.me(v()), now, list: () => core.list(v()), open: (id) => core.open(v(), id), team: () => core.team(v()), on: (f) => (nghe = f),
+        tai: (id, tep) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ src: r.result }); r.onerror = no; r.readAsDataURL(tep); }),
+        act: (viec, d) => ({ send: () => (d.kem ? core.send(v(), d.id, d.text, undefined, d.kem) : hai.send(v(), d.id, d.text, d.tl)), het: () => core.open(v(), d.id, 2000), chuyen: () => void core.chuyenTin(v(), d.id, d.n, d.toi), tha: () => core.react(v(), d.id, d.n), soan: () => hai.soanNhom(v(), d.id, d.dan, d.cu), duyet: () => hai.duyet(v(), d.id, d.n), thoi: () => hai.thoi(v(), d.id, d.n, d.sua), note: () => void core.note(v(), d.id, d.text, { tl: d.tl }), doc: () => core.docNhom(v(), d.id), xem: () => core.daXem(v(), d.id), chung: () => core.chung(v()), nhanChung: () => core.nhanChung(v(), d.text, d.to, d.tl), docChung: () => core.docChung(v()), transfer: () => core.transfer(v(), d.id, d.to), mark: () => core.mark(v(), d.id, d.what, d.text) })[viec]() });
+    }
+    // Zalo của khách (OA Magnet) và Zalo của NMG (H·ai): cùng kiểu dáng với khung chat
+    function zalo() {
+      const [loai, id] = ai.split(":"), khach = loai === "kh", app = the("div", "app chat"), main = the("div", "main"), dau = the("header"), who = the("div", "who"), log = the("div", "log"), f = the("form", "send"), o = the("textarea"), gui = the("button", "go"), them = the("div", "gui-khach");
+      who.append(the("h1", "", khach ? "Magnet" : "H·ai"), the("small", "", khach ? "Official Account" : "Trợ lý Magnet")); dau.append(who);
+      o.rows = 1; o.placeholder = "Tin nhắn"; o.setAttribute("aria-label", "Tin nhắn"); gui.setAttribute("aria-label", "Gửi"); gui.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 20.500V14l9-2-9-2V3.500L22 12z"/></svg>';
+      o.oninput = () => f.classList.toggle("co", !!o.value.trim()); o.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
+      f.onsubmit = (e) => { e.preventDefault(); const t = o.value.trim(); if (!t) return; o.value = ""; o.oninput(); if (khach) { core.incoming(id, KHACH[id], t); core.datHinh(id, NGUOI[KHACH[id]]); } else bot.hear(id, t); };
+      if (khach) for (const [t, k] of Object.entries(KHACH_GUI)) { const b = the("button", "", t); b.type = "button"; b.onclick = () => core.incoming(id, KHACH[id], "", k()); them.append(b); }
+      f.append(o, gui); main.append(dau, log, ...(khach ? [them] : []), f); app.append(main); goc.append(app);
+      nghe = () => {
+        const l = khach ? core.customerView(id) : bot.log(id);
+        log.replaceChildren(...l.map((m, j) => {
+          const b = the("div", m.me ? "msg nv me" : "msg kh"); if (!m.me) { const a = the("span", "av"); a.innerHTML = MG; b.append(a); }
+          if (m.tl) { const q = the("div", "tl"); q.append(the("b", "", m.tl.ten), the("span", "", m.tl.text)); b.append(q); }
+          if (m.kem) { b.classList.add("kem", m.kem.loai); b.append(veKem(m.kem)); } if (m.text) b.append(the("p", "", m.text));
+          if (m.cid && core.row(core.agent(id), m.cid)) { const k = the("button", "lk", `Chat trực tiếp với ${core.row(core.agent(id), m.cid).name}`); k.type = "button"; k.onclick = () => { bot.direct(id, m.cid); xem[i] = id; mo(); ui.show(m.cid); }; b.append(k); }
+          if (m.vao) { const k = the("button", "lk", "Mở Chat Magnet"); k.type = "button"; k.onclick = () => { xem[i] = id; mo(); }; b.append(k); }
+          if (j === l.length - 1) b.append(the("time", "", new Date(m.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })));
+          if (m.cx) b.append(the("span", "cx", `${m.cx.hinh.join("")} ${m.cx.so}`)); return b;
+        })); log.scrollTop = 1e9;
+      };
+      nghe();
+    }
+    const x = { cot, khung, mo, ve: () => (ui ? ui.draw() : nghe?.()), noi: (aid) => ai === `zl:${aid}` && nghe?.(),
+      doi(id) { if (!ai) return; if (!ui) return nghe?.(); const v = core.agent(ai); nghe?.({ me: core.me(v), id, row: id && core.row(v, id), msgs: id ? core.fresh(v, id, seq) : [] }); seq = core.db.seq; } };
+    may.push(x); mo();
+  }
+  // xếp máy: dưới 620px một màn hình đầy; rộng hơn thì 2 hoặc 3 khung điện thoại, thu nhỏ đều cho vừa
+  function xep() {
+    const w = innerWidth, h = innerHeight, n = w < 620 ? 1 : w < 1000 ? 2 : 3, lon = n > 1, z = lon ? Math.min(1, (h - 44) / 874, (w - 40 - 24 * (n - 1)) / (422 * n)) : 1;
+    document.body.classList.toggle("lon", lon);
+    may.forEach((x, i) => { x.cot.hidden = i >= n; x.khung.style.zoom = z; });
+    may.forEach((x) => { const r = x.khung.getBoundingClientRect(); x.khung.style.setProperty("--x", `${r.left / z}px`); x.khung.style.setProperty("--b", `${(h - r.bottom) / z}px`); });
+  }
+  for (const i of [0, 1, 2]) motMay(i);
+  xep(); addEventListener("resize", xep); bot.tick();
+  setInterval(() => { core.tick(); bot.tick(); }, 5000);
+  window.claude?.hot?.snapshot?.(() => ({ db: core.db, lech, xem }));
+}
+const hot = window.claude?.hot;
+// trang vừa cập nhật thì bắt đầu lại từ dữ liệu mẫu nếu dữ liệu giữ lại là của bản cũ
+hot?.ready ? hot.ready((d) => chay(d?.xem ? d : {})) : chay(hot?.data?.xem ? hot.data : {});
+}</script></body></html>

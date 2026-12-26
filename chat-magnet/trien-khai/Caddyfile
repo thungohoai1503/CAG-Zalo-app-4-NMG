@@ -1,0 +1,4 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS
+chat-magnet.nhadat.company {
+	reverse_proxy 127.0.0.1:3400
+}
