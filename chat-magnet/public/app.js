@@ -101,7 +101,7 @@ export function mount(root, api) {
   // H·ai chỉ soạn; người dùng bấm "Dùng câu này" để đưa vào ô nhập, xem lại rồi tự gửi. Lời trao đổi giữ trên máy này, tải lại trang là hết.
   const loi = new Map(), kMg = el("section", "mg-khung"), mgThan = el("div", "mg-than"), mgLog = el("div", "mg-log"), mgNut = el("div", "mg-nut"), mgForm = el("form", "mg-form"), mgBox = el("textarea"), mgDong = button("mg-dong", null, () => keo(false));
   { const dau = el("header"), gui = el("button", "mg-gui"), logo = root.querySelector(".logo");
-    mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").replaceWith(el("b", "", "Magnet")); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
+    mgDong.innerHTML = logo.innerHTML; mgDong.querySelector(".cham").remove(); mgDong.setAttribute("aria-label", "Đóng khung Magnet");
     gui.innerHTML = GUI; gui.setAttribute("aria-label", "Nhắn Magnet"); mgBox.rows = 1; mgBox.id = "tin-mg"; mgBox.placeholder = "Nhắn Magnet"; mgBox.setAttribute("aria-label", "Nhắn Magnet"); mgBox.enterKeyHint = "send";
     kMg.setAttribute("aria-label", "Chat với Magnet"); mgLog.setAttribute("aria-live", "polite");
     dau.append(mgDong); mgForm.append(mgBox, gui); mgForm.hidden = !api.hai; mgThan.append(mgLog, mgNut, mgForm); kMg.append(dau, mgThan); main.append(kMg);
