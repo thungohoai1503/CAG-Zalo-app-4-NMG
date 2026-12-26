@@ -203,10 +203,10 @@ export function mount(root, api) {
     if (mo) { (cur || getComputedStyle(main).display !== "none" ? main : side).append(kMg); kMg.offsetWidth; if (!cur) who.replaceChildren(el("h1", "", "Khách hàng")); }
     const o = kMg.parentNode; root.classList.toggle("keo", mo); o.classList.toggle("co-mg", mo);
     for (const x of o === side ? [ul, none, nutTim, find] : [log, fresh, emo, form, bangThem]) x.inert = mo; // đang bị khung Magnet che
-    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
+    if (mo) { toast.textContent = ""; if (o === side && !find.hidden) tim(false); if (cur) { chua.delete(cur); docNhom(); } else nhacDs(); cham(); mgLog.cuoi = !!cur || !!api.me.chungMoi; if (!mgLog.cuoi) mgLog.scrollTop = 0; veMg(); if (!root.classList.contains("theo")) mgDong.focus({ preventScroll: true }); } else { mgBox.value = ""; mgBox.oninput(); if (!cur) who.textContent = ""; root.querySelector(".logo").focus({ preventScroll: true }); }
   }
   // bàn phím đóng mở làm khung tin đổi chiều cao: đang ở cuối thì vẫn ở cuối
-  for (const l of [log, mgLog]) { let cuoi = true, cao = 0; l.addEventListener("scroll", () => { if (l.clientHeight === cao) cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
+  for (const l of [log, mgLog]) { let cao = 0; l.cuoi = true; l.addEventListener("scroll", () => { if (l.clientHeight === cao) l.cuoi = l.scrollHeight - l.scrollTop - cao < 40; }, { passive: true }); new ResizeObserver(() => { cao = l.clientHeight; if (l.cuoi) l.scrollTop = l.scrollHeight; }).observe(l); }
   root.addEventListener("mousedown", (e) => { if (e.target.closest("form.send .go")) e.preventDefault(); }); // giữ bàn phím
   // kéo khung bằng ngón tay; vuốt nhanh thì theo hướng vuốt, thả chậm thì về phía gần hơn
   { let g = null, chan = false; 
@@ -234,16 +234,27 @@ export function mount(root, api) {
     if (n > nChung) { nChung = n; try { nhom = await api.act("chung", {}); veMg(); } catch { nChung = 0; return; } }
     if (!stop && !cur && root.classList.contains("keo") && api.me.chungMoi && docN !== n) { docN = n; Promise.resolve().then(() => api.act("docChung", {})).catch(() => (docN = 0)); }
   }
+  // H·ai nói như người: mỗi tin một ý, không gạch đầu dòng; nhắc tới khách nào thì kèm thẻ bấm vào đoạn chat của khách đó
+  const noiTen = (l, chu = "và") => l.map((x) => x.name || x).join(", ").replace(/, ([^,]*)$/, ` ${chu} $1`);
+  const veKhach = (r) => {
+    const ai = boss ? r.owner : "Mình", m = r.due && Math.ceil((r.due - now()) / 60000), noi = r.last && (r.last[0] === "[" ? `vừa gửi ${r.last}.` : `${/\?\s*$/.test(r.last) ? "hỏi" : "nhắn"} “${r.last}”.`);
+    if (!r.need && !r.wait) return `${r.name} ${r.deposit ? "đã cọc" : r.visit ? "đã tham quan" : "đã được trả lời"}.${r.last ? ` Tin cuối: “${r.last}”.` : ""}`;
+    return `${r.name} ${noi || "đang chờ."} ${r.need || !ai ? "Chưa ai trả lời, cần giao cho NMG." : `${ai} chưa trả lời${r.late ? ", đã quá 2 giờ" : m > 0 ? `, còn ${m} phút` : ""}.`}`;
+  };
   // việc cần làm ngay, tính từ những khách người này được xem
   function viecGap() {
-    const l = [...rows.values()].map((r) => [r, r.need ? 0 : r.late ? 1 : r.due && !boss ? 2 : r.wait ? 3 : 9]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1] || a[0].wait - b[0].wait), moi = [...rows.values()].filter((r) => r.moi);
-    return `Em là H·ai. ${l.length ? `Việc cần làm ngay ạ:\n${l.slice(0, 8).map(([r]) => `• ${r.name}: ${status(r)[0].toLowerCase()}${boss && r.owner ? `, ${r.owner} giữ` : ""}`).join("\n")}${l.length > 8 ? `\nvà ${l.length - 8} khách nữa.` : ""}` : "Hiện không có khách nào cần xử lý gấp ạ."}${moi.length ? `\nTin mới về khách:\n${moi.slice(0, 5).map((r) => `• ${r.name}: ${r.moi.ten} nhắn “${r.moi.text}”`).join("\n")}` : ""}`;
+    const l = [...rows.values()].map((r) => [r, r.need ? 0 : r.late ? 1 : r.due && !boss ? 2 : r.wait ? 3 : 9]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1] || a[0].wait - b[0].wait).map((x) => x[0]), dau = l.slice(0, 4), goi = [api.me.xung, api.me.name].filter(Boolean).join(" ");
+    const moi = (r) => (r.moi ? [{ text: `${r.moi.ten} nhắn về ${r.name}: “${r.moi.text}”` }] : []);
+    return [{ text: `${goi[0].toUpperCase() + goi.slice(1)} ơi, ${l.length ? `chúng ta có ${l.length} khách đang cần gấp: ${noiTen(l.length > 5 ? [...dau, `${l.length - 4} khách nữa`] : l)}.` : "hiện chưa có khách nào cần gấp ạ."}`, ky: api.hai && "H·ai" },
+      ...dau.flatMap((r) => [{ text: veKhach(r) }, ...moi(r), { khach: r.id }]), ...[...rows.values()].filter((r) => r.moi && !dau.includes(r)).slice(0, 3).flatMap((r) => [...moi(r), { khach: r.id }]),
+      ...(l.length > 4 ? [{ text: `Còn ${l.length - 4} khách nữa. Anh/chị nhắn “Ai đang chờ trả lời?” để em gửi tiếp ạ.` }] : [])];
   }
   // tin đồng nghiệp nhắn trong nhóm mà chưa xem
   const moiNhat = () => [...rows.values()].filter((r) => r.moi && daBao.get(r.id) !== r.moi.n);
   function docNhom() { const r = rows.get(cur); if (r?.moi && daDoc !== r.moi.n) { daDoc = r.moi.n; Promise.resolve().then(() => api.act("doc", { id: cur })).catch(() => (daDoc = 0)); } }
   // Magnet nhắc việc: hiện chấm trên logo, mở khung ra xem thì tắt. Mỗi việc chỉ nhắc một lần.
   const treo = new Map(), chua = new Map(), daNhac = new Map(), daBao = new Map(); let daDoc = 0, nhom = [], nChung = 0, docN = 0, gap = "";
+  const xung = (t) => (api.me.xung ? t.replace(/Anh\/chị/g, api.me.xung[0].toUpperCase() + api.me.xung.slice(1)).replace(/anh\/chị/g, api.me.xung) : t);
   function nhac(r) {
     const con = r.due && Math.ceil((r.due - now()) / 60000);
     if (r.need) return boss && ["need", `Chưa ai trả lời ${r.name}. Anh/chị muốn giao cho ai ạ?`];
@@ -261,7 +272,7 @@ export function mount(root, api) {
       l.splice(i < 0 ? l.length : i, 0, { text: n[1], sau: r.id === cur ? cuoiNhom() : 1e15 }); if (!treo.has(r.id) && ["need", "wait"].includes(n[0])) treo.set(r.id, n[0] === "need" ? { doi: "chuyen" } : { soan: true });
       if (r.id === cur && root.classList.contains("keo")) veMg(); else chua.set(r.id, n[1]);
     }
-    if (root.classList.contains("keo")) { if (cur) docNhom(); else { nhacDs(); if (gap !== viecGap()) veMg(); } }
+    if (root.classList.contains("keo")) { if (cur) docNhom(); else { nhacDs(); if (gap !== JSON.stringify(viecGap())) veMg(); } }
     cham();
   }
   function cham() {
@@ -272,33 +283,35 @@ export function mount(root, api) {
   function veMg() {
     if ((cur && !rows.has(cur)) || !root.classList.contains("keo")) return;
     const r = rows.get(cur), l = [...(loi.get(cur || "") || [])], tin = cur ? seen.filter((m) => m.from === "nhac") : nhom, hai = "Em là H·ai. ";
-    const dau = { text: !cur ? (gap = viecGap()) : `${api.hai ? hai : ""}${boss ? (r.owner ? `${r.owner}, anh/chị` : "Anh/chị") : "Anh/chị, manager"}${api.hai ? " và em" : ""} nhắn riêng về ${r.name} ở đây, ${r.name} không thấy ạ.` }, ds = [dau];
+    const dau = cur && { text: `${api.hai ? hai : ""}${boss ? (r.owner ? `${r.owner}, anh/chị` : "Anh/chị") : "Anh/chị, manager"}${api.hai ? " và em" : ""} nhắn riêng về ${r.name} ở đây, ${r.name} không thấy ạ.` }, ds = cur ? [dau] : viecGap(); if (!cur) gap = JSON.stringify(ds);
     for (const m of tin) { while (l.length && (l[0].sau || 0) < m.n) ds.push(l.shift()); ds.push(m); }
     ds.push(...l);
-    mgLog.replaceChildren(...ds.map((m) => {
-      const ai = m.via === "hai", toi = m.me && !ai, b = el("div", `tb${toi ? " toi" : ""}${m.wait ? " wait" : ""}`), p = el("p", "", m.text); b.append(p);
+    const cho0 = mgLog.scrollTop; mgLog.replaceChildren(...ds.map((m) => {
+      if (m.khach) { const k = rows.get(m.khach), t = button("tb mo-khach", null, () => { keo(false); show(m.khach); }), c = el("span", "chu"); if (!k) return ""; c.append(el("b", "", k.name), el("small", "", m.phu || "Mở đoạn chat")); t.append(avatar(k.name, k.hinh), c); return t; }
+      const ai = m.via === "hai", toi = m.me && !ai, b = el("div", `tb${toi ? " toi" : ""}${m.wait ? " wait" : ""}`), p = el("p", "", m.n || m.me ? m.text : xung(m.text)); b.append(p); if (m.ky && !m.cau) p.append("  ", el("span", "sig", `—${m.ky}`));
       if (m.n && !toi && !m.cau) p.append("  ", el("span", "sig", `—${m.sig}`)); // người khác nhắn: ký tên ở cuối như trong chat với khách
-      if (m.cau) { const c = el("p", "cau", m.cau); c.append("  ", el("span", "sig", `—${m.ky}`)); b.append(c); if (!m.xong && m === tin.at(-1)) b.append(el("p", "duoi", "Anh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ.")); }
+      if (m.cau) { const c = el("p", "cau", m.cau); c.append("  ", el("span", "sig", `—${m.ky}`)); b.append(c); if (!m.xong && m === tin.at(-1)) b.append(el("p", "duoi", xung("Anh/chị nhắn OK để em gửi, hoặc nhắn câu anh/chị muốn nói ạ."))); }
       if (m.kem) for (const k of m.kem) b.append(veKem(k, (i) => xemAnh(k.ds[i].src)));
       if (toi && m.den) b.append(el("small", "", `Gửi ${m.den}`));
-      if (cur && m.rieng) b.append(el("small", "", "Chỉ mình anh/chị thấy"));
+      if (cur && m.rieng) b.append(el("small", "", xung("Chỉ mình anh/chị thấy")));
       return b;
     }));
-    mgLog.scrollTop = mgLog.scrollHeight;
+    mgLog.scrollTop = mgLog.cuoi ? mgLog.scrollHeight : cho0;
     mgBox.oninput();
   }
   const cuoiNhom = () => (cur ? seen.findLast((m) => m.from === "nhac") : nhom.at(-1))?.n || 0;
   // một lời nhắn trong khung Magnet. treo: việc riêng đang chờ người này đồng ý (ok), chọn tên (doi) hoặc nhờ soạn (soan)
   function nghe(t) {
+    mgLog.cuoi = true;
     const id = cur || "", tat = [...rows.values()].sort((a, b) => b.at - a.at), nmg = boss ? api.team() : [], cho1 = treo.get(id), o = { boss, khach: rows.get(cur)?.name, nmg, doi: ["nhan", "report"].includes(cho1?.doi) ? "" : cho1?.doi }, hoiDs = () => hieuDs(t, { ...o, khach: tat });
     let y = cur ? hieu(t, o) : hoiDs();
     if (["nhan", "report"].includes(cho1?.doi) && ["dan", "chua", "mot", "loc", "thieu", "tomtat"].includes(y.viec)) y = { viec: cho1.doi, ai: [], text: t, kh: cho1.kh }; // đang hỏi "nhắn gì ạ?"
     if (cur && y.viec === "dan" && HOI_DS.test(boDau(t))) { const z = hoiDs(); if (["loc", "tomtat"].includes(z.viec)) y = z; }
     const r = rows.get(cur || y.kh || cho1?.kh), ds = nmg.filter((a) => a.id !== r?.ownerId);
-    const l = loi.get(id) || [], them = (x) => l.push({ sau: cuoiNhom(), ...x }), dap = (text, x) => { if (loi.get(id) !== l) return; them({ text, rieng: true, ...x }); if ((cur || "") === id) veMg(); };
+    const l = loi.get(id) || [], them = (x) => l.push({ sau: cuoiNhom(), ...x }), dap = (text, x) => { if (loi.get(id) !== l) return; [].concat(text).forEach((t, i, a) => them({ ...(t.khach ? t : { text: t }), rieng: i === a.length - 1, ...x })); if ((cur || "") === id) veMg(); };
     const lam = (viec, data, xong) => { const doi = { text: "Em đang làm…", cho: true, sau: cuoiNhom() }; l.push(doi); veMg(); return Promise.resolve().then(() => api.act(viec, { id: r.id, ...data })).then(() => xong, (e) => `Em chưa làm được: ${e.message || "anh/chị thử lại nhé."}`).then((x) => { if (loi.get(id) !== l) return; l.splice(l.indexOf(doi), 1, { text: x, rieng: true, sau: doi.sau }); if ((cur || "") === id) veMg(); }); };
     const hoiLai = (text, ok) => { treo.set(id, { ok, lai: () => hoiLai(text, ok), sau: cuoiNhom() }); dap(`${text} Anh/chị nhắn OK để em làm, không thì nhắn Không ạ.`); };
-    const chon = (text, doi, d) => { treo.set(id, { doi, kh: r?.id }); dap(`${text}\n${d.map((a) => `• ${a.name}${doi === "chuyen" ? `: điểm ${a.score}, ${a.holding} khách${a.locked ? ", đang ngưng nhận" : a.busy ? ", đang bận" : ""}` : ""}`).join("\n")}`); };
+    const chon = (text, doi, d) => { treo.set(id, { doi, kh: r?.id }); const ranh = d.filter((a) => !a.locked && !a.busy).sort((a, b) => a.holding - b.holding || b.score - a.score).slice(0, 2); dap(`${text} ${doi === "chuyen" && !/trùng/.test(text) && ranh[0] ? `${noiTen(ranh)} đang giữ ít khách nhất.` : d.length < 7 ? `${noiTen(d, "hay")}?` : "Anh/chị nhắn tên giúp em ạ."}`); };
     loi.set(id, l); treo.delete(id);
     if (cur) {
       const nhom = seen.filter((m) => m.from === "nhac"), cuoi = nhom.at(-1), nhap = nhom.findLast((m) => m.cau && !m.xong), k = boDau(t), rieng = cho1?.ok && ["ok", "khong"].includes(y.viec), noi = () => guiNhom(t).catch(() => {});
@@ -330,7 +343,7 @@ export function mount(root, api) {
       if (goi && !(hoiAi && ["loc", "diem"].includes(y.viec)) && !(y.viec === "nhan" && r) && !["moi", "chuyen"].includes(y.viec)) {
         if (goi.all) return gui("*");
         if (goi.ai.length === 1) return gui(goi.ai[0].id);
-        them({ me: true, text: t }); return chon("Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em ạ:", "", goi.ai), void treo.set(id, { nhanGi: t });
+        them({ me: true, text: t }); return chon("Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em:", "", goi.ai), void treo.set(id, { nhanGi: t });
       }
       const chuyen = !/^@?(h[·.-]ai|hai oi)/.test(boDau(t)) && (["chua", "dan"].includes(y.viec) || (y.viec === "mot" && !hoiAi && boDau(t).trim() !== boDau(r.name)) || (["ok", "khong"].includes(y.viec) && !cho1?.ok && traLoi) || (!boss && ["thieu", "chuyen", "visit", "deposit", "nhan"].includes(y.viec)));
       if (chuyen && !boss) return gui();
@@ -350,13 +363,13 @@ export function mount(root, api) {
       if (!y.text) { treo.set(id, { doi: "nhan", kh: r.id }); return dap(`Anh/chị muốn nhắn gì cho ${r.owner} ạ?`); }
       return lam("note", { text: y.text }, `Dạ em đã nhắn ${r.owner} trong nhóm của ${r.name}: “${y.text}”.`);
     }
-    if (y.viec === "giup") return dap(`Anh/chị cứ nhắn như nói chuyện, cả nhóm cùng thấy. Cần em thì nhắn, ví dụ:\n• Soạn câu trả lời\n• Nói thêm là cuối tuần có xe đón\n• OK, để em gửi cho ${r.name}\n• Để tôi sửa\n• Xem ảnh, tệp, link${boss ? `\n• Chuyển khách cho Tuấn\n• Khách đã tham quan\n• Khách đã cọc\n• Mời Tuấn đăng nhập` : "\n• Báo kết quả: khách cần 3 phòng ngủ"}`);
+    if (y.viec === "giup") return dap(["Anh/chị cứ nhắn như nói chuyện, cả nhóm cùng thấy ạ.", `Cần em soạn thì nhắn “Soạn câu trả lời”. Ưng rồi thì nhắn “OK” để em gửi ${r.name}.`, boss ? "Anh/chị cũng nhờ em được: “Chuyển khách cho Tuấn”, “Khách đã tham quan”, “Khách đã cọc”." : "Xong việc thì nhắn “Báo kết quả: khách cần 3 phòng ngủ” để manager biết ạ."]);
     if (y.viec === "kho") { const kem = seen.map((m) => m.kem).filter((k) => ["anh", "tep", "link", "vitri"].includes(k?.loai)); return dap(kem.length ? `Dạ đây là ảnh, tệp và link trong đoạn chat với ${r.name}:` : `Đoạn chat với ${r.name} chưa có ảnh hay tệp nào ạ.`, { kem }); }
     if (!boss) return dap("Dạ việc này manager mới làm được ạ.");
     if (y.viec === "chuyen") {
       const a = y.ai.length === 1 && y.ai[0];
       if (a && a.id === r.ownerId) return dap(`Dạ ${a.name} đang giữ khách này rồi ạ.`);
-      if (!a) return chon(y.ai.length ? "Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em ạ:" : `${y.ten ? "Em không thấy NMG nào tên đó. " : ""}Anh/chị muốn ${r.owner ? "chuyển" : "giao"} ${r.name} cho ai ạ?`, "chuyen", y.ai.length ? y.ai : ds);
+      if (!a) return chon(y.ai.length ? "Có mấy người trùng tên. Anh/chị nhắn đủ họ tên giúp em:" : `${y.ten ? "Em không thấy NMG nào tên đó. " : ""}Anh/chị muốn ${r.owner ? "chuyển" : "giao"} ${r.name} cho ai ạ?`, "chuyen", y.ai.length ? y.ai : ds);
       return hoiLai(`${r.owner ? "Chuyển" : "Giao"} ${r.name} cho ${a.name}?${r.owner ? ` ${r.owner} sẽ không còn thấy khách này và đoạn chat.` : ""}`, () => lam("transfer", { to: a.id }, `Dạ em đã ${r.owner ? "chuyển" : "giao"} ${r.name} cho ${a.name} rồi ạ.`));
     }
     if (y.viec === "moi") {
@@ -372,16 +385,20 @@ export function mount(root, api) {
   }
   // trả lời về danh sách khách, chỉ từ những khách người này được xem
   function danhMuc(y, r, tat, nmg, dap) {
-    const dong = (x) => `• ${x.name}: ${status(x)[0].toLowerCase()}${boss && x.owner && y.loc !== "nmg" ? `, ${x.owner} giữ` : ""}`, ke = (dau, l) => dap(l.length ? `${dau} (${l.length} khách):\n${l.slice(0, 10).map(dong).join("\n")}${l.length > 10 ? `\nvà ${l.length - 10} khách nữa.` : ""}` : `${dau}: chưa có khách nào ạ.`);
+    const the = (l, chu = !0) => l.map((x) => ({ khach: x.id, phu: `${status(x)[0]}${boss && x.owner && chu ? ` · ${x.owner} giữ` : ""}` }));
+    const ke = (ai, noi, l) => dap(l.length ? [`${ai || "Có"} ${ai ? `${noi} ` : ""}${l.length} khách${ai ? "" : ` ${noi}`}: ${noiTen(l.length > 6 ? [...l.slice(0, 5), `${l.length - 5} khách nữa`] : l)}.`, ...the(l.length > 6 ? l.slice(0, 5) : l, !ai)] : ai ? `${ai} chưa giữ khách nào ạ.` : `Không có khách nào ${noi} ạ.`);
     const loc = (k) => tat.filter((x) => (k === "wait" ? x.wait || x.need : x[k])), a = nmg.find((x) => x.id === y.n);
     if (y.viec === "mo" || y.viec === "soan") { const id = r.id; keo(false); return show(id).then(() => { if (y.viec === "soan" && cur === id) { keo(true); hoi("Soạn câu trả lời giúp", ""); } }); }
-    if (y.viec === "mot") return dap(`${dong(r).slice(2)}.${r.last ? `\nTin cuối: “${r.last}”` : ""}\nAnh/chị nhắn “Mở ${r.name}” để vào chat ạ.`);
+    if (y.viec === "mot") return dap([veKhach(r), { khach: r.id }]);
     if (y.viec === "trung") return dap(`Có mấy khách cùng tên ${y.ten}. Anh/chị mở đúng khách rồi nhắn em ở đó giúp em ạ.`);
     if (y.viec === "thieu") return dap("Anh/chị nhắn kèm tên khách giúp em ạ.");
-    if (y.viec === "diem") return dap(boss ? `Điểm CSKH:\n${(a ? [a] : [...nmg].sort((p, q) => q.score - p.score)).map((x) => `• ${x.name}: ${x.score}, đang giữ ${x.holding} khách`).join("\n")}` : `Điểm CSKH của anh/chị là ${api.me.score} ạ.`);
-    if (y.viec === "loc") return y.loc === "nmg" ? ke(`${a.name} đang giữ`, tat.filter((x) => x.ownerId === a.id)) : ke({ wait: "Đang chờ trả lời", late: "Chờ quá 2 giờ", need: "Chưa giao cho ai", visit: "Đã tham quan", deposit: "Đã cọc" }[y.loc], loc(y.loc));
-    if (y.viec === "tomtat") return dap([`Anh/chị có ${tat.length} khách ạ:`, ...[["wait", "chờ trả lời"], ["late", "chờ quá 2 giờ"], ...(boss ? [["need", "chưa giao cho ai"]] : []), ["visit", "đã tham quan"], ["deposit", "đã cọc"]].map(([k, t]) => `• ${loc(k).length} ${t}`)].join("\n"));
-    dap(`${y.viec === "chua" ? "Em chưa hiểu câu này. " : ""}Anh/chị nhắn được ${boss ? "NMG (“Hương ơi…”, “Mọi người ơi…”)" : "manager"} ở đây, hoặc hỏi em, ví dụ:\n• Ai đang chờ trả lời?\n• Khách nào quá 2 giờ?\n• Tình hình hôm nay\n• Mở Minh Anh\n• Soạn cho Minh Anh${boss ? "\n• Khách nào chưa giao?\n• Tuấn đang giữ mấy khách?\n• Chuyển Minh Anh cho Tuấn\n• Điểm của các NMG\n• Mời Tuấn đăng nhập" : "\n• Điểm của tôi"}`);
+    if (y.viec === "diem") return dap(!boss ? `Điểm CSKH của anh/chị là ${api.me.score} ạ.` : a ? `${a.name} có ${a.score} điểm CSKH, ${a.holding ? `đang giữ ${a.holding} khách` : "chưa giữ khách nào"} ạ.` : ((l, d) => (l.length > 6 ? [`Điểm CSKH cao nhất là ${noiTen(l.slice(0, 3).map(d))}.`, `Thấp nhất là ${noiTen(l.slice(-3).map(d))}.`] : `Điểm CSKH từ cao xuống: ${noiTen(l.map(d))}.`))([...nmg].sort((p, q) => q.score - p.score), (x) => `${x.name} ${x.score}`));
+    if (y.viec === "loc") return y.loc === "nmg" ? ke(a.name, "đang giữ", tat.filter((x) => x.ownerId === a.id)) : ke("", { wait: "đang chờ trả lời", late: "chờ quá 2 giờ", need: "chưa giao cho ai", visit: "đã tham quan", deposit: "đã cọc" }[y.loc], loc(y.loc));
+    if (y.viec === "tomtat") {
+      const n = (k) => loc(k).length, y1 = [n("wait") && `${n("wait")} khách đang chờ trả lời${n("late") ? `, trong đó ${n("late")} khách chờ quá 2 giờ` : ""}`, boss && n("need") && `${n("need")} khách chưa giao cho ai`].filter(Boolean), y2 = [n("visit") && `${n("visit")} khách đã tham quan`, n("deposit") && `${n("deposit")} khách đã cọc`].filter(Boolean);
+      return dap([`Mình đang có ${tat.length} khách ạ.`, y1.length ? `${y1.join(". ")}.` : "Không ai phải chờ ạ.", ...(y2.length ? [`${y2.join(", ")}.`] : [])]);
+    }
+    dap([`${y.viec === "chua" ? "Em chưa hiểu câu này. " : ""}Anh/chị nhắn ${boss ? "NMG thì gọi tên, như “Hương ơi…” hoặc “Mọi người ơi…”" : "manager ngay ở đây"}.`, "Muốn hỏi em thì nhắn “Ai đang chờ trả lời?” hoặc “Tình hình hôm nay”.", `Muốn vào chat thì nhắn “Mở Minh Anh”${boss ? ", chuyển khách thì nhắn “Chuyển Minh Anh cho Tuấn”" : ", cần soạn thì nhắn “Soạn cho Minh Anh”"}.`]);
   }
   // nhắn vào nhóm: hiện ngay, không chờ máy chủ; lỗi thì trả chữ về ô nhập
   async function guiNhom(text, to) {

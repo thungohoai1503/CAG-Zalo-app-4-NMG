@@ -34,7 +34,7 @@ function chay(luu) {
 
   // cùng khách và cùng đoạn chat với ảnh chụp màn hình
   function dung() {
-    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}` })), { id: "m", name: "Dung", role: "manager", phone: "0900 000 009" });
+    core.db.agents.push(...["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}`, xung: ["chị", "anh", "chị", "anh"][i] })), { id: "m", name: "Dung", xung: "chị", role: "manager", phone: "0900 000 009" });
     const m = core.agent("m"), h = core.agent("n1"), den = (z, t) => { const id = core.incoming(z, KHACH[z], t); if (id && core.db.customers.find((c) => c.id === id).owner !== "n1") core.transfer(m, id, "n1"); return id; };
     lech = -200 * M; core.send(h, den("a", "Cuối tuần cô qua xem được không con?"), "Dạ được ạ, con đón cô 9 giờ sáng thứ Bảy nhé");
     core.send(h, den("b", "Cho anh xin thông tin Villa"), "Dạ em gửi anh thông tin ạ"); core.incoming("b", KHACH.b, "Pháp lý dự án thế nào em?");

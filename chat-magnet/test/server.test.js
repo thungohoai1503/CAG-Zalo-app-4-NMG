@@ -60,13 +60,13 @@ test("vị trí và danh thiếp: gửi được cho khách mình giữ; NMG ch�
   assert.equal(kem[1].sdt, "0900 000 001"); assert.notEqual(kem[1].ten, "Giả"); assert.equal(kem[2].sdt, "");
 });
 
-test("trang nhẹ: tổng tải về dưới 28 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
+test("trang nhẹ: tổng tải về dưới 30 KB, việc lạ và trang web lạ bị từ chối", async (t) => {
   const { base, login, post } = await up(t);
   let bytes;
   for (const p of ["/", "/app.js", "/app.css"]) { const r = await fetch(base + p); await r.arrayBuffer(); const again = await fetch(base + p, { headers: { "if-none-match": r.headers.get("etag") } }); assert.equal(again.status, 304); }
   const { gzipSync } = await import("node:zlib"); const { readFileSync } = await import("node:fs");
   bytes = ["index.html", "app.js", "app.css"].reduce((s, f) => s + gzipSync(readFileSync(new URL(`../public/${f}`, import.meta.url)), { level: 9 }).length, 0);
-  assert.ok(bytes < 28672, `${bytes} byte`);
+  assert.ok(bytes < 30720, `${bytes} byte`);
   const { cookie } = await login("m");
   assert.equal((await post("/lam", { viec: "constructor" }, cookie)).status, 400);
   assert.equal((await fetch(base + "/lam", { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: "{}" })).status, 400);

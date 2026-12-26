@@ -176,7 +176,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   return new Promise((ok) => server.listen(port, host, () => ok({ core, bot, loginLink, port: server.address().port, close() { clearInterval(timer); clearInterval(ping); clearInterval(daily); if (dirty) flush(); server.closeAllConnections(); server.close(); } })));
 }
 
-// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]; thêm "sign" nếu muốn chữ ký khác tên, "phone" nếu muốn danh thiếp có số điện thoại
+// nhân sự thật: [{ "id": "lan", "name": "Lan", "role": "nmg" }, { "id": "ql", "name": "…", "role": "manager" }]; thêm "sign" nếu muốn chữ ký khác tên, "phone" nếu muốn danh thiếp có số điện thoại, "xung" là "anh" hoặc "chị" để H·ai gọi cho đúng
 export function readStaff(f) {
   const list = JSON.parse(fs.readFileSync(f, "utf8"));
   if (!Array.isArray(list) || !list.every((a) => /^[\w-]{1,30}$/.test(a.id) && a.name && ["nmg", "manager"].includes(a.role)) || new Set(list.map((a) => a.id)).size !== list.length) throw new Error(`${f}: mỗi người cần id không trùng, name, và role là nmg hoặc manager.`);
@@ -187,7 +187,7 @@ export function readStaff(f) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const publicUrl = process.env.CHAT_PUBLIC_URL || null;
   const data = process.env.CHAT_DATA || path.join(here, "..", "data");
-  const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}` })).concat({ id: "m1", name: "Dung", role: "manager", phone: "0900 000 009" });
+  const mau = ["Hương", "Tuấn", "Hà", "Phúc"].map((name, i) => ({ id: `n${i + 1}`, name, role: "nmg", phone: `0900 000 00${i + 1}`, xung: ["chị", "anh", "chị", "anh"][i] })).concat({ id: "m1", name: "Dung", role: "manager", xung: "chị", phone: "0900 000 009" });
   // H·ai dùng chung khoá và model với bot. Chưa có khoá thì dùng câu mẫu.
   let soan = publicUrl ? null : soanMau, kieu = "câu mẫu, chưa có ANTHROPIC_API_KEY";
   const that = docTaiLieu(path.join(data, "tai-lieu-khach"));

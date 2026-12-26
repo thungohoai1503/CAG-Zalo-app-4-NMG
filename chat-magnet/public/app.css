@@ -72,7 +72,7 @@
 .app .mg-dong{display:flex;align-items:center;gap:4px;width:100%;height:44px;padding:0 4px;border:0;border-radius:12px;background:none}.mg-dong .mg{border-radius:50%;background:#fff;padding:2px;box-sizing:border-box}
 .mg-than{transform:translateX(calc((1 - var(--k))*100%));flex:1;min-height:0;display:flex;flex-direction:column;background:light-dark(#fff5ec,#1d1510);pointer-events:auto}.mg-log{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:12px}
 .tb{align-self:flex-start;max-width:82%;padding:8px 12px;border:1px solid light-dark(#f2dcc9,#46331f);border-radius:12px;background:var(--bg);overflow-wrap:anywhere;white-space:pre-wrap}.tb.toi{align-self:flex-end;background:light-dark(#ffe0c4,#5a3414);border-color:light-dark(#f5c79d,#7a4a20)}.app .tb .cau{margin-top:6px;padding-left:10px;border-left:3px solid #f97316}
-.app .tb .duoi{margin-top:6px}.tb .sig{opacity:.8;white-space:nowrap}.tb.wait{opacity:.65}.app .tb small{display:block;margin-top:4px;font-size:13px}.tb :is(.luoi,.the){width:100%;margin-top:6px}
+.app .mo-khach{display:flex;align-items:center;gap:12px;width:260px;margin-top:-4px;padding:8px 12px;text-align:left;color:var(--me)}.mo-khach .av{width:40px;height:40px}.app .tb.mo-khach small{margin:0;color:var(--dim)}.app .tb .duoi{margin-top:6px}.tb .sig{opacity:.8;white-space:nowrap}.tb.wait{opacity:.65}.app .tb small{display:block;margin-top:4px;font-size:13px}.tb :is(.luoi,.the){width:100%;margin-top:6px}
 .mg-than :is(form,.emo){background:var(--bg)}
 .app.theo :is(.mg-khung>*,.mui,header,.who,h1,.tim-kh),.app.theo header::before{transition:none}
 @media(prefers-reduced-motion:reduce){.app{--muot:0s}.app .mg-khung,.app .menu{transition:none}}
