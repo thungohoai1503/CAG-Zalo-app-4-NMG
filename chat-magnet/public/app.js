@@ -41,16 +41,21 @@ export function mount(root, api) {
   const rows = new Map(), nodes = new Map(), drafts = new Map();
   let cur = null, mode = "send", stop = false, lastAt = 0, seen = [], pushed = false, panel = null, timer;
   root.textContent = "";
-  root.className = boss ? "app boss" : "app"; // trang manager có màu riêng để không nhầm với trang NMG
+  root.className = "app"; // NMG và manager dùng chung một giao diện
 
   // ---------- danh sách ----------
   const side = el("section", "side"), head = el("header"), title = el("h1"), sub = el("small"), ul = el("div", "list"), none = el("p", "none");
   const find = el("label", "find"), q = el("input");
   q.type = "search"; q.id = "tim"; q.placeholder = boss ? "Tên khách hoặc NMG" : "Tên khách"; q.autocomplete = "off"; q.oninput = () => draw();
-  find.append(el("span", "", "Tìm"), q);
-  const ten = el("div", "who"); ten.append(title, sub); head.append(ten);
-  side.append(head, find, ul, none);
-  const heads = [boss ? "Cần xử lý ngay" : "Cần trả lời ngay", "Khách đang chờ", "Đã trả lời"].map((t) => el("h2", "", t));
+  q.setAttribute("aria-label", "Tìm khách"); find.append(q); find.hidden = true;
+  const KINH = ic('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 20.500 20.500"/>', 26, 1.9), DONG = ic('<path d="M6 6l12 12M18 6 6 18"/>', 26, 1.9);
+  // bấm kính lúp: ô tìm hiện ngay trên title; đóng lại thì bỏ chữ đang tìm
+  const nutTim = button("tim-kh", null, () => tim(find.hidden));
+  function tim(mo) { find.hidden = !mo; ten.hidden = mo; nutTim.innerHTML = mo ? DONG : KINH; nutTim.setAttribute("aria-label", mo ? "Đóng tìm kiếm" : "Tìm khách"); if (mo) q.focus(); else { q.value = ""; draw(); nutTim.focus(); } }
+  q.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); tim(false); } };
+  nutTim.innerHTML = KINH; nutTim.setAttribute("aria-label", "Tìm khách");
+  const ten = el("div", "who"); ten.append(title, sub); head.append(ten, find, nutTim);
+  side.append(head, ul, none);
 
   // ---------- khung chat ----------
   const main = el("section", "main"), bar = el("header"), who = el("div", "who"), log = el("div", "log"), tabs = el("div", "tabs"), form = el("form"), box = el("textarea"), go = el("button", "go", "Gửi");
@@ -167,16 +172,15 @@ export function mount(root, api) {
     keo(false); setMode("send"); box.value = cau; size(); box.focus(); say("Xem lại rồi bấm Gửi");
   }
 
-  // [chữ, kiểu, nhóm]: nhóm 0 là việc gấp
+  // [chữ, kiểu]: "hot" là việc gấp
   function status(r) {
-    if (r.need) return ["Chưa ai trả lời, cần giao", "hot", 0];
-    if (r.late) return ["Chờ quá 2 giờ", "hot", 0];
-    if (r.due) { const m = Math.ceil((r.due - now()) / 60000); return [m > 0 ? `Còn ${m} phút` : "Quá hạn trả lời", "hot", 0]; }
-    if (r.queued) return ["Giao lúc 8:00", "", 1];
-    if (r.wait) return ["Chờ trả lời", "warm", 1];
-    return [r.deposit ? "Đã cọc" : r.visit ? "Đã tham quan" : "Đã trả lời", "", 2];
+    if (r.need) return ["Chưa ai trả lời, cần giao", "hot"];
+    if (r.late) return ["Chờ quá 2 giờ", "hot"];
+    if (r.due) { const m = Math.ceil((r.due - now()) / 60000); return [m > 0 ? `Còn ${m} phút` : "Quá hạn trả lời", "hot"]; }
+    if (r.queued) return ["Giao lúc 8:00", ""];
+    if (r.wait) return ["Chờ trả lời", "warm"];
+    return [r.deposit ? "Đã cọc" : r.visit ? "Đã tham quan" : "Đã trả lời", ""];
   }
-  const rank = (r) => (r.need ? 0 : r.late ? 1 : 2);
   function drawRow(r) {
     let b = nodes.get(r.id);
     if (!b) { b = button("row", null, () => show(r.id)); b.hinh = r.hinh; b.append(avatar(r.name, r.hinh), el("b"), el("time"), el("span", "last"), el("i")); nodes.set(r.id, b); }
@@ -190,17 +194,13 @@ export function mount(root, api) {
   }
   function draw() {
     const key = flat(q.value.trim()), all = [...rows.values()].filter((r) => !key || flat(`${r.name} ${r.owner || ""}`).includes(key));
-    const want = [];
-    heads.forEach((h, g) => {
-      const l = all.filter((r) => status(r)[2] === g).sort((a, b) => (g ? b.at - a.at : rank(a) - rank(b) || (a.due || a.wait || 0) - (b.due || b.wait || 0)));
-      if (l.length) { h.dataset.so = l.length; h.className = g ? "" : "hot"; want.push(h, ...l.map(drawRow)); }
-    });
+    const want = all.sort((a, b) => b.at - a.at).map(drawRow); // như Zalo: chat có tin mới nhất ở trên
     // chỉ dời các dòng sai chỗ, không vẽ lại cả danh sách
     want.forEach((b, i) => { if (ul.children[i] !== b) ul.insertBefore(b, ul.children[i] || null); });
     while (ul.children.length > want.length) ul.lastChild.remove();
     for (const id of nodes.keys()) if (!rows.has(id)) nodes.delete(id);
-    title.textContent = boss ? `Manager ${api.me.name}` : "Khách của tôi";
-    sub.textContent = [boss ? `Tất cả ${rows.size} khách` : `${rows.size} khách`, api.me.score != null && `điểm CSKH ${api.me.score}`, api.me.locked && "đang ngưng nhận khách"].filter(Boolean).join(" · ");
+    title.textContent = "Khách hàng";
+    sub.textContent = [`${rows.size} khách`, api.me.score != null && `điểm CSKH ${api.me.score}`, api.me.locked && "đang ngưng nhận khách"].filter(Boolean).join(" · ");
     none.hidden = !!want.length;
     none.textContent = key ? `Không có khách nào khớp “${q.value.trim()}”.` : "Chưa có khách nào. Khách mới sẽ hiện ngay ở đây.";
     root.classList.toggle("chat", !!cur); quet();
