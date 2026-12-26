@@ -42,3 +42,20 @@ test("trang danh sách: hỏi về cả danh sách, nhờ việc theo tên khác
   assert.equal(d("Tuấn", { doi: "chuyen" }).viec, "chuyen"); assert.equal(d("thời tiết đẹp quá").viec, "chua");
   assert.equal(d("mở Minh Anh", { khach: [...khach, { id: "k9", name: "Minh Anh" }] }).viec, "trung");
 });
+test("nhắn riêng NMG và báo kết quả: giữ nguyên văn, không lẫn với lời gửi khách", async () => {
+  const n = (t, x) => { const y = hieu(t, { ...o, ...x }); return [y.viec, y.ai?.[0]?.id, y.text]; };
+  assert.deepEqual(n("Nhắc Hương hỏi ngân sách nhé"), ["nhan", "n1", "Hỏi ngân sách nhé"]);
+  assert.deepEqual(n("nhắn riêng Hương: Gọi khách trước 5 giờ"), ["nhan", "n1", "Gọi khách trước 5 giờ"]);
+  assert.deepEqual(n("Nhắn em Hương là khách thích lô góc"), ["nhan", "n1", "Khách thích lô góc"]);
+  assert.deepEqual(n("Nhắc Lê Hà gửi bảng giá"), ["nhan", "n4", "Gửi bảng giá"]);
+  assert.deepEqual(n("nhắn riêng: gọi sớm nhé"), ["nhan", undefined, "Gọi sớm nhé"]);
+  assert.deepEqual(n("Nhắc Hương"), ["nhan", "n1", ""]);
+  for (const t of ["Nhắn khách là mai em gọi", "nhắc Minh Anh mang giấy tờ", "nói thêm là có xe đón", "báo giá sau ạ", "Nhắc lại giờ hẹn 9 giờ"]) assert.equal(v(t), "dan", t);
+  const h = { boss: false, nmg: [] };
+  assert.deepEqual(n("Báo kết quả: chị cần 3 phòng ngủ", h), ["report", undefined, "Chị cần 3 phòng ngủ"]);
+  assert.equal(v("báo kết quả", h), "report"); assert.equal(v("nhắn riêng Dung", h), "rieng");
+  for (const t of ["báo khách mai em gọi", "Nhắc Hương hỏi ngân sách", "kết quả thẩm định có rồi ạ"]) assert.equal(v(t, h), "dan", t);
+  const { hieuDs } = await import("../public/app.js"), khach = [{ id: "k1", name: "Minh Anh" }], d = hieuDs("Nhắc Hương về Minh Anh: gọi lại nhé", { boss: true, nmg, khach });
+  assert.deepEqual([d.viec, d.kh, d.text], ["nhan", "k1", "Gọi lại nhé"]);
+  assert.equal(hieuDs("Nhắc Hương gọi lại nhé", { boss: true, nmg, khach }).viec, "thieu");
+});
