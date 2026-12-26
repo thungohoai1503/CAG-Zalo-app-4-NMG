@@ -6,16 +6,16 @@
 <script>{
 // Key chỉ mất hiệu lực khi trang này chạy thật: ứng dụng chat tải trước link để hiện ảnh xem trước thì key vẫn còn nguyên.
 const $ = (i) => document.getElementById(i), noi = (t) => ($("chu").textContent = t), xin = "Nhắn “mở” cho H·ai trên Zalo để lấy link mới, hoặc nhờ manager gửi nhé.";
-let k = location.pathname.slice(5), kh = /^#K\d+$/.test(location.hash) ? location.hash : "";
+let k = location.pathname.slice(7), kh = /^#K\d+$/.test(location.hash) ? location.hash : "";
 const vao = () => location.replace("/" + kh);
 async function mo(doi) {
   $("doi").hidden = $("giu").hidden = $("f").hidden = true; noi("Đang mở…");
-  let r, j; try { r = await fetch("/vao", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k, doi }) }); j = await r.json(); } catch { noi("Mạng đang yếu, chưa mở được."); $("doi").textContent = "Thử lại"; $("doi").onclick = () => mo(doi); return void ($("doi").hidden = false); }
+  let r, j; try { r = await fetch("/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k, doi }) }); j = await r.json(); } catch { noi("Mạng đang yếu, chưa mở được."); $("doi").textContent = "Thử lại"; $("doi").onclick = () => mo(doi); return void ($("doi").hidden = false); }
   if (r.ok) return vao();
   if (j.may) { noi(`Link này của ${j.cua}, còn máy đang mở bằng tên ${j.may}.`); $("doi").textContent = `Đổi sang ${j.cua}`; $("doi").onclick = () => mo(true); $("giu").textContent = `Giữ ${j.may}`; $("giu").onclick = vao; return void ($("doi").hidden = $("giu").hidden = false); }
   noi(`${k ? "Link này đã dùng hoặc hết hạn." : "Máy này chưa đăng nhập."} ${xin}`); $("f").hidden = false;
 }
-const dan = () => { const m = $("link").value.match(/\/vao\/([\w-]{20,})(#K\d+)?/); if (m) { k = m[1]; kh = m[2] || kh; $("link").value = ""; mo(); } };
+const dan = () => { const m = $("link").value.match(/\/login\/([\w-]{20,})(#K\d+)?/); if (m) { k = m[1]; kh = m[2] || kh; $("link").value = ""; mo(); } };
 $("link").oninput = dan; $("f").onsubmit = (e) => { e.preventDefault(); dan(); if (!$("f").hidden) noi("Link chưa đúng. Chép cả link H·ai gửi rồi dán lại nhé."); };
 mo();
 }</script></body></html>

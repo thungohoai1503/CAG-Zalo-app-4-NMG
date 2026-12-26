@@ -62,7 +62,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
   // Mọi link gửi cho nhân viên đều kèm key riêng: dùng một lần, trong 24 giờ; máy đã vào thì giữ 30 ngày. Link đã mở mà chuyển cho người khác là vô hiệu.
   // Chỉ lưu dấu băm của key, nên đọc được file dữ liệu cũng không vào được.
   const codes = (core.db.codes ||= {});
-  const loginLink = (id, cid) => { for (const k in codes) if (codes[k].until < Date.now()) delete codes[k]; const c = crypto.randomBytes(18).toString("base64url"); codes[hash(c)] = { id, until: Date.now() + CODE_MS }; save(); return `${publicUrl || ""}/vao/${c}${cid ? `#${cid}` : ""}`; };
+  const loginLink = (id, cid) => { for (const k in codes) if (codes[k].until < Date.now()) delete codes[k]; const c = crypto.randomBytes(18).toString("base64url"); codes[hash(c)] = { id, until: Date.now() + CODE_MS }; save(); return `${publicUrl || ""}/login/${c}${cid ? `#${cid}` : ""}`; };
   // tin của H·ai trên Zalo: gắn link lúc gửi, không ghi link vào dữ liệu
   const linkCua = new WeakMap();
   function zaloNmg(aid) { const a = core.agent(aid); return bot.log(aid).map((m) => { if ((!m.cid && !m.vao) || !a || a.off || a.khoa) return m; if (!linkCua.has(m)) linkCua.set(m, loginLink(aid, m.cid)); return { ...m, link: linkCua.get(m) }; }); }
@@ -79,8 +79,8 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     const v = s && s.until > Date.now() && core.agent(s.id);
     return v && !v.off && !v.khoa ? v : null;
   }
-  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/vao/": ["login.html", "text/html"], "/gia-zalo": ["fake-zalo.html", "text/html"] };
-  if (live) delete FILES["/gia-zalo"];
+  const FILES = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/app.css": ["app.css", "text/css"], "/logo.svg": ["logo.svg", "image/svg+xml"], "/icon.png": ["icon.png", "image/png"], "/login/": ["login.html", "text/html"], "/fake-zalo": ["fake-zalo.html", "text/html"] };
+  if (live) delete FILES["/fake-zalo"];
   const cache = {};
   for (const [u, [f, type]] of Object.entries(FILES)) { const raw = fs.readFileSync(path.join(here, "public", f)); cache[u] = { gz: zlib.gzipSync(raw, { level: 9 }), type, etag: `"${hash(raw).slice(0, 16)}"` }; }
   const json = (res, code, d) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(d)); };
@@ -105,7 +105,7 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     if (!b.toString("hex", 0, 4).startsWith(TEP[type])) throw new Error("Tệp bị hỏng hoặc sai loại.");
     if (kho) { fs.mkdirSync(kho, { recursive: true, mode: 0o700 }); await fs.promises.writeFile(path.join(kho, k), b, { mode: 0o600 }); } else nhoTep.set(k, b);
     core.db.tep[k] = { cid, type }; save();
-    return { src: `/tep/${k}` };
+    return { src: `/files/${k}` };
   }
   async function traTep(res, v, k) {
     const t = Object.hasOwn(core.db.tep, k) && core.db.tep[k];
@@ -119,14 +119,14 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     const k = d.kem;
     if (k.loai === "danhthiep" || (k.loai === "vitri" && Math.abs(k.lat) <= 90 && Math.abs(k.lng) <= 180)) return core.send(v, d.id, d.text, undefined, k);
     const src = k?.loai === "anh" && Array.isArray(k.ds) ? k.ds.map((a) => a?.src) : k?.loai === "tep" ? [k.src] : [];
-    if (!src.length || !src.every((s) => { const t = String(s).slice(5); return String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t) && core.db.tep[t].cid === d.id; })) throw new Error("Tệp chưa tải lên xong. Thử lại nhé.");
+    if (!src.length || !src.every((s) => { const t = String(s).slice(7); return String(s).startsWith("/files/") && Object.hasOwn(core.db.tep, t) && core.db.tep[t].cid === d.id; })) throw new Error("Tệp chưa tải lên xong. Thử lại nhé.");
     return core.send(v, d.id, d.text, undefined, k);
   }
   const DO = {
     send: (v, d) => (d.kem ? guiKem(v, d) : hai ? hai.send(v, d.id, d.text, d.tl) : core.send(v, d.id, d.text, undefined, undefined, undefined, d.tl)),
     // tệp chuyển sang khách khác thì người xem được khách đó cũng tải được
     het: (v, d) => core.open(v, d.id, 2000), // cả đoạn chat, chỉ tải khi tìm tin
-    chuyen: (v, d) => { const k = core.chuyenTin(v, d.id, d.n, d.toi); for (const s of k ? [k.src, ...(k.ds || []).map((a) => a.src)] : []) { const t = String(s).slice(5); if (String(s).startsWith("/tep/") && Object.hasOwn(core.db.tep, t)) (core.db.tep[t].them ||= []).push(...d.toi.map((x) => x.id)); } save(); },
+    chuyen: (v, d) => { const k = core.chuyenTin(v, d.id, d.n, d.toi); for (const s of k ? [k.src, ...(k.ds || []).map((a) => a.src)] : []) { const t = String(s).slice(7); if (String(s).startsWith("/files/") && Object.hasOwn(core.db.tep, t)) (core.db.tep[t].them ||= []).push(...d.toi.map((x) => x.id)); } save(); },
     tha: (v, d) => core.react(v, d.id, d.n),
     ...Object.fromEntries(["soan", "duyet", "thoi"].map((k) => [k, (v, d) => { if (!hai) throw new Error("H·ai chưa được bật."); return k === "soan" ? hai.soanNhom(v, d.id, d.dan, d.cu) : hai[k](v, d.id, d.n, !!d.sua); }])),
     note: (v, d) => void core.note(v, d.id, d.text, { tl: d.tl }), doc: (v, d) => core.docNhom(v, d.id), xem: (v, d) => core.daXem(v, d.id), chung: (v) => core.chung(v), nhanChung: (v, d) => core.nhanChung(v, d.text, d.to, d.tl), docChung: (v) => core.docChung(v), transfer: (v, d) => core.transfer(v, d.id, d.to, d.reason),
@@ -141,17 +141,17 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
     res.setHeader("x-content-type-options", "nosniff"); res.setHeader("referrer-policy", "no-referrer"); res.setHeader("x-frame-options", "DENY");
     if (live) res.setHeader("strict-transport-security", "max-age=31536000");
     try {
-      if (p === "/khoe") return json(res, 200, { ok: true });
-      if (live && p.startsWith("/gia")) return json(res, 404, { error: "Không có trang này." });
-      const trang = p.startsWith("/vao/") ? "/vao/" : p;
+      if (p === "/health") return json(res, 200, { ok: true });
+      if (live && p.startsWith("/fake")) return json(res, 404, { error: "Không có trang này." });
+      const trang = p.startsWith("/login/") ? "/login/" : p;
       if (req.method === "GET" && Object.hasOwn(cache, trang)) {
         const f = cache[trang];
         if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, { etag: f.etag }); return res.end(); }
         res.writeHead(200, { "content-type": `${f.type}; charset=utf-8`, "content-encoding": "gzip", etag: f.etag, "cache-control": "no-cache" });
         return res.end(f.gz);
       }
-      // mở trang /vao/… chưa làm mất key; trang chạy lên mới gọi vào đây để dùng key
-      if (req.method === "POST" && p === "/vao") {
+      // mở trang /login/… chưa làm mất key; trang chạy lên mới gọi vào đây để dùng key
+      if (req.method === "POST" && p === "/login") {
         const d = await body(req), k = hash(String(d.k || "")), c = Object.hasOwn(codes, k) && codes[k], v = viewer(req), a = c && c.until > Date.now() && core.agent(c.id);
         if (!a || a.off || a.khoa) return json(res, v ? 200 : 403, v ? {} : { error: "Link đã dùng hoặc hết hạn." }); // máy đã đăng nhập thì link cũ vẫn mở được
         if (v && v.id !== a.id && !d.doi) return json(res, 409, { cua: a.name, may: v.name });
@@ -162,24 +162,24 @@ export async function start({ port = 3400, host = "127.0.0.1", file = null, agen
         res.setHeader("set-cookie", `${COOKIE}=${t}; HttpOnly;${live ? " Secure;" : ""} SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}`);
         return json(res, 200, {});
       }
-      if (req.method === "GET" && p === "/toi") return json(res, viewer(req) ? 200 : 401, {});
+      if (req.method === "GET" && p === "/me") return json(res, viewer(req) ? 200 : 401, {});
       // ---------- Zalo giả (bản thật sẽ thay bằng webhook và API của OA) ----------
-      if (req.method === "POST" && p === "/gia/nhan") { const d = await body(req); core.incoming(String(d.zid), d.name, d.text); return json(res, 200, {}); }
-      if (req.method === "GET" && p === "/gia/su-kien") { const zid = url.searchParams.get("zid"); stream(req, res, buyers, { res, zid }); return write(res, core.customerView(zid)); }
-      if (req.method === "POST" && p === "/gia/nmg/nhan") { const d = await body(req); await bot.hear(String(d.zid), d.text); return json(res, 200, {}); }
-      if (req.method === "GET" && p === "/gia/nmg/su-kien") { const aid = url.searchParams.get("zid"); stream(req, res, phones, { res, aid }); return write(res, zaloNmg(aid)); }
+      if (req.method === "POST" && p === "/fake/message") { const d = await body(req); core.incoming(String(d.zid), d.name, d.text); return json(res, 200, {}); }
+      if (req.method === "GET" && p === "/fake/events") { const zid = url.searchParams.get("zid"); stream(req, res, buyers, { res, zid }); return write(res, core.customerView(zid)); }
+      if (req.method === "POST" && p === "/fake/agent/message") { const d = await body(req); await bot.hear(String(d.zid), d.text); return json(res, 200, {}); }
+      if (req.method === "GET" && p === "/fake/agent/events") { const aid = url.searchParams.get("zid"); stream(req, res, phones, { res, aid }); return write(res, zaloNmg(aid)); }
       // ---------- nhân viên ----------
       const v = viewer(req);
       if (!v) return json(res, 401, { error: "Bạn chưa đăng nhập." });
-      if (req.method === "GET" && p === "/su-kien") {
+      if (req.method === "GET" && p === "/events") {
         const reset = core.list(v);
         stream(req, res, staff, { res, v, seq: core.db.seq, has: new Set(reset.map((r) => r.id)) });
         return write(res, { me: core.me(v), hai: !!hai, reset, ...(v.role === "manager" ? { team: core.team(v) } : {}) });
       }
-      if (req.method === "POST" && p === "/tep") return json(res, 200, await nhanTep(req, v, url.searchParams.get("id")));
-      if (req.method === "GET" && p.startsWith("/tep/")) return await traTep(res, v, p.slice(5));
-      if (req.method === "POST" && p === "/mo") return json(res, 200, core.open(v, (await body(req)).id));
-      if (req.method === "POST" && p === "/lam") {
+      if (req.method === "POST" && p === "/files") return json(res, 200, await nhanTep(req, v, url.searchParams.get("id")));
+      if (req.method === "GET" && p.startsWith("/files/")) return await traTep(res, v, p.slice(7));
+      if (req.method === "POST" && p === "/open") return json(res, 200, core.open(v, (await body(req)).id));
+      if (req.method === "POST" && p === "/action") {
         const d = await body(req);
         if (!Object.hasOwn(DO, d.viec)) return json(res, 400, { error: "Không rõ việc cần làm." });
         return json(res, 200, (await DO[d.viec](v, d)) || {});
@@ -226,7 +226,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!publicUrl) console.log(`H·ai: ${kieu}\n`);
   const base = publicUrl ? "" : `http://localhost:${s.port}`;
   const live = new Set(Object.values(s.core.db.sessions).map((x) => x.id));
-  console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/gia-zalo\nZalo của NMG (giả): ${s.core.db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => `${base}/gia-zalo?nmg=${a.id}`).join("  ")}\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);
+  console.log(publicUrl ? `Chat Magnet đang chạy: ${publicUrl}` : `Khách (Zalo giả): ${base}/fake-zalo\nZalo của NMG (giả): ${s.core.db.agents.filter((a) => a.role === "nmg" && !a.off).map((a) => `${base}/fake-zalo?nmg=${a.id}`).join("  ")}\n\nMở mỗi người ở một cửa sổ ẩn danh riêng:`);
   // bản thật chỉ in link cho manager chưa đăng nhập máy nào; link của NMG do manager tạo trên trang
   for (const a of s.core.db.agents) if (!a.off && (!publicUrl || (a.role === "manager" && !live.has(a.id)))) console.log(`  Link đăng nhập ${a.name} (dùng một lần, 24 giờ): ${base}${s.loginLink(a.id)}`);
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { s.close(); process.exit(0); });

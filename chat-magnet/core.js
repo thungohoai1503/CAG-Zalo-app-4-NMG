@@ -16,7 +16,7 @@ const PHONE = /(?:\+?84|0)(?:[ .-]?\d){8,10}(?!\d)/g;
 export const hidePhone = (s) => s.replace(PHONE, "[SĐT lưu ở NHD]");
 const clean = (s, max) => String(s ?? "").trim().slice(0, max);
 // ---------- ảnh, tệp, vị trí… đi kèm tin: chỉ giữ đúng các trường đã biết ----------
-const NGUON = /^(\/tep\/[\w-]{20,40}$|data:(image\/(png|jpeg|webp|svg\+xml)|audio\/[\w-]+|application\/pdf)[;,])/;
+const NGUON = /^(\/files\/[\w-]{20,40}$|data:(image\/(png|jpeg|webp|svg\+xml)|audio\/[\w-]+|application\/pdf)[;,])/;
 export function sachKem(k) {
   if (!k) return null;
   const nguon = (x) => (typeof x === "string" && NGUON.test(x) ? x : null), so = (x) => (Number.isFinite(+x) ? +x : 0), web = (x) => (/^https:\/\/[^\s"<>]+$/.test(x) ? String(x).slice(0, 500) : null);

@@ -58,7 +58,7 @@ Cập nhật bản mới:
 sudo git -C /opt/chat-magnet pull && sudo systemctl restart chat-magnet
 ```
 
-Kiểm tra: `https://chat-magnet.nhadat.company/khoe` trả về `{"ok":true}`.
+Kiểm tra: `https://chat-magnet.nhadat.company/health` trả về `{"ok":true}`.
 
 Dữ liệu ở `/var/lib/chat-magnet`, mỗi ngày một bản sao trong `chat-backups/`, giữ 14 bản. Bản sao nằm cùng máy, nên cần thêm sao lưu máy chủ của nhà cung cấp.
 

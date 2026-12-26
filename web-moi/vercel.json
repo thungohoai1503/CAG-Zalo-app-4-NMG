@@ -3,6 +3,7 @@
   "buildCommand": "cp node_modules/qrcode-generator/dist/qrcode.js public/qrcode.js",
   "outputDirectory": "public",
   "rewrites": [
+    { "source": "/invite/:code", "destination": "/invite.html" },
     { "source": "/moi/:code", "destination": "/invite.html" },
     { "source": "/qr/:code", "destination": "/qr.html" }
   ],
