@@ -24,6 +24,7 @@ Số trong ngoặc là Rule tương ứng bên Dash.
 - M6. Tài liệu chung thường được viết ở hội thoại Dash App. Viết ở hội thoại Magnet thì phải kiểm tra sự phù hợp với Dash trước (Rule 12).
 - M7. Hai app là hai mặt của một đồng tiền, bên này phải biết bên kia đang làm gì (Rule 9).
 - M8. Cả hai app không xin SĐT của KH lúc mới tiếp cận; chỉ xin khi booking hoặc hẹn xem dự án (người phụ trách quyết 27/12/2026, áp dụng cho cả Dash).
+- M9. Sau khi giao khách cho Magnet, trợ lý của DA chỉ theo dõi, không tự trả lời KH; phía Magnet trả lời qua Dash OA (người phụ trách quyết 27/12/2026).
 
 ## Cách kiểm tra với Dash (M6)
 
@@ -36,7 +37,6 @@ Số trong ngoặc là Rule tương ứng bên Dash.
 
 | Việc | Dash | Magnet | Trạng thái |
 |---|---|---|---|
-| Sau khi giao khách | Chưa quyết trợ lý của DA còn tự trả lời không | Đề xuất: DA chỉ theo dõi, để KH không nhận hai câu trả lời | Cần quyết |
 | Đường vào của tin KH | Dash OA | Bản chạy thử còn giả lập KH nhắn "OA Magnet" | Magnet sửa khi làm phần nối |
 | Đường nối hai app | Chưa có | Chưa có | Chưa làm |
 | Tên trạng thái lô | `not_open, for_sale, on_hold, deposited, sold` | Bot NMG: `available, held, deposited, sold, locked` | Cần một bảng chung |
