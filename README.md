@@ -137,7 +137,7 @@ Gõ có dấu hay không dấu đều được (`giữ` = `GIU`, `từ chối 7`
 
 Mã QR của tài khoản Zalo cá nhân không mang được mã người hỗ trợ, nên mỗi đội có một trang mời riêng, giống `#/register/<mã người hỗ trợ>` của web app:
 
-1. Người hỗ trợ gõ `QR` để lấy link mời `/moi/<mã người hỗ trợ>` và trang mã QR `/qr/<mã người hỗ trợ>` (mở trên điện thoại cho NMG quét, hoặc in ra).
+1. Người hỗ trợ gõ `QR` để lấy link mời `/moi/<mã người hỗ trợ>` (`/invite/<mã>` cũng mở được) và trang mã QR `/qr/<mã người hỗ trợ>` (mở trên điện thoại cho NMG quét, hoặc in ra).
 2. NMG quét QR. Trang hiện "Bạn sắp vào **Đội X**, người hỗ trợ **Y**" và ghi 1 lượt mở theo đội, theo máy.
 3. NMG bấm nút: máy sao chép câu `DK D1-111 QR12345` rồi mở Zalo trợ lý. NMG dán vào, gõ thêm họ tên, SĐT rồi gửi.
 4. Mã lượt `QR12345` cho hệ thống biết NMG này đến từ lượt quét QR của đội nào. Người hỗ trợ nhận tin "NMG mới đăng ký vào đội (qua link mời / QR)".

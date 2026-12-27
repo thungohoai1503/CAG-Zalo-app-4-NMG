@@ -530,6 +530,9 @@ test("link mời: trang /moi ghi lượt quét theo máy, chỉ mở trang mời
     assert.equal(s.opens, 3);
     assert.equal(s.devices, 2);
 
+    // địa chỉ mới /invite chạy như /moi (địa chỉ cũ trên mã QR đã in)
+    assert.equal((await fetch(`${base}/invite/D9-999`)).status, 404);
+    assert.equal((await fetch(`${base}/invite/D1-111/qr.gif`)).headers.get("content-type"), "image/gif");
     const img = await fetch(`${base}/moi/D1-111/qr.gif`);
     assert.equal(img.headers.get("content-type"), "image/gif");
     assert.ok((await img.arrayBuffer()).byteLength > 100);

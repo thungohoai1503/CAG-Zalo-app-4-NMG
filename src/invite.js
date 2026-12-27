@@ -164,8 +164,8 @@ export function startInviteServer({ invites, store, port, publicUrl = "", botPho
   const notFound = (res) =>
     res.status(404).send(page("Không tìm thấy", `<div class="card"><h1>Link mời không đúng</h1><p class="muted">Mã không đúng hoặc đã đổi. Liên hệ người hỗ trợ để lấy link mới.</p></div>`));
 
-  // trang NMG mở khi quét QR / bấm link mời
-  app.get("/moi/:code", (req, res) => {
+  // trang NMG mở khi quét QR / bấm link mời. /moi là địa chỉ cũ, giữ cho mã QR đã in
+  app.get(["/invite/:code", "/moi/:code"], (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return notFound(res);
     let dev = /(?:^|;\s*)dev=([a-f0-9]{16})/.exec(req.get("cookie") || "")?.[1];
@@ -207,12 +207,12 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
   });
 
   // ảnh QR (GIF) của link mời, để người hỗ trợ lưu và gửi qua Zalo / in ra
-  app.get("/moi/:code/qr.png", (req, res) => {
+  app.get(["/invite/:code/qr.png", "/moi/:code/qr.png"], (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return res.status(404).end();
     res.type("png").set("Cache-Control", "public, max-age=3600").send(qrPng(`${base(req)}/moi/${team.code}`).data);
   });
-  app.get("/moi/:code/qr.gif", (req, res) => {
+  app.get(["/invite/:code/qr.gif", "/moi/:code/qr.gif"], (req, res) => {
     const team = invites.findTeam(req.params.code);
     if (!team) return res.status(404).end();
     res.type("gif").set("Cache-Control", "public, max-age=3600").send(qrGif(`${base(req)}/moi/${team.code}`));
@@ -228,7 +228,7 @@ document.getElementById("go")?.addEventListener("click", async () => { await cop
         `QR mời – ${store.teamTitle(team)}`,
         `<div class="card" style="text-align:center">
   <h1>${esc(store.teamTitle(team))}</h1>
-  <img class="qr" src="/moi/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký NMG – ${esc(store.teamTitle(team))}">
+  <img class="qr" src="/invite/${esc(team.code)}/qr.gif" alt="Mã QR đăng ký NMG – ${esc(store.teamTitle(team))}">
   <p>Quét mã bằng Zalo hoặc camera để đăng ký NMG</p>
   <p class="muted">Hoặc nhắn trợ lý: DK ${esc(team.code)} &lt;họ tên&gt; &lt;SĐT&gt;</p>
 </div>`
