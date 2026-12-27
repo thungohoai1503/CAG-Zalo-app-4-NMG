@@ -1,6 +1,6 @@
 # Chat Magnet (chạy thử, Zalo giả)
 
-Khách nhắn OA Magnet, NMG hạng M3 trả lời trên trang web này, manager xem và phụ. Tách hẳn khỏi bot đang chạy, chưa nối Zalo OA thật.
+Khách nhắn Dash OA (do Dash App quản lý), Dash App giao khách cho Magnet, NMG hạng M3 trả lời trên trang web này, manager xem và phụ. Phân vai và luật chung với Dash App: [docs/magnet-requirements.md](../docs/magnet-requirements.md). Bản chạy thử chưa nối Dash App, còn giả lập khách nhắn thẳng "OA Magnet". Tách hẳn khỏi bot đang chạy, chưa nối Zalo OA thật.
 
 - Chạy: `node chat-magnet/server.js`, không cần cài gì. Màn hình in link Zalo giả và link đăng nhập từng người.
 - Gộp thành một file bấm thử: `node chat-magnet/demo/build.js <file ra>`. Trang này chỉ có bản điện thoại: máy nhỏ thì một màn hình đầy, máy lớn thì 2 hoặc 3 khung điện thoại cạnh nhau. Màn hình chỉ có app; nhấn giữ title để đổi vai (NMG, manager, khách) hoặc cho 16 phút trôi qua.
@@ -42,4 +42,4 @@ Khách hỏi, trợ lý soạn sẵn và nhắn NMG: nhắn OK để gửi, nh�
 ## Chạy thật
 Đặt `CHAT_PUBLIC_URL` là Zalo giả tự tắt, cookie chỉ đi qua HTTPS, dùng nhân sự thật. Các bước ở [deploy/README.md](deploy/README.md).
 
-Còn thiếu: nối webhook và API của Zalo OA, nối trợ lý vào Zalo của bot và AI, nạp danh sách lô thật, tự lấy danh sách M3 từ bot.
+Còn thiếu: nối Dash App để nhận khách và chuyển tin hai chiều, nối Magnet OA cho NMG, nối trợ lý vào Zalo của bot và AI, nạp danh sách lô thật, tự lấy danh sách M3 từ bot.
